@@ -64,6 +64,8 @@ from cpatk.contrastive import (
     NativeContrastiveConfig,
     fit_native_contrastive_backend,
     get_native_contrastive_status,
+    normalise_positive_value,
+    normalise_positive_value_set,
 )
 from cpatk.embedding import run_pca, run_umap_or_pca
 from cpatk.io import read_table, write_excel_workbook, write_table
@@ -217,6 +219,9 @@ class ClipnAdapterConfig:
     compound_holdout_repeats: int = 5
     compound_holdout_seed: int = 42
     compound_holdout_min_profiles: int = 4
+    native_ignore_positive_values: list[str] = field(
+        default_factory=lambda: ["empty", "blank", "missing", "none", "na", "nan"]
+    )
     n_threads: int = 1
 
 
@@ -1221,6 +1226,7 @@ def _native_config_from_clipn_config(
         encode_chunk_size=int(config.native_encode_chunk_size),
         n_threads=int(config.n_threads),
         heldout_positive_values=[str(value) for value in (heldout_positive_values or [])],
+        ignored_positive_values=[str(value) for value in config.native_ignore_positive_values],
     )
 
 
@@ -1393,7 +1399,32 @@ def calculate_latent_diagnostics(
     neighbours = pd.DataFrame.from_records(rows)
     metrics = []
     if "same_id" in neighbours.columns:
-        metrics.append({"metric": "nearest_neighbour_same_id_rate", "value": float(neighbours.loc[neighbours["rank"] == 1, "same_id"].mean())})
+        top1 = neighbours.loc[neighbours["rank"] == 1].copy()
+        metrics.append({"metric": "nearest_neighbour_same_id_rate", "value": float(top1["same_id"].mean())})
+        ignored_values = normalise_positive_value_set(
+            values=getattr(config, "native_ignore_positive_values", [])
+        )
+        if ignored_values and "Query_id" in top1.columns and "Neighbour_id" in top1.columns:
+            query_not_ignored = ~top1["Query_id"].map(
+                lambda value: normalise_positive_value(value=value) in ignored_values
+            )
+            neighbour_not_ignored = ~top1["Neighbour_id"].map(
+                lambda value: normalise_positive_value(value=value) in ignored_values
+            )
+            real_mask = query_not_ignored & neighbour_not_ignored
+            if bool(real_mask.any()):
+                metrics.append(
+                    {
+                        "metric": "nearest_neighbour_same_id_rate_non_ignored",
+                        "value": float(top1.loc[real_mask, "same_id"].mean()),
+                    }
+                )
+                metrics.append(
+                    {
+                        "metric": "n_non_ignored_top1_pairs",
+                        "value": float(real_mask.sum()),
+                    }
+                )
     if "same_label" in neighbours.columns:
         metrics.append({"metric": "nearest_neighbour_same_label_rate", "value": float(neighbours.loc[neighbours["rank"] == 1, "same_label"].mean())})
     if "Dataset" in latent_table.columns and latent_table["Dataset"].nunique() > 1:
@@ -1995,10 +2026,18 @@ def run_native_compound_holdout_validation(
             )
         }
     values = metadata[holdout_column].fillna("missing").astype(str)
+    ignored_values = normalise_positive_value_set(values=config.native_ignore_positive_values)
     counts = values.value_counts(dropna=False)
-    eligible = counts[counts >= int(max(2, config.compound_holdout_min_profiles))].index.astype(str).tolist()
     group_report = counts.rename_axis("holdout_group").reset_index(name="n_profiles")
-    group_report["eligible_for_holdout"] = group_report["holdout_group"].astype(str).isin(set(eligible))
+    group_report["normalised_holdout_group"] = group_report["holdout_group"].map(
+        lambda value: normalise_positive_value(value=value)
+    )
+    group_report["excluded_from_holdout"] = group_report["normalised_holdout_group"].isin(ignored_values)
+    group_report["eligible_for_holdout"] = (
+        (group_report["n_profiles"] >= int(max(2, config.compound_holdout_min_profiles)))
+        & (~group_report["excluded_from_holdout"])
+    )
+    eligible = group_report.loc[group_report["eligible_for_holdout"], "holdout_group"].astype(str).tolist()
     if len(eligible) < 3:
         return {
             "compound_holdout_validation_group_report": group_report,

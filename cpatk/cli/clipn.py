@@ -19,6 +19,32 @@ from cpatk.logging_utils import configure_logging
 from cpatk.threading_utils import configure_threading
 
 
+def parse_native_ignore_values(
+    *,
+    inline_values: str | None,
+    file_path: str | None,
+    train_on_all: bool,
+) -> list[str]:
+    """Parse labels to exclude from native contrastive supervision."""
+    if train_on_all:
+        return []
+    values = parse_column_list(value=inline_values)
+    if file_path:
+        path = Path(file_path)
+        if path.exists():
+            for line in path.read_text(encoding="utf-8").splitlines():
+                clean = line.strip()
+                if clean and not clean.startswith("#"):
+                    values.append(clean)
+    seen = set()
+    parsed = []
+    for value in values:
+        if value not in seen:
+            parsed.append(value)
+            seen.add(value)
+    return parsed
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line argument parser."""
     parser = argparse.ArgumentParser(
@@ -81,6 +107,25 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--native_device", default="auto", help="auto, cpu, cuda, or a specific torch device such as cuda:0.")
     parser.add_argument("--threads", type=int, default=int(os.environ.get("NSLOTS", os.environ.get("THREADS", "1"))), help="Thread count for supported CPU/native-library operations. GPU training still uses the selected CUDA device.")
     parser.add_argument("--native_encode_chunk_size", type=int, default=32768)
+    parser.add_argument(
+        "--native_ignore_positive_values",
+        default="empty,blank,missing,none,na,nan",
+        help=(
+            "Comma-separated positive labels to encode but exclude from supervised "
+            "contrastive training and whole-compound holdout selection. The default "
+            "protects mitotox-style empty wells from dominating training."
+        ),
+    )
+    parser.add_argument(
+        "--native_ignore_positive_values_file",
+        default=None,
+        help="Optional one-label-per-line file appended to --native_ignore_positive_values.",
+    )
+    parser.add_argument(
+        "--native_train_on_all_positive_values",
+        action="store_true",
+        help="Disable the native ignore-positive-values filter and train on every repeated positive label.",
+    )
     parser.add_argument(
         "--run_compound_holdout_validation",
         action="store_true",
@@ -316,6 +361,11 @@ def main() -> None:
         native_device=args.native_device,
         native_encode_chunk_size=args.native_encode_chunk_size,
         run_compound_holdout_validation=args.run_compound_holdout_validation,
+        native_ignore_positive_values=parse_native_ignore_values(
+            inline_values=args.native_ignore_positive_values,
+            file_path=args.native_ignore_positive_values_file,
+            train_on_all=args.native_train_on_all_positive_values,
+        ),
         compound_holdout_column=args.compound_holdout_column,
         compound_holdout_fraction=args.compound_holdout_fraction,
         compound_holdout_repeats=args.compound_holdout_repeats,

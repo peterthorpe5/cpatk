@@ -58,6 +58,9 @@ class NativeContrastiveConfig:
     encode_chunk_size: int = 32768
     n_threads: int = 1
     heldout_positive_values: list[str] = field(default_factory=list)
+    ignored_positive_values: list[str] = field(
+        default_factory=lambda: ["empty", "blank", "missing", "none", "na", "nan"]
+    )
 
 
 @dataclass
@@ -279,11 +282,16 @@ def combine_cleaned_matrices(
     valid_mask = positive_values.str.len() > 0
     if not bool(valid_mask.all()):
         positive_values.loc[~valid_mask] = "missing"
+    ignored_values = normalise_positive_value_set(values=config.ignored_positive_values)
+    ignored_mask = positive_values.map(
+        lambda value: normalise_positive_value(value=value) in ignored_values
+    ).to_numpy(dtype=bool)
     codes, uniques = pd.factorize(positive_values, sort=True)
     label_report = _make_positive_label_report(
         positive_values=positive_values,
         codes=codes,
         positive_column=positive_column,
+        ignored_values=ignored_values,
     )
     X = combined.loc[:, feature_cols].to_numpy(dtype=np.float32)
     if not np.isfinite(X).all():
@@ -291,17 +299,50 @@ def combine_cleaned_matrices(
     return X, codes.astype(np.int64), combined_metadata.reset_index(drop=True), label_report
 
 
+def normalise_positive_value(*, value: object) -> str:
+    """Return a normalised positive-label value for control-label matching."""
+    text = str(value).strip().lower()
+    return " ".join(text.replace("_", " ").replace("-", " ").split())
+
+
+def normalise_positive_value_set(*, values: Sequence[str] | None) -> set[str]:
+    """Normalise a sequence of positive-label values for robust matching."""
+    if not values:
+        return set()
+    return {
+        normalise_positive_value(value=value)
+        for value in values
+        if str(value).strip()
+    }
+
+
 def _make_positive_label_report(
     *,
     positive_values: pd.Series,
     codes: np.ndarray,
     positive_column: str,
+    ignored_values: set[str] | None = None,
 ) -> pd.DataFrame:
     """Summarise positive-label replication for contrastive learning."""
+    ignored_values = ignored_values or set()
     counts = positive_values.value_counts(dropna=False).rename_axis("positive_label")
     report = counts.reset_index(name="n_profiles")
     report.insert(0, "positive_column", positive_column)
-    report["usable_for_contrastive_training"] = report["n_profiles"] >= 2
+    report["normalised_positive_label"] = report["positive_label"].map(
+        lambda value: normalise_positive_value(value=value)
+    )
+    report["excluded_from_contrastive_training"] = report[
+        "normalised_positive_label"
+    ].isin(ignored_values)
+    report["exclusion_reason"] = np.where(
+        report["excluded_from_contrastive_training"],
+        "ignored_control_or_empty_label",
+        "",
+    )
+    report["usable_for_contrastive_training"] = (
+        (report["n_profiles"] >= 2)
+        & (~report["excluded_from_contrastive_training"])
+    )
     report["is_singleton"] = report["n_profiles"] == 1
     report["encoded_label"] = report["positive_label"].map(
         {label: int(code) for label, code in zip(positive_values, codes)}
@@ -450,6 +491,7 @@ def _same_label_neighbour_rate(
     latent: np.ndarray,
     labels: np.ndarray,
     n_jobs: int = 1,
+    include_mask: Optional[np.ndarray] = None,
 ) -> float:
     """Calculate nearest-neighbour same-label rate for diagnostics."""
     if latent.shape[0] < 2:
@@ -457,15 +499,24 @@ def _same_label_neighbour_rate(
     try:
         from sklearn.neighbors import NearestNeighbors
 
+        if include_mask is None:
+            fit_latent = latent
+            fit_labels = labels
+        else:
+            include_mask = np.asarray(include_mask, dtype=bool)
+            fit_latent = latent[include_mask]
+            fit_labels = labels[include_mask]
+        if fit_latent.shape[0] < 2:
+            return float("nan")
         nn_model = NearestNeighbors(
             n_neighbors=2,
             metric="cosine",
             n_jobs=max(1, int(n_jobs)),
         )
-        nn_model.fit(latent)
-        _, indices = nn_model.kneighbors(latent, return_distance=True)
+        nn_model.fit(fit_latent)
+        _, indices = nn_model.kneighbors(fit_latent, return_distance=True)
         neighbour_indices = indices[:, 1]
-        return float(np.mean(labels[neighbour_indices] == labels))
+        return float(np.mean(fit_labels[neighbour_indices] == fit_labels))
     except Exception:
         return float("nan")
 
@@ -521,19 +572,31 @@ def fit_native_contrastive_backend(
     if usable_profile_count < 2:
         raise ValueError("Fewer than two profiles are available for contrastive training.")
 
-    eligible_training_mask = np.ones(labels.shape[0], dtype=bool)
+    positive_strings = metadata_aligned[str(config.positive_column)].fillna("missing").astype(str).to_numpy()
+    ignored_values = normalise_positive_value_set(values=config.ignored_positive_values)
+    ignored_mask = np.asarray(
+        [normalise_positive_value(value=value) in ignored_values for value in positive_strings],
+        dtype=bool,
+    )
+    eligible_training_mask = ~ignored_mask
     heldout_values = {str(value) for value in getattr(config, "heldout_positive_values", [])}
+    if logger is not None and int(ignored_mask.sum()) > 0:
+        logger.info(
+            "Excluding %d profiles from supervised contrastive training because their %s value is configured as ignored/control-like.",
+            int(ignored_mask.sum()),
+            str(config.positive_column),
+        )
     if heldout_values:
         if str(config.positive_column) not in metadata_aligned.columns:
             raise ValueError(
                 "The configured positive column is missing from aligned metadata: "
                 f"{config.positive_column}"
             )
-        positive_strings = metadata_aligned[str(config.positive_column)].fillna("missing").astype(str).to_numpy()
-        eligible_training_mask = np.asarray(
-            [value not in heldout_values for value in positive_strings],
+        holdout_mask = np.asarray(
+            [value in heldout_values for value in positive_strings],
             dtype=bool,
         )
+        eligible_training_mask = eligible_training_mask & (~holdout_mask)
         if int(eligible_training_mask.sum()) < 2:
             raise ValueError(
                 "Compound-holdout native contrastive training left fewer than two "
@@ -559,7 +622,13 @@ def fit_native_contrastive_backend(
         val_mask[eligible_indices[local_val_mask]] = True
         split_report = local_split_report.copy()
         split_report.insert(0, "heldout_positive_values", ";".join(sorted(heldout_values)))
-        split_report.insert(1, "n_profiles_excluded_from_training", int((~eligible_training_mask).sum()))
+        split_report.insert(1, "ignored_positive_values", ";".join(sorted(ignored_values)))
+        split_report.insert(2, "n_profiles_excluded_ignored_positive_values", int(ignored_mask.sum()))
+        split_report.insert(3, "n_profiles_excluded_from_training", int((~eligible_training_mask).sum()))
+    if bool(eligible_training_mask.all()):
+        split_report.insert(0, "ignored_positive_values", ";".join(sorted(ignored_values)))
+        split_report.insert(1, "n_profiles_excluded_ignored_positive_values", int(ignored_mask.sum()))
+        split_report.insert(2, "n_profiles_excluded_from_training", int((~eligible_training_mask).sum()))
     train_indices = np.where(train_mask)[0]
     val_indices = np.where(val_mask)[0]
     if not _usable_positive_groups(labels=labels, indices=train_indices):
@@ -703,6 +772,12 @@ def fit_native_contrastive_backend(
         labels=labels,
         n_jobs=int(config.n_threads),
     )
+    trainable_nn_rate = _same_label_neighbour_rate(
+        latent=latent,
+        labels=labels,
+        n_jobs=int(config.n_threads),
+        include_mask=~ignored_mask,
+    )
     loss_table = pd.DataFrame.from_records(records)
     summary = pd.DataFrame.from_records(
         [
@@ -716,6 +791,8 @@ def fit_native_contrastive_backend(
                 "n_repeated_positive_labels": usable_label_count,
                 "n_profiles_in_repeated_positive_labels": usable_profile_count,
                 "n_profiles_excluded_from_training_holdout": int((~eligible_training_mask).sum()),
+                "n_profiles_excluded_ignored_positive_values": int(ignored_mask.sum()),
+                "ignored_positive_values": ";".join(sorted(ignored_values)),
                 "n_heldout_positive_values": int(len(heldout_values)),
                 "latent_dim": int(config.latent_dim),
                 "hidden_dims": ";".join(map(str, config.hidden_dims)),
@@ -735,6 +812,7 @@ def fit_native_contrastive_backend(
                 "validation_fraction": float(config.validation_fraction),
                 "validation_has_positive_pairs": validation_has_pairs,
                 "nearest_neighbour_same_positive_label_rate": nn_rate,
+                "nearest_neighbour_same_trainable_positive_label_rate": trainable_nn_rate,
                 "device": str(device),
                 "n_threads": int(config.n_threads),
                 "torch_version": str(torch.__version__),

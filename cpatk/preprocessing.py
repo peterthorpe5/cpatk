@@ -284,6 +284,57 @@ def _groupwise_fill(
     return output
 
 
+def _simple_numeric_impute(
+    *,
+    features: pd.DataFrame,
+    statistic: str,
+    logger: Optional[logging.Logger] = None,
+) -> pd.DataFrame:
+    """Impute a numeric matrix with a vectorised pandas operation.
+
+    ``sklearn.impute.SimpleImputer`` is reliable for small and medium matrices,
+    but in very large Cell Painting stress tests the conversion through a dense
+    NumPy array gives poor progress visibility and can be unexpectedly slow on
+    network filesystems.  CPATK therefore uses this explicitly vectorised
+    pandas implementation for median, mean and zero imputation.  It preserves
+    the input index and column order, coerces feature values to numeric, and
+    fills features that are entirely missing with zero as a final safe fallback.
+    """
+    if statistic not in {"median", "mean", "zero"}:
+        raise ValueError(f"Unsupported simple imputation statistic: {statistic}")
+    numeric = features.apply(pd.to_numeric, errors="coerce")
+    n_missing_before = int(numeric.isna().sum().sum())
+    if logger is not None:
+        logger.info(
+            "Fast numeric imputation starting: rows=%s columns=%s missing_values=%s",
+            numeric.shape[0],
+            numeric.shape[1],
+            n_missing_before,
+        )
+    if statistic == "zero":
+        output = numeric.fillna(0.0)
+    else:
+        if statistic == "median":
+            fill_values = numeric.median(axis=0, skipna=True)
+        else:
+            fill_values = numeric.mean(axis=0, skipna=True)
+        n_all_missing = int(fill_values.isna().sum())
+        if n_all_missing and logger is not None:
+            logger.warning(
+                "%s feature columns were entirely missing before imputation; filling those columns with zero.",
+                n_all_missing,
+            )
+        output = numeric.fillna(fill_values.fillna(0.0))
+    n_missing_after = int(output.isna().sum().sum())
+    if logger is not None:
+        logger.info(
+            "Fast numeric imputation complete: missing_before=%s missing_after=%s",
+            n_missing_before,
+            n_missing_after,
+        )
+    return output.loc[:, list(features.columns)]
+
+
 def impute_features(
     *,
     features: pd.DataFrame,
@@ -296,9 +347,13 @@ def impute_features(
     """Impute missing values in a feature matrix.
 
     Median imputation is the safest default for Cell Painting profiles because
-    it is robust and does not borrow morphology across treatments.  KNN
-    imputation is available for exploratory use but should be interpreted more
-    cautiously because it can smooth real perturbation or batch structure.
+    it is robust and does not borrow morphology across treatments.  Since
+    v0.2.34, ordinary median/mean/zero imputation uses a vectorised pandas path
+    with explicit progress logging.  This avoids the poorly observable dense
+    ``SimpleImputer`` path that was too slow for the 117k-row multi-dataset
+    stress test.  KNN imputation remains available for smaller exploratory
+    analyses but should be interpreted cautiously because it can smooth real
+    perturbation or batch structure.
     """
     method = method.lower()
     if logger is not None:
@@ -315,34 +370,39 @@ def impute_features(
             statistic=statistic,
         )
 
-    if method in {"median", "mean"}:
-        imputer = SimpleImputer(strategy=method)
-    elif method == "zero":
-        imputer = SimpleImputer(strategy="constant", fill_value=0)
-    elif method == "knn":
+    if method in {"median", "mean", "zero"}:
+        return _simple_numeric_impute(
+            features=features,
+            statistic=method,
+            logger=logger,
+        )
+
+    if method == "knn":
         if n_neighbors < 1:
             raise ValueError("n_neighbors must be at least 1 for KNN imputation.")
         if features.shape[0] < 2:
             if logger is not None:
                 logger.warning(
-                    "KNN imputation requested for fewer than two rows; using median imputation instead."
+                    "KNN imputation requested for fewer than two rows; using fast median imputation instead."
                 )
-            imputer = SimpleImputer(strategy="median")
-        else:
-            effective_neighbors = min(int(n_neighbors), max(1, features.shape[0] - 1))
-            if effective_neighbors != n_neighbors and logger is not None:
-                logger.warning(
-                    "Capped KNN n_neighbors from %s to %s for %s rows.",
-                    n_neighbors,
-                    effective_neighbors,
-                    features.shape[0],
-                )
-            imputer = KNNImputer(n_neighbors=effective_neighbors)
-    else:
-        raise ValueError(f"Unsupported imputation method: {method}")
+            return _simple_numeric_impute(
+                features=features,
+                statistic="median",
+                logger=logger,
+            )
+        effective_neighbors = min(int(n_neighbors), max(1, features.shape[0] - 1))
+        if effective_neighbors != n_neighbors and logger is not None:
+            logger.warning(
+                "Capped KNN n_neighbors from %s to %s for %s rows.",
+                n_neighbors,
+                effective_neighbors,
+                features.shape[0],
+            )
+        imputer = KNNImputer(n_neighbors=effective_neighbors)
+        values = imputer.fit_transform(X=features)
+        return pd.DataFrame(data=values, columns=features.columns, index=features.index)
 
-    values = imputer.fit_transform(X=features)
-    return pd.DataFrame(data=values, columns=features.columns, index=features.index)
+    raise ValueError(f"Unsupported imputation method: {method}")
 
 
 def winsorise_features(
