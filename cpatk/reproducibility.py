@@ -9,6 +9,7 @@ consensus clustering, bootstrap ARI and a feature-permutation null model.
 from __future__ import annotations
 
 import logging
+import math
 from itertools import combinations
 from typing import Optional, Sequence
 
@@ -78,41 +79,197 @@ def _validate_iterations(*, value: int, name: str) -> None:
         raise ValueError(f"{name} must be at least 1.")
 
 
+def _normalise_group_value(value: object) -> str:
+    """Normalise replicate-group values for defensive exclusion matching."""
+    return " ".join(
+        str(value).strip().lower().replace("_", " ").replace("-", " ").split()
+    )
+
+
+def _linear_pair_to_indices(*, pair_index: int, n_items: int) -> tuple[int, int]:
+    """Map a linear upper-triangle pair index to ``(i, j)`` without materialising pairs."""
+    if n_items < 2:
+        raise ValueError("n_items must be at least 2.")
+    n_pairs = n_items * (n_items - 1) // 2
+    if pair_index < 0 or pair_index >= n_pairs:
+        raise ValueError("pair_index is outside the valid upper-triangle range.")
+    a = 2 * n_items - 1
+    discriminant = a * a - 8 * pair_index
+    first = int(math.floor((a - math.sqrt(discriminant)) / 2.0))
+    cumulative = first * (2 * n_items - first - 1) // 2
+    while cumulative > pair_index:
+        first -= 1
+        cumulative = first * (2 * n_items - first - 1) // 2
+    next_cumulative = (first + 1) * (2 * n_items - first - 2) // 2
+    while pair_index >= next_cumulative:
+        first += 1
+        cumulative = first * (2 * n_items - first - 1) // 2
+        next_cumulative = (first + 1) * (2 * n_items - first - 2) // 2
+    second = first + 1 + (pair_index - cumulative)
+    return int(first), int(second)
+
+
+def _select_replicate_pairs(
+    *,
+    n_profiles: int,
+    max_pairs: Optional[int],
+    random_state: int,
+) -> tuple[list[tuple[int, int]], int, str]:
+    """Return all or a reproducible sample of replicate index pairs."""
+    if n_profiles < 2:
+        return [], 0, "no_pairs"
+    n_possible = n_profiles * (n_profiles - 1) // 2
+    if max_pairs is None or int(max_pairs) <= 0 or n_possible <= int(max_pairs):
+        return list(combinations(range(n_profiles), 2)), n_possible, "all_pairs"
+    rng = np.random.default_rng(seed=int(random_state))
+    sampled_linear = np.sort(
+        rng.choice(n_possible, size=int(max_pairs), replace=False).astype(np.int64)
+    )
+    pairs = [
+        _linear_pair_to_indices(pair_index=int(value), n_items=n_profiles)
+        for value in sampled_linear
+    ]
+    return pairs, n_possible, "sampled_pairs"
+
+
 def calculate_replicate_correlations(
     *,
     features: pd.DataFrame,
     metadata: pd.DataFrame,
     replicate_group_columns: Sequence[str],
     method: str = "spearman",
+    excluded_group_values: Optional[Sequence[str]] = None,
+    max_pairs_per_group: Optional[int] = 10000,
+    random_state: int = 42,
+    logger: Optional[logging.Logger] = None,
 ) -> pd.DataFrame:
-    """Calculate pairwise replicate profile correlations within groups."""
-    valid_groups = [column for column in replicate_group_columns if column in metadata.columns]
+    """Calculate reproducibly capped pairwise replicate correlations.
+
+    Very large control groups can contain millions of possible pairs. CPATK
+    excludes common non-biological groups when requested and samples a fixed
+    maximum number of pairs per group without materialising the full pair list.
+    """
+    valid_groups = [
+        column for column in replicate_group_columns if column in metadata.columns
+    ]
     if not valid_groups:
         raise ValueError("At least one valid replicate-group column is required.")
+    if method not in {"pearson", "spearman", "kendall"}:
+        raise ValueError("method must be pearson, spearman or kendall.")
+    if max_pairs_per_group is not None and int(max_pairs_per_group) < 1:
+        raise ValueError("max_pairs_per_group must be at least 1 or None.")
+
+    excluded = {
+        _normalise_group_value(value) for value in (excluded_group_values or [])
+    }
     aligned_metadata = metadata.reset_index(drop=True)
-    aligned_features = features.reset_index(drop=True).apply(pd.to_numeric, errors="coerce")
-    records = []
-    for group_key, index_values in aligned_metadata.groupby(valid_groups, dropna=False).groups.items():
+    aligned_features = features.reset_index(drop=True).apply(
+        pd.to_numeric, errors="coerce"
+    )
+    records: list[dict[str, object]] = []
+    grouped = aligned_metadata.groupby(valid_groups, dropna=False).groups
+    for group_number, (group_key, index_values) in enumerate(grouped.items()):
         indices = list(index_values)
         if len(indices) < 2:
             continue
         key_tuple = group_key if isinstance(group_key, tuple) else (group_key,)
-        for first_index, second_index in combinations(indices, 2):
+        normalised_values = {_normalise_group_value(value) for value in key_tuple}
+        if normalised_values & excluded:
+            if logger is not None:
+                logger.info(
+                    "Skipping replicate QC group=%s because it matches excluded values",
+                    "|".join(str(item) for item in key_tuple),
+                )
+            continue
+        local_pairs, n_possible, selection = _select_replicate_pairs(
+            n_profiles=len(indices),
+            max_pairs=max_pairs_per_group,
+            random_state=int(random_state) + int(group_number),
+        )
+        if logger is not None and selection == "sampled_pairs":
+            logger.info(
+                "Sampling %s of %s possible replicate pairs for group=%s",
+                len(local_pairs),
+                n_possible,
+                "|".join(str(item) for item in key_tuple),
+            )
+        for local_first, local_second in local_pairs:
+            first_index = int(indices[local_first])
+            second_index = int(indices[local_second])
             first = aligned_features.iloc[first_index, :]
             second = aligned_features.iloc[second_index, :]
             valid = first.notna() & second.notna()
-            correlation = first.loc[valid].corr(other=second.loc[valid], method=method) if valid.sum() > 1 else np.nan
-            record = {
+            correlation = (
+                first.loc[valid].corr(other=second.loc[valid], method=method)
+                if int(valid.sum()) > 1
+                else np.nan
+            )
+            record: dict[str, object] = {
                 "replicate_group": "|".join(str(item) for item in key_tuple),
-                "row_index_1": int(first_index),
-                "row_index_2": int(second_index),
-                "correlation": float(correlation) if pd.notna(correlation) else np.nan,
+                "row_index_1": first_index,
+                "row_index_2": second_index,
+                "correlation": (
+                    float(correlation) if pd.notna(correlation) else np.nan
+                ),
                 "n_features_compared": int(valid.sum()),
                 "method": method,
+                "pair_selection": selection,
+                "n_profiles_in_group": int(len(indices)),
+                "n_possible_pairs": int(n_possible),
+                "n_selected_pairs": int(len(local_pairs)),
             }
             for column, value in zip(valid_groups, key_tuple):
                 record[column] = value
             records.append(record)
+    return pd.DataFrame.from_records(records)
+
+
+def calculate_replicate_group_audit(
+    *,
+    metadata: pd.DataFrame,
+    replicate_group_columns: Sequence[str],
+    excluded_group_values: Optional[Sequence[str]] = None,
+    max_pairs_per_group: Optional[int] = 10000,
+) -> pd.DataFrame:
+    """Audit replicate-group sizes, exclusions and pair-capping decisions."""
+    valid_groups = [
+        column for column in replicate_group_columns if column in metadata.columns
+    ]
+    if not valid_groups:
+        raise ValueError("At least one valid replicate-group column is required.")
+    excluded = {
+        _normalise_group_value(value) for value in (excluded_group_values or [])
+    }
+    records: list[dict[str, object]] = []
+    for group_key, index_values in metadata.reset_index(drop=True).groupby(
+        valid_groups, dropna=False
+    ).groups.items():
+        key_tuple = group_key if isinstance(group_key, tuple) else (group_key,)
+        n_profiles = int(len(index_values))
+        n_possible = int(n_profiles * (n_profiles - 1) // 2)
+        is_excluded = bool(
+            {_normalise_group_value(value) for value in key_tuple} & excluded
+        )
+        if is_excluded or n_profiles < 2:
+            n_selected = 0
+            selection = "excluded" if is_excluded else "insufficient_profiles"
+        elif max_pairs_per_group is None or n_possible <= int(max_pairs_per_group):
+            n_selected = n_possible
+            selection = "all_pairs"
+        else:
+            n_selected = int(max_pairs_per_group)
+            selection = "sampled_pairs"
+        row: dict[str, object] = {
+            "replicate_group": "|".join(str(item) for item in key_tuple),
+            "n_profiles": n_profiles,
+            "n_possible_pairs": n_possible,
+            "n_selected_pairs": n_selected,
+            "selection": selection,
+            "excluded": is_excluded,
+        }
+        for column, value in zip(valid_groups, key_tuple):
+            row[column] = value
+        records.append(row)
     return pd.DataFrame.from_records(records)
 
 

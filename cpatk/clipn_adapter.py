@@ -1990,6 +1990,48 @@ def calculate_compound_holdout_embedding_metrics(
     return pd.DataFrame.from_records(records), neighbours
 
 
+def select_unique_holdout_groups(
+    *,
+    eligible_groups: Sequence[str],
+    n_holdout: int,
+    repeat_index: int,
+    base_seed: int,
+    previous_selections: Optional[set[tuple[str, ...]]] = None,
+    max_attempts: int = 100,
+) -> list[str]:
+    """Select a reproducible holdout set that differs across repeats when possible."""
+    groups = sorted({str(value) for value in eligible_groups})
+    if n_holdout < 1 or n_holdout >= len(groups):
+        raise ValueError("n_holdout must be between 1 and len(eligible_groups)-1.")
+    previous = previous_selections if previous_selections is not None else set()
+    for attempt in range(max(1, int(max_attempts))):
+        seed = int(base_seed) + int(repeat_index) * 1009 + int(attempt) * 7919
+        rng = np.random.default_rng(seed=seed)
+        selected = tuple(
+            sorted(
+                rng.choice(
+                    np.asarray(groups, dtype=object),
+                    size=int(n_holdout),
+                    replace=False,
+                ).astype(str).tolist()
+            )
+        )
+        if selected not in previous:
+            return list(selected)
+    # If all combinations have been exhausted, return the deterministic final draw
+    # and let the audit table record that uniqueness was not achievable.
+    return list(selected)
+
+
+def backend_run_succeeded(*, run_status: pd.DataFrame) -> bool:
+    """Return whether a latent run-status table records backend success."""
+    if run_status is None or run_status.empty or "backend_run" not in run_status.columns:
+        return False
+    return bool(
+        run_status["backend_run"].astype(str).str.strip().str.lower().eq("success").any()
+    )
+
+
 def run_native_compound_holdout_validation(
     *,
     cleaned: Mapping[str, pd.DataFrame],
@@ -2052,7 +2094,6 @@ def run_native_compound_holdout_validation(
                 ]
             ),
         }
-    rng = np.random.default_rng(seed=int(config.compound_holdout_seed))
     fraction = min(max(float(config.compound_holdout_fraction), 0.01), 0.80)
     n_holdout = int(round(len(eligible) * fraction))
     n_holdout = min(max(1, n_holdout), len(eligible) - 2)
@@ -2061,8 +2102,18 @@ def run_native_compound_holdout_validation(
     training_tables = []
     split_tables = []
     selection_rows = []
+    previous_selections: set[tuple[str, ...]] = set()
     for repeat_index in range(1, int(max(1, config.compound_holdout_repeats)) + 1):
-        heldout_values = sorted(rng.choice(np.asarray(eligible, dtype=object), size=n_holdout, replace=False).astype(str).tolist())
+        heldout_values = select_unique_holdout_groups(
+            eligible_groups=eligible,
+            n_holdout=n_holdout,
+            repeat_index=repeat_index,
+            base_seed=int(config.compound_holdout_seed),
+            previous_selections=previous_selections,
+        )
+        selection_key = tuple(heldout_values)
+        selection_is_unique = selection_key not in previous_selections
+        previous_selections.add(selection_key)
         if logger is not None:
             logger.info(
                 "Running native compound holdout validation repeat %d/%d with %d held-out groups.",
@@ -2108,6 +2159,9 @@ def run_native_compound_holdout_validation(
                     "holdout_column": holdout_column,
                     "heldout_group": value,
                     "n_profiles": int(counts.get(value, 0)),
+                    "selection_is_unique_across_repeats": bool(selection_is_unique),
+                    "selection_seed": int(config.compound_holdout_seed)
+                    + int(repeat_index) * 1009,
                 }
             )
     outputs = {
@@ -2176,6 +2230,30 @@ def run_clipn_workflow(
                     logger=logger,
                 )
                 output_tables.update(extra_tables)
+                positive_report = extra_tables.get(
+                    "cpatk_contrastive_positive_label_report", pd.DataFrame()
+                )
+                if (
+                    not positive_report.empty
+                    and "usable_for_contrastive_training"
+                    in positive_report.columns
+                ):
+                    usable = positive_report.loc[
+                        positive_report["usable_for_contrastive_training"].astype(bool)
+                    ]
+                    n_repeated = int(usable.shape[0])
+                    n_trainable_profiles = int(
+                        pd.to_numeric(
+                            usable.get("n_profiles", pd.Series(dtype=float)),
+                            errors="coerce",
+                        ).fillna(0).sum()
+                    )
+                    if n_repeated < 3 or n_trainable_profiles < 12:
+                        warnings.append(
+                            "The latent training matrix contains too few repeated "
+                            "positive labels/profiles for strong supervised "
+                            "contrastive learning. Use a replicate-preserving matrix."
+                        )
                 run_status = pd.DataFrame(
                     [{"backend_run": "success", "message": "CPATK-native contrastive backend completed."}]
                 )

@@ -100,6 +100,33 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--reference_column", default=None)
     parser.add_argument("--reference_values", default=None)
     parser.add_argument("--reference_group_columns", default=None)
+    parser.add_argument(
+        "--reference_minimum_scale_absolute",
+        type=float,
+        default=1e-6,
+        help="Absolute lower bound for reference scale estimates.",
+    )
+    parser.add_argument(
+        "--reference_minimum_scale_fraction",
+        type=float,
+        default=1e-3,
+        help="Reference scale floor as a fraction of full-group dispersion.",
+    )
+    parser.add_argument(
+        "--reference_scale_floor_policy",
+        default="clip",
+        choices=["clip", "replace_one", "error"],
+    )
+    parser.add_argument(
+        "--reference_normalised_value_clip",
+        type=float,
+        default=50.0,
+        help="Clip robust-z/z-score values after reference normalisation; use 0 to disable.",
+    )
+    parser.add_argument("--numerical_warning_abs_value", type=float, default=100.0)
+    parser.add_argument(
+        "--numerical_warning_profile_norm_ratio", type=float, default=100.0
+    )
     parser.add_argument("--batch_centering_method", default="none", choices=["none", "median_center", "mean_center"])
     parser.add_argument("--batch_centering_columns", default=None)
     parser.add_argument(
@@ -125,6 +152,18 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Comma-separated metadata columns for before/after PC association checks, for example Metadata_Plate,Metadata_Batch.",
     )
+    parser.add_argument(
+        "--replicate_excluded_group_values",
+        default="empty,blank,missing,none,na,nan",
+        help="Comma-separated replicate-group values excluded from pairwise replicate QC.",
+    )
+    parser.add_argument(
+        "--replicate_max_pairs_per_group",
+        type=int,
+        default=10000,
+        help="Maximum reproducibly sampled replicate pairs per group.",
+    )
+    parser.add_argument("--replicate_random_state", type=int, default=42)
     parser.add_argument("--max_missing_indicators", type=int, default=500)
     parser.add_argument("--scaling_method", default="robust", choices=["robust", "standard", "minmax", "none"])
     parser.add_argument("--max_feature_missing_fraction", type=float, default=0.2)
@@ -405,6 +444,9 @@ def main() -> None:
     batch_centering_columns = parse_column_list(value=args.batch_centering_columns)
     batch_protect_columns = parse_column_list(value=args.batch_protect_columns)
     replicate_group_columns = parse_column_list(value=args.replicate_group_columns)
+    replicate_excluded_group_values = parse_column_list(
+        value=args.replicate_excluded_group_values
+    )
     batch_report_columns = parse_column_list(value=args.batch_report_columns)
     protected_features = _load_protected_features(
         inline_features=args.protected_features,
@@ -459,6 +501,18 @@ def main() -> None:
         reference_column=args.reference_column,
         reference_values=reference_values,
         reference_group_columns=reference_group_columns,
+        reference_minimum_scale_absolute=args.reference_minimum_scale_absolute,
+        reference_minimum_scale_fraction=args.reference_minimum_scale_fraction,
+        reference_scale_floor_policy=args.reference_scale_floor_policy,
+        reference_normalised_value_clip=(
+            None
+            if args.reference_normalised_value_clip == 0
+            else args.reference_normalised_value_clip
+        ),
+        numerical_warning_abs_value=args.numerical_warning_abs_value,
+        numerical_warning_profile_norm_ratio=(
+            args.numerical_warning_profile_norm_ratio
+        ),
         batch_centering_method=args.batch_centering_method,
         batch_centering_columns=batch_centering_columns,
         batch_correction_method=args.batch_correction_method,
@@ -466,6 +520,9 @@ def main() -> None:
         batch_protect_columns=batch_protect_columns,
         batch_correction_min_batch_size=args.batch_correction_min_batch_size,
         replicate_group_columns=replicate_group_columns,
+        replicate_excluded_group_values=replicate_excluded_group_values,
+        replicate_max_pairs_per_group=args.replicate_max_pairs_per_group,
+        replicate_random_state=args.replicate_random_state,
         batch_report_columns=batch_report_columns,
         scaling_method=args.scaling_method,
         standardise_metadata=not args.disable_metadata_standardisation,

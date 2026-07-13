@@ -18,13 +18,18 @@ import pandas as pd
 from sklearn.impute import KNNImputer, SimpleImputer
 from sklearn.preprocessing import MinMaxScaler, RobustScaler, StandardScaler
 
+from cpatk.diagnostics import summarise_matrix_extremes
 from cpatk.features import assign_column_roles, split_metadata_and_features
 from cpatk.metadata import (
     drop_unnamed_index_columns,
     normalise_column_names,
     standardise_metadata_aliases,
 )
-from cpatk.reproducibility import calculate_replicate_correlations, summarise_replicate_correlations
+from cpatk.reproducibility import (
+    calculate_replicate_correlations,
+    calculate_replicate_group_audit,
+    summarise_replicate_correlations,
+)
 from cpatk.qc import (
     calculate_feature_qc,
     calculate_sample_qc,
@@ -453,83 +458,175 @@ def normalise_features_to_reference(
     group_columns: Optional[Sequence[str]] = None,
     method: str = "none",
     min_reference_profiles: int = 2,
-    epsilon: float = 1e-9,
+    minimum_scale_absolute: float = 1e-6,
+    minimum_scale_fraction: float = 1e-3,
+    scale_floor_policy: str = "clip",
+    normalised_value_clip: Optional[float] = 50.0,
+    epsilon: float = 1e-12,
     logger: Optional[logging.Logger] = None,
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
-    """Normalise profiles to control/reference profiles.
+    """Normalise profiles to control/reference profiles defensively.
 
-    Supported methods are ``none``, ``robust_z``, ``median_center`` and
-    ``zscore``.  When a reference column/value is provided, reference profiles
-    define the baseline within each requested group, such as each plate.  This
-    is often a defensible Cell Painting normalisation strategy, but it should
-    only be enabled when real controls are present and named correctly.
+    Reference scale estimates can be nearly zero when controls show little
+    variation. CPATK therefore compares each reference scale with both an
+    absolute floor and a fraction of the corresponding full-group dispersion.
+    The effective scale can be clipped to that floor, replaced by one, or
+    treated as an error. Optional clipping of resulting z-like values prevents
+    a handful of unstable features from dominating PCA and distance analyses.
     """
-    method = method.lower()
+    method = str(method).lower()
+    scale_floor_policy = str(scale_floor_policy).lower()
     if method == "none":
         return features.copy(), pd.DataFrame(columns=["group", "feature", "status"])
     if reference_column is None or reference_column not in metadata.columns:
         raise ValueError("Reference normalisation requires a valid reference_column in metadata.")
     if not reference_values:
         raise ValueError("Reference normalisation requires at least one reference value.")
+    if min_reference_profiles < 1:
+        raise ValueError("min_reference_profiles must be at least 1.")
+    if minimum_scale_absolute < 0:
+        raise ValueError("minimum_scale_absolute must be non-negative.")
+    if minimum_scale_fraction < 0:
+        raise ValueError("minimum_scale_fraction must be non-negative.")
+    if scale_floor_policy not in {"clip", "replace_one", "error"}:
+        raise ValueError("scale_floor_policy must be one of: clip, replace_one, error.")
+    if normalised_value_clip is not None and float(normalised_value_clip) <= 0:
+        raise ValueError("normalised_value_clip must be positive when supplied.")
+
     valid_groups = [column for column in (group_columns or []) if column in metadata.columns]
     output = features.copy()
-    records = []
-    ref_values = {str(value) for value in reference_values}
+    records: list[dict[str, object]] = []
+    ref_value_set = {str(value) for value in reference_values}
     if valid_groups:
         group_series = metadata.loc[:, valid_groups].astype(str).agg("|".join, axis=1)
     else:
         group_series = pd.Series("__global__", index=metadata.index)
-    ref_mask_all = metadata[reference_column].astype(str).isin(ref_values)
-    for group_name, row_index in group_series.groupby(group_series, dropna=False).groups.items():
-        row_index = list(row_index)
+    ref_mask_all = metadata[reference_column].astype(str).isin(ref_value_set)
+
+    grouped_indices = group_series.groupby(group_series, dropna=False).groups
+    for group_name, row_index_values in grouped_indices.items():
+        row_index = list(row_index_values)
         group_ref_mask = ref_mask_all.loc[row_index].to_numpy(dtype=bool)
-        if int(group_ref_mask.sum()) < min_reference_profiles:
+        n_reference = int(group_ref_mask.sum())
+        if n_reference < min_reference_profiles:
             if logger is not None:
                 logger.warning(
                     "Skipping reference normalisation for group %s because only %s reference profiles were found",
                     group_name,
-                    int(group_ref_mask.sum()),
+                    n_reference,
                 )
             for feature in output.columns:
-                records.append({"group": group_name, "feature": feature, "status": "skipped_insufficient_reference"})
+                records.append(
+                    {
+                        "group": group_name,
+                        "feature": feature,
+                        "status": "skipped_insufficient_reference",
+                        "n_reference_profiles": n_reference,
+                    }
+                )
             continue
+
         group_features = features.loc[row_index, :]
         ref_features = group_features.loc[group_ref_mask, :]
         for feature in output.columns:
-            ref_values_numeric = pd.to_numeric(ref_features[feature], errors="coerce")
+            group_numeric = pd.to_numeric(group_features[feature], errors="coerce")
+            ref_numeric = pd.to_numeric(ref_features[feature], errors="coerce")
             if method == "robust_z":
-                centre = ref_values_numeric.median(skipna=True)
-                scale = (ref_values_numeric - centre).abs().median(skipna=True)
+                centre = ref_numeric.median(skipna=True)
+                reference_scale = (ref_numeric - centre).abs().median(skipna=True)
+                group_centre = group_numeric.median(skipna=True)
+                group_scale = (group_numeric - group_centre).abs().median(skipna=True)
             elif method == "median_center":
-                centre = ref_values_numeric.median(skipna=True)
-                scale = 1.0
+                centre = ref_numeric.median(skipna=True)
+                reference_scale = 1.0
+                group_scale = 1.0
             elif method == "zscore":
-                centre = ref_values_numeric.mean(skipna=True)
-                scale = ref_values_numeric.std(skipna=True)
+                centre = ref_numeric.mean(skipna=True)
+                reference_scale = ref_numeric.std(skipna=True)
+                group_scale = group_numeric.std(skipna=True)
             else:
                 raise ValueError(f"Unsupported reference normalisation method: {method}")
-            scale = float(scale) if pd.notna(scale) else 0.0
-            if abs(scale) < epsilon:
-                scale = 1.0
-                status = "ok_scale_replaced_by_one"
-            else:
-                status = "ok"
-            output.loc[row_index, feature] = (pd.to_numeric(group_features[feature], errors="coerce") - centre) / scale
+
+            raw_scale = float(reference_scale) if pd.notna(reference_scale) else 0.0
+            group_scale_value = float(group_scale) if pd.notna(group_scale) else 0.0
+            effective_floor = max(
+                float(epsilon),
+                float(minimum_scale_absolute),
+                abs(group_scale_value) * float(minimum_scale_fraction),
+            )
+            scale = raw_scale
+            status = "ok"
+            if method != "median_center" and abs(scale) < effective_floor:
+                if scale_floor_policy == "error":
+                    raise ValueError(
+                        "Reference scale below configured floor for "
+                        f"group={group_name!s}, feature={feature!s}: "
+                        f"scale={scale:.6g}, floor={effective_floor:.6g}."
+                    )
+                if scale_floor_policy == "replace_one":
+                    scale = 1.0
+                    status = "small_scale_replaced_by_one"
+                else:
+                    scale = effective_floor
+                    status = "small_scale_clipped_to_floor"
+
+            transformed = (group_numeric - centre) / scale
+            n_clipped_low = 0
+            n_clipped_high = 0
+            if normalised_value_clip is not None and method in {"robust_z", "zscore"}:
+                clip_limit = float(normalised_value_clip)
+                n_clipped_low = int((transformed < -clip_limit).sum())
+                n_clipped_high = int((transformed > clip_limit).sum())
+                transformed = transformed.clip(lower=-clip_limit, upper=clip_limit)
+                if n_clipped_low or n_clipped_high:
+                    status = f"{status};normalised_values_clipped"
+            output.loc[row_index, feature] = transformed
             records.append(
                 {
                     "group": group_name,
                     "feature": feature,
                     "status": status,
                     "reference_column": reference_column,
-                    "reference_values": ";".join(sorted(ref_values)),
-                    "n_reference_profiles": int(group_ref_mask.sum()),
+                    "reference_values": ";".join(sorted(ref_value_set)),
+                    "n_reference_profiles": n_reference,
                     "centre": float(centre) if pd.notna(centre) else np.nan,
+                    "raw_reference_scale": raw_scale,
+                    "group_scale": group_scale_value,
+                    "effective_scale_floor": effective_floor,
                     "scale": float(scale),
+                    "scale_floor_policy": scale_floor_policy,
+                    "normalised_value_clip": (
+                        float(normalised_value_clip)
+                        if normalised_value_clip is not None
+                        else np.nan
+                    ),
+                    "n_values_clipped_low": n_clipped_low,
+                    "n_values_clipped_high": n_clipped_high,
                     "method": method,
                 }
             )
     if logger is not None:
-        logger.info("Reference normalisation method=%s complete", method)
+        report = pd.DataFrame.from_records(records)
+        n_small = 0
+        n_clipped = 0
+        if not report.empty:
+            n_small = int(
+                report["status"].astype(str).str.contains("small_scale").sum()
+            )
+            for column in ("n_values_clipped_low", "n_values_clipped_high"):
+                if column in report.columns:
+                    n_clipped += int(
+                        pd.to_numeric(report[column], errors="coerce")
+                        .fillna(0)
+                        .sum()
+                    )
+        logger.info(
+            "Reference normalisation method=%s complete; "
+            "small_scale_features=%s clipped_values=%s",
+            method,
+            n_small,
+            n_clipped,
+        )
     return output, pd.DataFrame.from_records(records)
 
 
@@ -877,19 +974,42 @@ def _summarise_stage_replicates(
     features: pd.DataFrame,
     metadata: pd.DataFrame,
     replicate_group_columns: Optional[Sequence[str]],
-) -> Tuple[pd.DataFrame, pd.DataFrame]:
-    """Calculate replicate-pair and replicate-summary tables for one stage."""
-    valid = [column for column in (replicate_group_columns or []) if column in metadata.columns]
+    excluded_group_values: Optional[Sequence[str]] = None,
+    max_pairs_per_group: Optional[int] = 10000,
+    random_state: int = 42,
+    logger: Optional[logging.Logger] = None,
+) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Calculate capped replicate-pair, summary and group-audit tables."""
+    valid = [
+        column for column in (replicate_group_columns or [])
+        if column in metadata.columns
+    ]
     if not valid:
-        empty_pairs = pd.DataFrame(columns=["stage", "replicate_group", "correlation"])
+        empty_pairs = pd.DataFrame(
+            columns=["stage", "replicate_group", "correlation"]
+        )
         empty_summary = pd.DataFrame.from_records(
             [{"stage": stage, "status": "not_tested_no_valid_replicate_group_columns"}]
         )
-        return empty_pairs, empty_summary
+        empty_audit = pd.DataFrame.from_records(
+            [{"stage": stage, "status": "not_tested_no_valid_replicate_group_columns"}]
+        )
+        return empty_pairs, empty_summary, empty_audit
+    audit = calculate_replicate_group_audit(
+        metadata=metadata,
+        replicate_group_columns=valid,
+        excluded_group_values=excluded_group_values,
+        max_pairs_per_group=max_pairs_per_group,
+    )
+    audit.insert(0, "stage", stage)
     pairs = calculate_replicate_correlations(
         features=features,
         metadata=metadata,
         replicate_group_columns=valid,
+        excluded_group_values=excluded_group_values,
+        max_pairs_per_group=max_pairs_per_group,
+        random_state=random_state,
+        logger=logger,
     )
     if not pairs.empty:
         pairs.insert(0, "stage", stage)
@@ -901,7 +1021,7 @@ def _summarise_stage_replicates(
         summary = pd.DataFrame.from_records([{column: "" for column in valid}])
         summary["status"] = "not_tested_no_groups_with_replicates"
     summary.insert(0, "stage", stage)
-    return pairs, summary
+    return pairs, summary, audit
 
 
 def _summarise_stage_batch_association(
@@ -977,32 +1097,92 @@ def make_before_after_qc_reports(
     metadata: pd.DataFrame,
     replicate_group_columns: Optional[Sequence[str]] = None,
     batch_report_columns: Optional[Sequence[str]] = None,
+    batch_correction_applied: bool = True,
+    replicate_excluded_group_values: Optional[Sequence[str]] = None,
+    replicate_max_pairs_per_group: Optional[int] = 10000,
+    replicate_random_state: int = 42,
+    logger: Optional[logging.Logger] = None,
 ) -> Dict[str, pd.DataFrame]:
-    """Create before/after replicate and batch-association reports."""
-    rep_pairs = []
-    rep_summaries = []
-    batch_summaries = []
-    for stage, stage_features in [("before_batch_correction", before_features), ("after_batch_correction", after_features)]:
-        pairs, summary = _summarise_stage_replicates(
-            stage=stage,
-            features=stage_features,
+    """Create scalable before/after replicate and batch-association reports."""
+    rep_pairs: list[pd.DataFrame] = []
+    rep_summaries: list[pd.DataFrame] = []
+    rep_audits: list[pd.DataFrame] = []
+    batch_summaries: list[pd.DataFrame] = []
+
+    before_pairs, before_summary, before_audit = _summarise_stage_replicates(
+        stage="before_batch_correction",
+        features=before_features,
+        metadata=metadata,
+        replicate_group_columns=replicate_group_columns,
+        excluded_group_values=replicate_excluded_group_values,
+        max_pairs_per_group=replicate_max_pairs_per_group,
+        random_state=replicate_random_state,
+        logger=logger,
+    )
+    rep_pairs.append(before_pairs)
+    rep_summaries.append(before_summary)
+    rep_audits.append(before_audit)
+    batch_summaries.append(
+        _summarise_stage_batch_association(
+            stage="before_batch_correction",
+            features=before_features,
+            metadata=metadata,
+            batch_report_columns=batch_report_columns,
+        )
+    )
+
+    if batch_correction_applied:
+        after_pairs, after_summary, after_audit = _summarise_stage_replicates(
+            stage="after_batch_correction",
+            features=after_features,
             metadata=metadata,
             replicate_group_columns=replicate_group_columns,
+            excluded_group_values=replicate_excluded_group_values,
+            max_pairs_per_group=replicate_max_pairs_per_group,
+            random_state=replicate_random_state + 1,
+            logger=logger,
         )
-        rep_pairs.append(pairs)
-        rep_summaries.append(summary)
+        rep_pairs.append(after_pairs)
+        rep_summaries.append(after_summary)
+        rep_audits.append(after_audit)
         batch_summaries.append(
             _summarise_stage_batch_association(
-                stage=stage,
-                features=stage_features,
+                stage="after_batch_correction",
+                features=after_features,
                 metadata=metadata,
                 batch_report_columns=batch_report_columns,
             )
         )
+    else:
+        not_applicable = pd.DataFrame.from_records(
+            [
+                {
+                    "stage": "after_batch_correction",
+                    "status": "not_applicable_no_batch_correction",
+                    "message": (
+                        "After-correction replicate QC was not recomputed because "
+                        "batch correction was disabled."
+                    ),
+                }
+            ]
+        )
+        rep_summaries.append(not_applicable)
+        rep_audits.append(not_applicable.copy())
+        batch_summaries.append(not_applicable.copy())
+
     return {
-        "before_after_replicate_correlations": pd.concat(rep_pairs, ignore_index=True),
-        "before_after_replicate_summary": pd.concat(rep_summaries, ignore_index=True),
-        "before_after_batch_pc_association": pd.concat(batch_summaries, ignore_index=True),
+        "before_after_replicate_correlations": pd.concat(
+            rep_pairs, ignore_index=True, sort=False
+        ),
+        "before_after_replicate_summary": pd.concat(
+            rep_summaries, ignore_index=True, sort=False
+        ),
+        "replicate_group_audit": pd.concat(
+            rep_audits, ignore_index=True, sort=False
+        ),
+        "before_after_batch_pc_association": pd.concat(
+            batch_summaries, ignore_index=True, sort=False
+        ),
     }
 
 
@@ -1526,6 +1706,12 @@ def preprocess_profiles(
     reference_column: Optional[str] = None,
     reference_values: Optional[Sequence[str]] = None,
     reference_group_columns: Optional[Sequence[str]] = None,
+    reference_minimum_scale_absolute: float = 1e-6,
+    reference_minimum_scale_fraction: float = 1e-3,
+    reference_scale_floor_policy: str = "clip",
+    reference_normalised_value_clip: Optional[float] = 50.0,
+    numerical_warning_abs_value: float = 100.0,
+    numerical_warning_profile_norm_ratio: float = 100.0,
     batch_centering_method: str = "none",
     batch_centering_columns: Optional[Sequence[str]] = None,
     batch_correction_method: str = "none",
@@ -1533,6 +1719,9 @@ def preprocess_profiles(
     batch_protect_columns: Optional[Sequence[str]] = None,
     batch_correction_min_batch_size: int = 3,
     replicate_group_columns: Optional[Sequence[str]] = None,
+    replicate_excluded_group_values: Optional[Sequence[str]] = None,
+    replicate_max_pairs_per_group: Optional[int] = 10000,
+    replicate_random_state: int = 42,
     batch_report_columns: Optional[Sequence[str]] = None,
     logger: Optional[logging.Logger] = None,
 ) -> Dict[str, pd.DataFrame]:
@@ -1710,6 +1899,17 @@ def preprocess_profiles(
         reference_values=reference_values,
         group_columns=reference_group_columns,
         method=reference_normalisation_method,
+        minimum_scale_absolute=reference_minimum_scale_absolute,
+        minimum_scale_fraction=reference_minimum_scale_fraction,
+        scale_floor_policy=reference_scale_floor_policy,
+        normalised_value_clip=reference_normalised_value_clip,
+        logger=logger,
+    )
+    reference_normalisation_diagnostics = summarise_matrix_extremes(
+        features=normalised_for_imputation,
+        stage="after_reference_normalisation",
+        warning_abs_value=numerical_warning_abs_value,
+        warning_profile_norm_ratio=numerical_warning_profile_norm_ratio,
         logger=logger,
     )
     if reference_normalisation_method.lower() != "none":
@@ -1784,9 +1984,25 @@ def preprocess_profiles(
         metadata=selected_metadata,
         replicate_group_columns=replicate_group_columns,
         batch_report_columns=batch_report_columns,
+        batch_correction_applied=batch_correction_method.lower() != "none",
+        replicate_excluded_group_values=replicate_excluded_group_values,
+        replicate_max_pairs_per_group=replicate_max_pairs_per_group,
+        replicate_random_state=replicate_random_state,
+        logger=logger,
     )
 
-    scaled_biological = scale_features(features=batch_corrected, method=scaling_method, logger=logger)
+    scaled_biological = scale_features(
+        features=batch_corrected,
+        method=scaling_method,
+        logger=logger,
+    )
+    final_scaling_diagnostics = summarise_matrix_extremes(
+        features=scaled_biological,
+        stage="after_final_scaling",
+        warning_abs_value=numerical_warning_abs_value,
+        warning_profile_norm_ratio=numerical_warning_profile_norm_ratio,
+        logger=logger,
+    )
     _decision_log(decisions, "scaling", "Scaled biological Cell Painting features", method=scaling_method)
 
     if include_missing_indicators_in_correlation_filter:
@@ -1881,6 +2097,20 @@ def preprocess_profiles(
             {"parameter": "remove_all_zero_rows", "value": str(remove_all_zero_rows)},
             {"parameter": "all_zero_row_tolerance", "value": str(all_zero_row_tolerance)},
             {"parameter": "reference_normalisation_method", "value": reference_normalisation_method},
+            {
+                "parameter": "reference_minimum_scale_absolute",
+                "value": reference_minimum_scale_absolute,
+            },
+            {
+                "parameter": "reference_minimum_scale_fraction",
+                "value": reference_minimum_scale_fraction,
+            },
+            {"parameter": "reference_scale_floor_policy", "value": reference_scale_floor_policy},
+            {
+                "parameter": "reference_normalised_value_clip",
+                "value": reference_normalised_value_clip,
+            },
+            {"parameter": "replicate_max_pairs_per_group", "value": replicate_max_pairs_per_group},
             {"parameter": "reference_column", "value": str(reference_column)},
             {"parameter": "reference_values", "value": ";".join(reference_values or [])},
             {"parameter": "batch_centering_method", "value": batch_centering_method},
@@ -1920,6 +2150,17 @@ def preprocess_profiles(
             {"item": "imputation_group_columns", "value": ";".join(imputation_group_columns or [])},
             {"item": "scaling_method", "value": scaling_method},
             {"item": "reference_normalisation_method", "value": reference_normalisation_method},
+            {
+                "item": "reference_minimum_scale_absolute",
+                "value": reference_minimum_scale_absolute,
+            },
+            {
+                "item": "reference_minimum_scale_fraction",
+                "value": reference_minimum_scale_fraction,
+            },
+            {"item": "reference_scale_floor_policy", "value": reference_scale_floor_policy},
+            {"item": "reference_normalised_value_clip", "value": reference_normalised_value_clip},
+            {"item": "replicate_max_pairs_per_group", "value": replicate_max_pairs_per_group},
             {"item": "batch_centering_method", "value": batch_centering_method},
             {"item": "batch_correction_method", "value": batch_correction_method},
             {"item": "batch_column", "value": str(batch_column)},
@@ -1951,11 +2192,17 @@ def preprocess_profiles(
         "winsorisation_report": winsorisation_report,
         "reference_control_qc_before_normalisation": reference_control_qc_before_normalisation,
         "reference_normalisation_report": reference_normalisation_report,
+        "transformation_value_diagnostics": pd.concat(
+            [reference_normalisation_diagnostics, final_scaling_diagnostics],
+            ignore_index=True,
+            sort=False,
+        ),
         "batch_centering_report": batch_centering_report,
         "batch_correction_report": batch_correction_report,
         "batch_confounding_report": batch_confounding_report,
         "before_after_replicate_correlations": before_after_qc["before_after_replicate_correlations"],
         "before_after_replicate_summary": before_after_qc["before_after_replicate_summary"],
+        "replicate_group_audit": before_after_qc["replicate_group_audit"],
         "before_after_batch_pc_association": before_after_qc["before_after_batch_pc_association"],
         "correlation_filter_report": correlation_report,
         "final_matrix_validation": final_matrix_validation,

@@ -14,6 +14,7 @@ from cpatk.reproducibility import (
     bootstrap_cluster_stability,
     bootstrap_neighbour_stability,
     calculate_replicate_correlations,
+    calculate_replicate_group_audit,
     consensus_clustering,
     evaluate_kmeans_k_range,
     permutation_test_cluster_structure_detailed,
@@ -29,6 +30,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--metadata_columns", default=None)
     parser.add_argument("--feature_columns", default=None)
     parser.add_argument("--replicate_group_columns", default=None)
+    parser.add_argument(
+        "--replicate_excluded_group_values",
+        default="empty,blank,missing,none,na,nan",
+    )
+    parser.add_argument("--replicate_max_pairs_per_group", type=int, default=10000)
+    parser.add_argument("--replicate_random_state", type=int, default=42)
     parser.add_argument("--n_clusters", type=int, default=8)
     parser.add_argument("--k_values", default=None, help="Optional comma-separated K values, e.g. 2,3,4,5,6.")
     parser.add_argument("--n_bootstraps", type=int, default=50)
@@ -54,17 +61,31 @@ def main() -> None:
         feature_columns=parse_column_list(value=args.feature_columns),
     )
     replicate_columns = parse_column_list(value=args.replicate_group_columns)
+    replicate_excluded = parse_column_list(
+        value=args.replicate_excluded_group_values
+    )
     tables = {}
     if replicate_columns:
+        replicate_group_audit = calculate_replicate_group_audit(
+            metadata=metadata,
+            replicate_group_columns=replicate_columns,
+            excluded_group_values=replicate_excluded,
+            max_pairs_per_group=args.replicate_max_pairs_per_group,
+        )
         replicate_pairs = calculate_replicate_correlations(
             features=features,
             metadata=metadata,
             replicate_group_columns=replicate_columns,
+            excluded_group_values=replicate_excluded,
+            max_pairs_per_group=args.replicate_max_pairs_per_group,
+            random_state=args.replicate_random_state,
+            logger=logger,
         )
         replicate_summary = summarise_replicate_correlations(
             replicate_correlations=replicate_pairs,
             group_columns=replicate_columns,
         )
+        tables["replicate_group_audit"] = replicate_group_audit
         tables["replicate_correlations"] = replicate_pairs
         tables["replicate_summary"] = replicate_summary
     neighbour_stability = bootstrap_neighbour_stability(

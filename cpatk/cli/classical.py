@@ -6,6 +6,7 @@ import argparse
 from pathlib import Path
 
 from cpatk.clustering import calculate_silhouette_summary, run_agglomerative, run_dbscan, run_kmeans, summarise_clusters
+from cpatk.diagnostics import diagnose_pca_dominance, summarise_matrix_extremes
 from cpatk.distances import calculate_nearest_neighbours, calculate_pairwise_distance_matrix
 from cpatk.embedding import run_pca, run_tsne, run_umap_or_pca
 from cpatk.features import parse_column_list, split_metadata_and_features
@@ -32,6 +33,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--n_clusters", type=int, default=8)
     parser.add_argument("--run_tsne", action="store_true")
     parser.add_argument("--threads", type=int, default=1, help="Thread count for supported distance/native-library operations.")
+    parser.add_argument(
+        "--pca_dominance_warning_threshold", type=float, default=0.90
+    )
+    parser.add_argument("--numerical_warning_abs_value", type=float, default=100.0)
+    parser.add_argument(
+        "--numerical_warning_profile_norm_ratio", type=float, default=100.0
+    )
     parser.add_argument("--log_level", default="INFO")
     return parser
 
@@ -50,7 +58,19 @@ def main() -> None:
         feature_columns=parse_column_list(value=args.feature_columns),
     )
 
+    matrix_diagnostics = summarise_matrix_extremes(
+        features=features,
+        stage="classical_input",
+        warning_abs_value=args.numerical_warning_abs_value,
+        warning_profile_norm_ratio=args.numerical_warning_profile_norm_ratio,
+        logger=logger,
+    )
     pca_scores, pca_variance = run_pca(features=features, n_components=2)
+    pca_warnings = diagnose_pca_dominance(
+        explained_variance=pca_variance,
+        dominance_threshold=args.pca_dominance_warning_threshold,
+        logger=logger,
+    )
     embedding = run_umap_or_pca(features=features, n_components=2, logger=logger)
     distance_matrix = calculate_pairwise_distance_matrix(
         features=features,
@@ -75,6 +95,16 @@ def main() -> None:
 
     write_table(data_frame=pca_scores, path=output_dir / "pca_scores.tsv", logger=logger)
     write_table(data_frame=pca_variance, path=output_dir / "pca_explained_variance.tsv", logger=logger)
+    write_table(
+        data_frame=matrix_diagnostics,
+        path=output_dir / "classical_matrix_diagnostics.tsv",
+        logger=logger,
+    )
+    write_table(
+        data_frame=pca_warnings,
+        path=output_dir / "pca_quality_warnings.tsv",
+        logger=logger,
+    )
     write_table(data_frame=embedding, path=output_dir / "embedding.tsv", logger=logger)
     write_table(data_frame=distance_matrix, path=output_dir / "pairwise_distances.tsv.gz", index=True, logger=logger)
     write_table(data_frame=neighbours, path=output_dir / "nearest_neighbours.tsv", logger=logger)
@@ -89,6 +119,8 @@ def main() -> None:
             "nearest_neighbours": neighbours,
             "cluster_summary": cluster_summary,
             "silhouette": silhouette,
+            "matrix_diagnostics": matrix_diagnostics,
+            "pca_quality_warnings": pca_warnings,
         },
         path=output_dir / "classical_analysis_summary.xlsx",
         logger=logger,
@@ -221,6 +253,8 @@ def main() -> None:
         "Nearest neighbours": neighbours.head(200),
         "KMeans cluster summary": cluster_summary,
         "Cluster silhouette summary": silhouette,
+        "Classical matrix diagnostics": matrix_diagnostics,
+        "PCA quality warnings": pca_warnings,
     }
     table_paths = {
         "PCA explained variance": output_dir / "pca_explained_variance.tsv",
@@ -252,6 +286,12 @@ def main() -> None:
         warnings=[
             "Classical plots are descriptive QC/interpretation tools; they do not prove mechanism on their own.",
             "Compound-level heatmaps are based on median aggregated profiles when an ID column is available.",
+            *pca_warnings.loc[
+                pca_warnings["severity"].eq("warning"), "message"
+            ].astype(str).tolist(),
+            *matrix_diagnostics.loc[
+                matrix_diagnostics["status"].eq("warning"), "message"
+            ].astype(str).tolist(),
         ],
     )
     logger.info("CPATK classical workflow complete")

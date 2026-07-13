@@ -16,6 +16,7 @@ from cpatk.features import parse_column_list, split_metadata_and_features
 from cpatk.io import read_table, write_excel_workbook, write_table
 from cpatk.logging_utils import configure_logging
 from cpatk.neighbourhood_explain import (
+    audit_neighbour_selection,
     calculate_neighbourhood_shap,
     calculate_query_background_statistics,
     clean_numeric_feature_matrix,
@@ -197,16 +198,34 @@ def _run_query_neighbourhoods(
         neighbours: list[str] = []
         query_report_tables: dict[str, pd.DataFrame] = {}
         query_report_plots: list[Path] = []
+        neighbour_selection_audit = audit_neighbour_selection(
+            neighbour_table=neighbour_table,
+            query_id=query_id,
+            n_neighbours=args.n_neighbours,
+        )
+        write_table(
+            data_frame=neighbour_selection_audit,
+            path=query_dir / "neighbour_selection_audit.tsv",
+            logger=logger,
+        )
+        query_report_tables["Neighbour selection audit"] = neighbour_selection_audit
         if neighbour_table is not None:
             neighbours = select_neighbour_ids(
                 neighbour_table=neighbour_table,
                 query_id=query_id,
                 n_neighbours=args.n_neighbours,
             )
-            pd.DataFrame({"query_id": query_id, "neighbour_id": neighbours}).to_csv(
-                query_dir / "selected_neighbours.tsv",
-                sep="\t",
-                index=False,
+        write_table(
+            data_frame=pd.DataFrame(
+                {"query_id": query_id, "neighbour_id": neighbours}
+            ),
+            path=query_dir / "selected_neighbours.tsv",
+            logger=logger,
+        )
+        if not neighbours:
+            audit_message = str(neighbour_selection_audit.iloc[0].get("message", ""))
+            logger.warning(
+                "No neighbours selected for query=%s: %s", query_id, audit_message
             )
         query_is_background = _query_matches_background(
             query_id=query_id,

@@ -109,6 +109,102 @@ def parse_query_ids(*, query_ids: Optional[Sequence[str]] = None, query_file: Op
     return clean
 
 
+def audit_neighbour_selection(
+    *,
+    neighbour_table: Optional[pd.DataFrame],
+    query_id: str,
+    n_neighbours: int,
+    query_column_candidates: Sequence[str] = ("cpd_id", "query_id"),
+    neighbour_column: str = "neighbour_id",
+    distance_column: str = "distance",
+) -> pd.DataFrame:
+    """Audit why a query did or did not yield selectable neighbours."""
+    records: list[dict[str, object]] = []
+    if neighbour_table is None:
+        return pd.DataFrame.from_records(
+            [
+                {
+                    "query_id": query_id,
+                    "status": "no_neighbour_table",
+                    "n_requested": int(n_neighbours),
+                    "n_query_rows": 0,
+                    "n_unique_neighbour_ids": 0,
+                    "message": "No nearest-neighbour table was supplied.",
+                }
+            ]
+        )
+    query_column = next(
+        (column for column in query_column_candidates if column in neighbour_table.columns),
+        None,
+    )
+    if query_column is None:
+        return pd.DataFrame.from_records(
+            [
+                {
+                    "query_id": query_id,
+                    "status": "missing_query_column",
+                    "n_requested": int(n_neighbours),
+                    "n_query_rows": 0,
+                    "n_unique_neighbour_ids": 0,
+                    "available_columns": ";".join(map(str, neighbour_table.columns)),
+                    "message": (
+                        "Neighbour table lacks all accepted query columns: "
+                        + ", ".join(query_column_candidates)
+                    ),
+                }
+            ]
+        )
+    if neighbour_column not in neighbour_table.columns:
+        return pd.DataFrame.from_records(
+            [
+                {
+                    "query_id": query_id,
+                    "status": "missing_neighbour_column",
+                    "n_requested": int(n_neighbours),
+                    "n_query_rows": 0,
+                    "n_unique_neighbour_ids": 0,
+                    "query_column": query_column,
+                    "available_columns": ";".join(map(str, neighbour_table.columns)),
+                    "message": f"Neighbour table is missing {neighbour_column}.",
+                }
+            ]
+        )
+    hits = neighbour_table.loc[
+        neighbour_table[query_column].map(_normalise_id) == _normalise_id(query_id)
+    ].copy()
+    raw_ids = hits[neighbour_column].dropna().astype(str)
+    unique_nonself = {
+        _normalise_id(value)
+        for value in raw_ids
+        if _normalise_id(value) != _normalise_id(query_id)
+    }
+    status = "ok"
+    message = "Neighbour rows were available for selection."
+    if hits.empty:
+        status = "query_not_found_in_neighbour_table"
+        message = "No nearest-neighbour rows matched the query identifier."
+    elif not unique_nonself:
+        status = "no_nonself_neighbours"
+        message = "Only self-neighbours or missing neighbour identifiers were present."
+    elif distance_column not in hits.columns:
+        status = "ok_no_distance_column"
+        message = "Neighbours are selectable, but no distance column was available for sorting."
+    records.append(
+        {
+            "query_id": query_id,
+            "status": status,
+            "query_column": query_column,
+            "neighbour_column": neighbour_column,
+            "distance_column_present": bool(distance_column in hits.columns),
+            "n_requested": int(n_neighbours),
+            "n_query_rows": int(hits.shape[0]),
+            "n_unique_neighbour_ids": int(len(unique_nonself)),
+            "message": message,
+        }
+    )
+    return pd.DataFrame.from_records(records)
+
+
 def select_neighbour_ids(
     *,
     neighbour_table: pd.DataFrame,

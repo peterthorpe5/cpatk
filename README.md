@@ -695,7 +695,9 @@ cpatk-latent
 cpatk-clipn
 ```
 
-The large multi-dataset SGE example has been updated to `examples/run_cpatk_v0_2_27_multidataset_stb_selleck_mitotox_full_sge.sh`. It passes `${THREADS}` to supported tools while retaining the corrected image-level combined key:
+Historical v0.2.27 releases included an SGE example. Current University of
+Dundee production scripts use Slurm and retain the corrected image-level
+combined key:
 
 ```text
 Metadata_Profile_Source,Metadata_Plate,ImageNumber,Metadata_Well
@@ -721,3 +723,50 @@ CPATK-native contrastive retrieval across clean, batch-confounded, weak-biology
 and no-biology negative-control scenarios. The main outputs are
 `synthetic_metric_summary.tsv`, `synthetic_pass_fail_summary.tsv` and the
 per-scenario latent/neighbour tables.
+
+
+## v0.2.35 production hardening and Slurm migration
+
+CPATK v0.2.35 addresses issues exposed by the 117,504-profile, nine-source
+multi-dataset stress test. Reference normalisation now has configurable scale
+floors and optional clipping of unstable z-like values. Numerical diagnostics
+report feature tails, non-finite values and profile-vector norms after major
+transformations. Classical analysis also writes an explicit warning when PC1
+accounts for an unusually large fraction of the variance.
+
+Replicate-quality calculations are now scalable. Control-like labels such as
+`empty` and `blank` can be excluded, and very large replicate groups are
+sampled reproducibly up to a configurable pair limit instead of expanding to
+millions of pair records. When no batch correction is applied, CPATK no longer
+recalculates an identical after-correction replicate table.
+
+The new command below creates explicit analysis units rather than forcing one
+aggregation to serve every method:
+
+```bash
+cpatk-aggregate \
+  --input_table preprocessed.tsv.gz \
+  --output_dir replicate_matrix \
+  --group_columns Metadata_Profile_Source,Metadata_Plate,Metadata_Well,cpd_id \
+  --positive_label_column cpd_id
+```
+
+This supports a compact compound/source matrix for classical screening and a
+separate replicate-preserving matrix for supervised contrastive learning.
+Whole-compound holdout repeats now use distinct deterministic selections where
+possible, latent-backend status is parsed defensively, and neighbourhood
+explainability writes an audit explaining why a query did or did not obtain
+neighbours.
+
+University of Dundee production examples now use Slurm only:
+
+```bash
+sbatch run_malaria_cpatk_v0_2_35_fast_tmp_parquet_slurm.sh
+sbatch run_mitotox_cpatk_v0_2_35_fast_tmp_parquet_slurm.sh
+sbatch run_cpatk_v0_2_35_multidataset_preprocess_first_slurm.sh
+```
+
+The scripts use `#SBATCH`, `SLURM_CPUS_PER_TASK`, `SLURM_TMPDIR` and Slurm job
+provenance. Check local access with `scontrol show part` and
+`sacctmgr show assoc where user=$USER`; override partition, account or QoS at
+submission if required by the user's current association.
