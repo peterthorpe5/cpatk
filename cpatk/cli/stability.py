@@ -23,8 +23,16 @@ from cpatk.reproducibility import (
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the command-line argument parser."""
-    parser = argparse.ArgumentParser(description="Run CPATK reproducibility and stability checks.")
+    """Build the command-line argument parser.
+
+    Returns
+    -------
+    argparse.ArgumentParser
+        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    """
+    parser = argparse.ArgumentParser(
+        description="Run CPATK reproducibility and stability checks."
+    )
     parser.add_argument("--input_table", required=True)
     parser.add_argument("--output_dir", required=True)
     parser.add_argument("--metadata_columns", default=None)
@@ -37,7 +45,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--replicate_max_pairs_per_group", type=int, default=10000)
     parser.add_argument("--replicate_random_state", type=int, default=42)
     parser.add_argument("--n_clusters", type=int, default=8)
-    parser.add_argument("--k_values", default=None, help="Optional comma-separated K values, e.g. 2,3,4,5,6.")
+    parser.add_argument(
+        "--k_values",
+        default=None,
+        help="Optional comma-separated K values, e.g. 2,3,4,5,6.",
+    )
     parser.add_argument("--n_bootstraps", type=int, default=50)
     parser.add_argument("--n_permutations", type=int, default=100)
     parser.add_argument("--n_neighbours", type=int, default=10)
@@ -49,11 +61,19 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
-    """Run the command-line entry point."""
+    """Run the command-line entry point.
+
+    Returns
+    -------
+    None
+        None.
+    """
     args = build_parser().parse_args()
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    logger = configure_logging(log_file=output_dir / "stability.log", log_level=args.log_level)
+    logger = configure_logging(
+        log_file=output_dir / "stability.log", log_level=args.log_level
+    )
     data_frame = read_table(path=args.input_table, logger=logger)
     metadata, features, _, _ = split_metadata_and_features(
         data_frame=data_frame,
@@ -61,9 +81,7 @@ def main() -> None:
         feature_columns=parse_column_list(value=args.feature_columns),
     )
     replicate_columns = parse_column_list(value=args.replicate_group_columns)
-    replicate_excluded = parse_column_list(
-        value=args.replicate_excluded_group_values
-    )
+    replicate_excluded = parse_column_list(value=args.replicate_excluded_group_values)
     tables = {}
     if replicate_columns:
         replicate_group_audit = calculate_replicate_group_audit(
@@ -95,11 +113,13 @@ def main() -> None:
         feature_fraction=args.feature_fraction,
         logger=logger,
     )
-    cluster_permutation, cluster_permutation_null = permutation_test_cluster_structure_detailed(
-        features=features,
-        n_clusters=args.n_clusters,
-        n_permutations=args.n_permutations,
-        logger=logger,
+    cluster_permutation, cluster_permutation_null = (
+        permutation_test_cluster_structure_detailed(
+            features=features,
+            n_clusters=args.n_clusters,
+            n_permutations=args.n_permutations,
+            logger=logger,
+        )
     )
     cluster_stability = bootstrap_cluster_stability(
         features=features,
@@ -136,8 +156,15 @@ def main() -> None:
         )
     for name, table in tables.items():
         write_table(data_frame=table, path=output_dir / f"{name}.tsv", logger=logger)
-    write_table(data_frame=consensus_matrix, path=output_dir / "consensus_matrix.tsv.gz", index=True, logger=logger)
-    write_excel_workbook(tables=tables, path=output_dir / "stability_summary.xlsx", logger=logger)
+    write_table(
+        data_frame=consensus_matrix,
+        path=output_dir / "consensus_matrix.tsv.gz",
+        index=True,
+        logger=logger,
+    )
+    write_excel_workbook(
+        tables=tables, path=output_dir / "stability_summary.xlsx", logger=logger
+    )
     plot_paths = []
     if consensus_matrix.shape[0] <= 250:
         plot_paths.extend(

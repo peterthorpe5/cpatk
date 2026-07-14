@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cpatk"
-version = "0.2.35"
+version = "0.2.36"
 description = "Cell Painting Analysis Toolkit for generic high-content profiling, QC, classical analysis, optional AI integration, MOA classification and reporting."
 readme = "README.md"
 requires-python = ">=3.9"
 authors = [{name = "Pete Thorpe and collaborators"}]
-license = {text = "MIT"}
+license = "MIT"
 dependencies = [
     "numpy>=1.23",
     "pandas>=1.5",
@@ -40,8 +40,9 @@ cpatk-stability = "cpatk.cli.stability:main"
 cpatk-batch = "cpatk.cli.batch:main"
 cpatk-ml = "cpatk.cli.ml:main"
 cpatk-explain = "cpatk.cli.explain:main"
-cpatk-clipn = "cpatk.cli.clipn:main"
-cpatk-latent = "cpatk.cli.clipn:main"
+cpatk-clipn = "cpatk.cli.external_clipn:main"
+cpatk-latent = "cpatk.cli.latent:main"
+cpatk-contrastive = "cpatk.cli.contrastive:main"
 cpatk-visualise = "cpatk.cli.visualise:main"
 cpatk-drift-qc = "cpatk.cli.drift_qc:main"
 cpatk-neighbours = "cpatk.cli.neighbours:main"

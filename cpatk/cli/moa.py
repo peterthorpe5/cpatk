@@ -38,7 +38,18 @@ from cpatk.reporting import default_methods_text, make_html_report
 
 
 def _parse_k_values(value: str | None) -> list[int] | None:
-    """Parse comma-separated K values."""
+    """Parse comma-separated K values.
+
+    Parameters
+    ----------
+    value : str | None
+        Input value to validate, normalise, or transform.
+
+    Returns
+    -------
+    list[int] | None
+        List containing the generated values in deterministic order.
+    """
     if value is None or not str(value).strip():
         return None
     out = []
@@ -50,7 +61,13 @@ def _parse_k_values(value: str | None) -> list[int] | None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the command-line argument parser."""
+    """Build the command-line argument parser.
+
+    Returns
+    -------
+    argparse.ArgumentParser
+        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    """
     parser = argparse.ArgumentParser(
         description=(
             "Run MOA classification, pseudo-anchor generation and centroid "
@@ -117,8 +134,12 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument("--pseudo_anchor_final_moa_column", default="moa_final")
-    parser.add_argument("--pseudo_anchor_label_min_labelled_fraction", type=float, default=0.2)
-    parser.add_argument("--pseudo_anchor_label_min_dominant_fraction", type=float, default=0.5)
+    parser.add_argument(
+        "--pseudo_anchor_label_min_labelled_fraction", type=float, default=0.2
+    )
+    parser.add_argument(
+        "--pseudo_anchor_label_min_dominant_fraction", type=float, default=0.5
+    )
     parser.add_argument("--pseudo_anchor_label_top_n", type=int, default=3)
     parser.add_argument(
         "--annotate_pseudo_anchors_only",
@@ -178,7 +199,24 @@ def _write_tables(
     output_dir: Path,
     logger,
 ) -> None:
-    """Write named tables as TSV files."""
+    """Write named tables as TSV files.
+
+    Parameters
+    ----------
+    tables : dict[str, pd.DataFrame]
+        Mapping of table names to tabular results.
+    output_dir : Path
+        Directory where generated tables, plots, logs, and audit files are
+        written.
+    logger : object
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    None
+        None.
+    """
     for name, table in tables.items():
         if table is None:
             continue
@@ -191,7 +229,27 @@ def _normalise_anchor_columns(
     id_column: str,
     moa_column: str,
 ) -> pd.DataFrame:
-    """Return a clean two-column anchor table."""
+    """Return a clean two-column anchor table.
+
+    Parameters
+    ----------
+    anchors : pd.DataFrame
+        Reference profiles or pseudo-anchors used for similarity assignment.
+    id_column : str
+        Column containing stable profile, compound, or sample identifiers.
+    moa_column : str
+        Name of the column containing moa.
+
+    Returns
+    -------
+    pd.DataFrame
+        Data frame containing a clean two-column anchor table.
+
+    Raises
+    ------
+    KeyError
+        If a required key or table column is missing.
+    """
     if id_column not in anchors.columns:
         raise KeyError(f"Anchor table is missing identifier column: {id_column}")
     if moa_column not in anchors.columns:
@@ -205,13 +263,21 @@ def _normalise_anchor_columns(
 
 
 def main() -> None:
-    """Run the command-line entry point."""
+    """Run the command-line entry point.
+
+    Returns
+    -------
+    None
+        None.
+    """
     args = build_parser().parse_args()
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     plot_dir = output_dir / "plots"
     plot_dir.mkdir(parents=True, exist_ok=True)
-    logger = configure_logging(log_file=output_dir / "moa.log", log_level=args.log_level)
+    logger = configure_logging(
+        log_file=output_dir / "moa.log", log_level=args.log_level
+    )
     logger.info("Starting CPATK MOA workflow")
     logger.info("Arguments: %s", vars(args))
 
@@ -234,14 +300,23 @@ def main() -> None:
                 "Identifier column '%s' not found; using row index as identifiers.",
                 args.id_column,
             )
-    labels = metadata[args.class_column] if args.class_column and args.class_column in metadata.columns else None
-    logger.info("Detected %d metadata columns and %d feature columns.", len(metadata_columns), len(feature_columns))
+    labels = (
+        metadata[args.class_column]
+        if args.class_column and args.class_column in metadata.columns
+        else None
+    )
+    logger.info(
+        "Detected %d metadata columns and %d feature columns.",
+        len(metadata_columns),
+        len(feature_columns),
+    )
 
     tables: dict[str, pd.DataFrame] = {
         "moa_feature_audit": pd.DataFrame(
             {
                 "column": [*metadata_columns, *feature_columns],
-                "role": ["metadata"] * len(metadata_columns) + ["feature"] * len(feature_columns),
+                "role": ["metadata"] * len(metadata_columns)
+                + ["feature"] * len(feature_columns),
             }
         )
     }
@@ -325,7 +400,9 @@ def main() -> None:
     # ------------------------------------------------------------------
     # Advanced generic anchor/centroid workflow.
     # ------------------------------------------------------------------
-    combined = pd.concat([metadata.reset_index(drop=True), features.reset_index(drop=True)], axis=1)
+    combined = pd.concat(
+        [metadata.reset_index(drop=True), features.reset_index(drop=True)], axis=1
+    )
     emb, _, feature_columns, aggregation_summary = prepare_embedding_matrix(
         table=combined,
         id_column=args.id_column,
@@ -408,7 +485,12 @@ def main() -> None:
         tables["pseudo_anchor_summary"] = anchor_summary
         tables["pseudo_anchor_clusters"] = clusters
         tables["pseudo_anchor_k_selection"] = k_selection
-        plot_paths.extend(plot_k_selection(table=k_selection, output_path=plot_dir / "pseudo_anchor_k_selection.pdf"))
+        plot_paths.extend(
+            plot_k_selection(
+                table=k_selection,
+                output_path=plot_dir / "pseudo_anchor_k_selection.pdf",
+            )
+        )
     elif labels is not None:
         anchors = metadata[[args.id_column, args.class_column]].dropna().copy()
         anchors = anchors.rename(columns={args.class_column: "known_moa_anchor"})
@@ -496,7 +578,9 @@ def main() -> None:
             )
             tables["advanced_moa_permutation_summary"] = perm_summary
             tables["advanced_moa_permutation_null"] = perm_null
-        distance_metrics = [item.strip() for item in args.distance_metrics.split(",") if item.strip()]
+        distance_metrics = [
+            item.strip() for item in args.distance_metrics.split(",") if item.strip()
+        ]
         distance_tables = pairwise_distance_outputs(
             embedding_table=emb,
             id_column=args.id_column,
@@ -506,22 +590,28 @@ def main() -> None:
         )
         tables.update(distance_tables)
         if args.make_projection_plots:
-            methods = ["pca", "umap"] if args.projection == "both" else [args.projection]
+            methods = (
+                ["pca", "umap"] if args.projection == "both" else [args.projection]
+            )
             colour_series = None
             if anchor_moa_column in anchors.columns:
-                colour_lookup = anchors.drop_duplicates(args.id_column).set_index(args.id_column)[anchor_moa_column]
+                colour_lookup = anchors.drop_duplicates(args.id_column).set_index(
+                    args.id_column
+                )[anchor_moa_column]
                 colour_series = emb[args.id_column].astype(str).map(colour_lookup)
             for method in methods:
                 try:
-                    comp_coords, cent_coords, all_coords = project_embedding_with_centroids(
-                        embedding_table=emb,
-                        centroid_table=advanced_centroids,
-                        id_column=args.id_column,
-                        feature_columns=feature_columns,
-                        method=method,
-                        random_state=args.random_state,
-                        umap_n_neighbors=args.umap_n_neighbors,
-                        umap_min_dist=args.umap_min_dist,
+                    comp_coords, cent_coords, all_coords = (
+                        project_embedding_with_centroids(
+                            embedding_table=emb,
+                            centroid_table=advanced_centroids,
+                            id_column=args.id_column,
+                            feature_columns=feature_columns,
+                            method=method,
+                            random_state=args.random_state,
+                            umap_n_neighbors=args.umap_n_neighbors,
+                            umap_min_dist=args.umap_min_dist,
+                        )
                     )
                     tables[f"advanced_moa_{method}_coordinates"] = all_coords
                     plot_paths.extend(
@@ -544,7 +634,11 @@ def main() -> None:
 
     _write_tables(tables=tables, output_dir=output_dir, logger=logger)
     write_excel_workbook(
-        tables={key: value.head(5000) for key, value in tables.items() if isinstance(value, pd.DataFrame)},
+        tables={
+            key: value.head(5000)
+            for key, value in tables.items()
+            if isinstance(value, pd.DataFrame)
+        },
         path=output_dir / "moa_summary.xlsx",
         logger=logger,
     )
@@ -552,7 +646,11 @@ def main() -> None:
         make_html_report(
             title="CPATK MOA analysis report",
             output_path=output_dir / "moa_report.html",
-            summary_tables={key: value.head(200) for key, value in tables.items() if isinstance(value, pd.DataFrame)},
+            summary_tables={
+                key: value.head(200)
+                for key, value in tables.items()
+                if isinstance(value, pd.DataFrame)
+            },
             plot_paths=plot_paths,
             narrative=(
                 "CPATK ran generic MOA analysis including supervised centroid/KNN "

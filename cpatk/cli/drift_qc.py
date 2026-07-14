@@ -10,14 +10,31 @@ from cpatk.qc_drift import run_drift_qc
 
 
 def _parse_csv(value: str | None) -> list[str]:
-    """Parse comma-separated strings."""
+    """Parse comma-separated strings.
+
+    Parameters
+    ----------
+    value : str | None
+        Input value to validate, normalise, or transform.
+
+    Returns
+    -------
+    list[str]
+        List containing the generated values in deterministic order.
+    """
     if value is None or value.strip() == "":
         return []
     return [item.strip() for item in value.split(",") if item.strip()]
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build CLI parser."""
+    """Build CLI parser.
+
+    Returns
+    -------
+    argparse.ArgumentParser
+        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    """
     parser = argparse.ArgumentParser(
         description="Run per-compartment object-level acquisition drift QC."
     )
@@ -34,11 +51,19 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
-    """Run drift QC CLI."""
+    """Run drift QC CLI.
+
+    Returns
+    -------
+    None
+        None.
+    """
     args = build_parser().parse_args()
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    logger = configure_logging(log_file=output_dir / "drift_qc.log", log_level=args.log_level)
+    logger = configure_logging(
+        log_file=output_dir / "drift_qc.log", log_level=args.log_level
+    )
     run_drift_qc(
         input_dir=Path(args.input_dir),
         output_dir=output_dir,

@@ -19,9 +19,36 @@ def summarise_matrix_extremes(
 ) -> pd.DataFrame:
     """Summarise transformed-value tails and profile vector norms.
 
-    The report is designed to detect technical axes caused by unstable
-    reference scaling or a small number of extreme profiles. Non-finite values
-    are counted and ignored for finite-value quantiles.
+            The report is designed to detect technical axes caused by unstable
+            reference scaling or a small number of extreme profiles. Non-finite values
+            are counted and ignored for finite-value quantiles.
+
+    Parameters
+    ----------
+    features : pd.DataFrame
+        Names of feature columns used in the calculation.
+    stage : str
+        Workflow stage represented by the diagnostic record.
+    warning_abs_value : float
+        Absolute feature-value threshold used to issue a numerical warning.
+    warning_profile_norm_ratio : float
+        Profile-norm ratio threshold used to issue a numerical warning.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    pd.DataFrame
+        Summary table describing transformed-value tails and profile vector norms.
+
+    Raises
+    ------
+    TypeError
+        If an input has an unsupported type.
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
     """
     if not isinstance(features, pd.DataFrame):
         raise TypeError("features must be a pandas DataFrame.")
@@ -53,9 +80,15 @@ def summarise_matrix_extremes(
         q999_absolute = float("nan")
 
     safe_values = np.where(finite_mask, values, 0.0)
-    profile_norms = np.linalg.norm(safe_values, axis=1) if values.ndim == 2 else np.array([])
-    median_profile_norm = float(np.median(profile_norms)) if profile_norms.size else float("nan")
-    max_profile_norm = float(np.max(profile_norms)) if profile_norms.size else float("nan")
+    profile_norms = (
+        np.linalg.norm(safe_values, axis=1) if values.ndim == 2 else np.array([])
+    )
+    median_profile_norm = (
+        float(np.median(profile_norms)) if profile_norms.size else float("nan")
+    )
+    max_profile_norm = (
+        float(np.max(profile_norms)) if profile_norms.size else float("nan")
+    )
     if np.isfinite(median_profile_norm) and median_profile_norm > 0:
         profile_norm_ratio = float(max_profile_norm / median_profile_norm)
     elif np.isfinite(max_profile_norm) and max_profile_norm == 0:
@@ -126,7 +159,29 @@ def diagnose_pca_dominance(
     dominance_threshold: float = 0.90,
     logger: Optional[logging.Logger] = None,
 ) -> pd.DataFrame:
-    """Flag PCA outputs dominated by a single component."""
+    """Flag PCA outputs dominated by a single component.
+
+    Parameters
+    ----------
+    explained_variance : pd.DataFrame
+        Per-component fraction of variance explained by PCA.
+    dominance_threshold : float
+        Threshold controlling dominance.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    pd.DataFrame
+        Diagnostic table flagging pCA outputs dominated by a single component.
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
+    """
     if not 0 < float(dominance_threshold) <= 1:
         raise ValueError("dominance_threshold must be in the interval (0, 1].")
     if explained_variance is None or explained_variance.empty:

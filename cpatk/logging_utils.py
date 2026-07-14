@@ -18,12 +18,12 @@ def configure_logging(
 
     Parameters
     ----------
-    log_file:
+    log_file : Optional[Path]
         Optional path to a log file. Parent directories are created when
         needed.
-    log_level:
+    log_level : str
         Logging level name, for example ``INFO`` or ``DEBUG``.
-    logger_name:
+    logger_name : str
         Name of the logger to configure.
 
     Returns

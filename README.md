@@ -1,15 +1,41 @@
 # CPATK: Cell Painting Analysis Toolkit
 
-CPATK is a generic, extensible toolkit for Cell Painting / high-content profiling analysis. It supports defensive preprocessing, QC, classical analysis, optional CLIPn/AI integration, replicate and cluster stability, batch/domain-shift diagnostics, MOA classification, feature attribution and HTML/Excel reporting.
+CPATK is a generic, extensible toolkit for Cell Painting / high-content profiling analysis. It supports defensive preprocessing, QC, classical analysis, optional native contrastive learning and external CLIPn integration, replicate and cluster stability, batch/domain-shift diagnostics, MOA classification, feature attribution and HTML/Excel reporting.
 
-Version: **0.2.16**
+Version: **0.2.36**
+
+## v0.2.36 production and documentation release
+
+CPATK v0.2.36 separates the CPATK-native method from the published external
+CLIPn implementation. Native results are written under
+`contrastive_learning`; `clipn` is reserved for an explicitly requested
+external CLIPn backend. The preferred native command is:
+
+```bash
+cpatk-contrastive --datasets_csv datasets.tsv --output_dir results/12_contrastive_learning
+```
+
+The release strengthens the native workflow with domain-aware positive-pair
+sampling, domain-aware validation splits, strict validation-to-training
+retrieval, chance-normalised retrieval metrics, optional feature-dropout and
+Gaussian-noise augmentation, control-aware whole-compound holdout selection,
+and explicit batch/source leakage diagnostics. These diagnostics are intended
+to reveal weak or confounded embeddings, not to guarantee that a latent model
+is biologically superior to classical analysis.
+
+Additional production changes include safe handling of nonconstant metadata
+during profile aggregation, corrected Slurm GPU provenance, updated Dundee
+Slurm scripts, and a more complete review-bundle collector. Every package
+function now has a typed NumPy-style docstring describing its purpose,
+parameters, return value, and explicit exceptions. Documentation quality is
+enforced by the v0.2.36 test suite.
 
 ## Design principles
 
 - Generic across Cell Painting projects rather than tied to one assay.
 - Metadata and feature handling must be explicit and auditable.
 - Classical non-AI analysis is a first-class workflow, not just a fallback.
-- Optional AI/CLIPn integration must be defensive and not required for basic use.
+- Optional native contrastive learning and external CLIPn integration must be defensive and are not required for basic use.
 - Every workflow should write TSV outputs, formatted Excel summaries, logs and HTML reports where appropriate.
 - Unit tests use `unittest`.
 
@@ -85,11 +111,11 @@ raw CellProfiler exports
   -> cpatk-stability         # replicate QC, neighbour stability, cluster stability
   -> cpatk-batch             # plate/batch/domain-shift diagnostics
   -> cpatk-visualise         # static and interactive plots
-  -> optional cpatk-moa / cpatk-ml / cpatk-explain / cpatk-clipn
+  -> optional cpatk-moa / cpatk-ml / cpatk-explain / cpatk-contrastive
   -> cpatk-report            # final report index
 ```
 
-The safest first analysis is deliberately classical: metadata validation, profile building, preprocessing, PCA/UMAP, heatmaps, nearest neighbours, replicate QC and batch diagnostics. CLIPn, MOA classification, ML and SHAP should be added only after these checks look credible.
+The safest first analysis is deliberately classical: metadata validation, profile building, preprocessing, PCA/UMAP, heatmaps, nearest neighbours, replicate QC and batch diagnostics. Native contrastive learning, external CLIPn, MOA classification, ML and SHAP should be added only after these checks look credible.
 
 ## Expanded documentation
 
@@ -101,6 +127,7 @@ docs/CPATK_METHOD_SELECTION_GUIDE.md
 docs/CPATK_METADATA_AND_ANNOTATION_GUIDE.md
 docs/CPATK_MULTI_PLATE_NORMALISATION_AND_BATCH_GUIDE.md
 docs/CPATK_REPLICATE_QC_GUIDE.md
+docs/CPATK_CONTRASTIVE_LEARNING_GUIDE.md
 docs/CPATK_CLIPN_GUIDE.md
 docs/CPATK_PHENOTYPE_LABELLED_MOA_GUIDE.md
 docs/CPATK_NEXT_CODE_PASS_RECOMMENDATIONS.md
@@ -121,7 +148,9 @@ cpatk-stability
 cpatk-batch
 cpatk-ml
 cpatk-explain
-cpatk-clipn
+cpatk-contrastive
+cpatk-latent
+cpatk-clipn          # external published CLIPn only
 cpatk-moa
 cpatk-visualise
 cpatk-drift-qc
@@ -338,18 +367,45 @@ cpatk-explain \
 
 Permutation importance is the safest default. SHAP is optional and will write a clear status table if the dependency or model-specific explainer is unavailable.
 
-## CLIPn adapter
+## Native contrastive learning
 
-The CLIPn adapter is defensive. It aligns datasets, checks backend availability and writes status/provenance tables. It does not make CLIPn a hard dependency of CPATK.
+Use `cpatk-contrastive` after metadata validation, preprocessing, replicate QC
+and batch/source diagnostics. The native backend requires repeated biological
+labels and writes only the `contrastive_learning` namespace.
 
 ```bash
-cpatk-clipn \
+cpatk-contrastive \
   --dataset reference1=results/ref1_preprocessed.parquet \
   --dataset reference2=results/ref2_preprocessed.parquet \
   --dataset query=results/query_preprocessed.parquet \
-  --output_dir results/08_clipn \
+  --output_dir results/12_contrastive_learning \
+  --metadata_columns Metadata_Plate,Metadata_Well,Metadata_Compound,Metadata_MOA \
+  --native_positive_column cpd_id \
+  --native_domain_column Dataset
+```
+
+Review validation-to-training retrieval, chance-normalised enrichment,
+cross-domain retrieval and source-leakage warnings before interpreting the
+embedding. See `docs/CPATK_CONTRASTIVE_LEARNING_GUIDE.md`.
+
+## External published CLIPn adapter
+
+`cpatk-clipn` is reserved for deliberate comparison with the external published
+CLIPn implementation. It is not installed as a hard dependency and is not the
+default latent method. External results use the `external_clipn` namespace.
+
+```bash
+cpatk-clipn \
+  --backend_module clipn \
+  --dataset reference1=results/ref1_preprocessed.parquet \
+  --dataset reference2=results/ref2_preprocessed.parquet \
+  --dataset query=results/query_preprocessed.parquet \
+  --output_dir results/12_external_clipn \
   --metadata_columns Metadata_Plate,Metadata_Well,Metadata_Compound,Metadata_MOA
 ```
+
+See `docs/CPATK_CLIPN_GUIDE.md` for the external-backend requirements and
+limitations.
 
 ## Critical evaluation notes
 
@@ -483,7 +539,9 @@ feature_explanation_summary.xlsx
 
 Interpretation: the feature-statistics tables describe direct query-vs-background differences using median differences, Wasserstein distances, Mann-Whitney or Kolmogorov-Smirnov tests and BH-FDR correction.  The SHAP tables and plots explain the fitted local query-vs-neighbour classifier.  They are useful for biological hypothesis generation, but they do not prove causality.
 
-## v0.2.7 CLIPn adapter upgrade
+## v0.2.7 external CLIPn adapter upgrade
+
+This historical section describes the external published CLIPn adapter. Current native CPATK runs use `cpatk-contrastive` and `contrastive_learning` output names.
 
 CPATK v0.2.7 substantially upgrades the optional CLIPn layer.  The previous
 adapter only checked for a backend and made a best-effort call to a generic
@@ -523,8 +581,8 @@ Example command:
 ```bash
 cpatk-clipn \
   --datasets_csv datasets.tsv \
-  --output_dir results/08_clipn \
-  --experiment cellpainting_clipn \
+  --output_dir results/08_external_clipn \
+  --experiment external_clipn_comparison \
   --mode reference_only \
   --reference_names reference1,reference2 \
   --latent_dim 20 \
@@ -672,7 +730,7 @@ The published external CLIPn package is no longer the default. It is only run wh
 --backend_module clipn
 ```
 
-The legacy command name `cpatk-clipn` is retained for older scripts, but v0.2.26 also installs the clearer alias:
+At v0.2.26 the command name `cpatk-clipn` was retained for older scripts. From v0.2.36 this name is reserved for the external published backend; native runs use:
 
 ```bash
 cpatk-latent

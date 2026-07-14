@@ -9,15 +9,14 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Iterable, Optional, Sequence
+from typing import Optional, Sequence
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from scipy.cluster.hierarchy import leaves_list, linkage
-from scipy.spatial.distance import pdist, squareform
+from scipy.spatial.distance import pdist
 from sklearn.decomposition import PCA
-from sklearn.metrics import pairwise_distances
 from sklearn.neighbors import NearestNeighbors
 
 from cpatk.io import read_table, write_table
@@ -69,13 +68,14 @@ def is_metadata_like(column: str) -> bool:
 
     Parameters
     ----------
-    column:
+    column : str
         Candidate column name.
 
     Returns
     -------
     bool
-        True when the column looks like metadata, provenance or technical ID.
+        True when the column looks like metadata, provenance or technical
+        ID.
     """
     name = str(column)
     lower = name.lower()
@@ -99,13 +99,13 @@ def select_feature_columns(
 
     Parameters
     ----------
-    data_frame:
+    data_frame : pd.DataFrame
         Input table.
-    metadata_columns:
+    metadata_columns : Optional[Sequence[str]]
         Additional user-specified metadata columns to exclude.
-    latent_prefix:
+    latent_prefix : Optional[str]
         Optional prefix for latent-space columns.
-    digit_named_latents:
+    digit_named_latents : bool
         If True, only use columns named like ``0``, ``1`` and so on.
 
     Returns
@@ -140,21 +140,30 @@ def aggregate_profiles(
 
     Parameters
     ----------
-    data_frame:
+    data_frame : pd.DataFrame
         Input table.
-    id_column:
+    id_column : str
         Identifier to aggregate by.
-    feature_columns:
+    feature_columns : Sequence[str]
         Numeric features to aggregate.
-    metadata_columns:
+    metadata_columns : Optional[Sequence[str]]
         Metadata columns to preserve using the first observed value.
-    method:
+    method : str
         ``median`` or ``mean``.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Aggregated table with metadata first, then features.
+
+
+    Raises
+    ------
+    KeyError
+        If a required key or table column is missing.
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
     """
     if id_column not in data_frame.columns:
         raise KeyError(f"Identifier column not found: {id_column}")
@@ -192,12 +201,12 @@ def l2_norm_summary(*, features: pd.DataFrame) -> pd.DataFrame:
 
     Parameters
     ----------
-    features:
+    features : pd.DataFrame
         Numeric feature matrix.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         One-row summary of L2 norms.
     """
     values = features.to_numpy(dtype=float)
@@ -227,16 +236,16 @@ def plot_l2_norm_histogram(
 
     Parameters
     ----------
-    features:
+    features : pd.DataFrame
         Numeric feature matrix.
-    output_path_base:
+    output_path_base : Path
         Path without suffix.
-    logger:
+    logger : Optional[logging.Logger]
         Optional logger.
 
     Returns
     -------
-    list[pathlib.Path]
+    list[Path]
         Written plot paths.
     """
     norms = np.linalg.norm(features.to_numpy(dtype=float), axis=1)
@@ -260,17 +269,24 @@ def calculate_pca(
 
     Parameters
     ----------
-    features:
+    features : pd.DataFrame
         Numeric feature matrix.
-    n_components:
+    n_components : int
         Number of principal components.
-    random_state:
+    random_state : int
         Kept for API consistency; PCA itself is deterministic here.
 
     Returns
     -------
-    tuple[pandas.DataFrame, pandas.DataFrame]
+    tuple[pd.DataFrame, pd.DataFrame]
         Coordinates and component variance table.
+
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
     """
     _ = random_state
     n_components = min(int(n_components), features.shape[1], features.shape[0])
@@ -304,21 +320,30 @@ def calculate_umap(
 
     Parameters
     ----------
-    features:
+    features : pd.DataFrame
         Numeric feature matrix.
-    n_neighbours:
+    n_neighbours : int
         UMAP nearest-neighbour parameter.
-    min_dist:
+    min_dist : float
         UMAP minimum distance.
-    metric:
+    metric : str
         UMAP distance metric.
-    random_state:
+    random_state : int
         Random seed.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Two-column UMAP coordinate table.
+
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
+    ImportError
+        If a required optional dependency is unavailable.
     """
     try:
         import umap  # type: ignore
@@ -350,17 +375,26 @@ def calculate_phate(
 
     Parameters
     ----------
-    features:
+    features : pd.DataFrame
         Numeric feature matrix.
-    knn:
+    knn : int
         PHATE neighbourhood parameter.
-    random_state:
+    random_state : int
         Random seed where supported.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Two-column PHATE coordinate table.
+
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
+    ImportError
+        If a required optional dependency is unavailable.
     """
     try:
         import phate  # type: ignore
@@ -370,7 +404,9 @@ def calculate_phate(
     n_rows = features.shape[0]
     if n_rows < 3:
         raise ValueError("PHATE requires at least three rows.")
-    model = phate.PHATE(knn=max(2, min(int(knn), n_rows - 1)), random_state=random_state)
+    model = phate.PHATE(
+        knn=max(2, min(int(knn), n_rows - 1)), random_state=random_state
+    )
     coords = model.fit_transform(features.to_numpy(dtype=float))
     return pd.DataFrame(coords, index=features.index, columns=["PHATE1", "PHATE2"])
 
@@ -392,28 +428,30 @@ def plot_coordinates(
 
     Parameters
     ----------
-    coordinates:
+    coordinates : pd.DataFrame
         Coordinate table.
-    metadata:
+    metadata : pd.DataFrame
         Metadata aligned to coordinates.
-    x_column, y_column:
+    x_column : str
         Coordinate columns to plot.
-    colour_column:
+    y_column : str
+        Coordinate columns to plot.
+    colour_column : Optional[str]
         Optional colour grouping column.
-    label_column:
+    label_column : Optional[str]
         Optional label column.
-    output_path_base:
+    output_path_base : Path
         Path without suffix.
-    title:
+    title : str
         Plot title.
-    max_labels:
+    max_labels : int
         Maximum labels to draw; zero disables labels.
-    logger:
+    logger : Optional[logging.Logger]
         Optional logger.
 
     Returns
     -------
-    list[pathlib.Path]
+    list[Path]
         Written plot paths.
     """
     table = pd.concat(
@@ -424,7 +462,9 @@ def plot_coordinates(
     if colour_column and colour_column in table.columns:
         groups = table[colour_column].astype(str).fillna("NA")
         for group, block in table.groupby(groups, dropna=False):
-            plt.scatter(block[x_column], block[y_column], s=32, alpha=0.78, label=str(group))
+            plt.scatter(
+                block[x_column], block[y_column], s=32, alpha=0.78, label=str(group)
+            )
         plt.legend(loc="best", fontsize=8)
     else:
         plt.scatter(table[x_column], table[y_column], s=32, alpha=0.78)
@@ -448,12 +488,41 @@ def write_interactive_coordinates(
     title: str,
     logger: Optional[logging.Logger] = None,
 ) -> Optional[Path]:
-    """Write interactive Plotly coordinate plot when Plotly is installed."""
+    """Write interactive Plotly coordinate plot when Plotly is installed.
+
+    Parameters
+    ----------
+    coordinates : pd.DataFrame
+        Coordinate columns or numeric coordinates used for plotting.
+    metadata : pd.DataFrame
+        Metadata table aligned to the feature matrix rows.
+    x_column : str
+        Name of the column containing x.
+    y_column : str
+        Name of the column containing y.
+    colour_column : Optional[str]
+        Name of the column containing colour.
+    output_path : Path
+        Path where the generated output is written.
+    title : str
+        Human-readable title used in the generated plot or report.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    Optional[Path]
+        Resolved result, or None when no valid result is available under the
+        documented conditions.
+    """
     try:
         import plotly.express as px  # type: ignore
     except Exception:
         if logger is not None:
-            logger.warning("Plotly is not installed; skipping interactive plot: %s", output_path)
+            logger.warning(
+                "Plotly is not installed; skipping interactive plot: %s", output_path
+            )
         return None
     table = pd.concat(
         [metadata.reset_index(drop=True), coordinates.reset_index(drop=True)],
@@ -481,15 +550,22 @@ def zscore_matrix(*, matrix: pd.DataFrame, mode: str = "feature") -> pd.DataFram
 
     Parameters
     ----------
-    matrix:
+    matrix : pd.DataFrame
         Input numeric matrix.
-    mode:
+    mode : str
         ``none``, ``feature`` or ``row``.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Z-scored matrix.
+
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
     """
     mode = mode.lower()
     out = matrix.astype(float).copy()
@@ -513,7 +589,24 @@ def clustered_order(
     distance: str = "cosine",
     linkage_method: str = "average",
 ) -> tuple[list[int], Optional[np.ndarray]]:
-    """Return hierarchical clustering order for rows or columns."""
+    """Return hierarchical clustering order for rows or columns.
+
+    Parameters
+    ----------
+    matrix : pd.DataFrame
+        Numeric matrix used by the calculation.
+    axis : int
+        Matplotlib axis on which the plot is drawn.
+    distance : str
+        Distance value or distance metric used by the calculation.
+    linkage_method : str
+        Hierarchical-clustering linkage method used to order heatmap rows and columns.
+
+    Returns
+    -------
+    tuple[list[int], Optional[np.ndarray]]
+        Tuple containing, in order, the output of ``tolist``, and the z matrix.
+    """
     data = matrix.to_numpy(dtype=float) if axis == 0 else matrix.to_numpy(dtype=float).T
     if data.shape[0] < 2:
         return list(range(data.shape[0])), None
@@ -545,53 +638,88 @@ def draw_clustered_heatmap(
 
     Parameters
     ----------
-    matrix:
+    matrix : pd.DataFrame
         Matrix with profiles in rows and features in columns.
-    output_path_base:
+    output_path_base : Path
         Output path without suffix.
-    title:
+    title : str
         Plot title.
-    cluster_rows, cluster_columns:
+    cluster_rows : bool
         Whether to hierarchically cluster rows/columns.
-    distance:
+    cluster_columns : bool
+        Whether to hierarchically cluster rows/columns.
+    distance : str
         Distance metric for clustering.
-    linkage_method:
+    linkage_method : str
         Linkage method.
-    zscore:
+    zscore : str
         Z-score mode: ``feature``, ``row`` or ``none``.
-    max_rows:
+    max_rows : Optional[int]
         Optional cap on number of plotted rows after ordering.
-    logger:
+    logger : Optional[logging.Logger]
         Optional logger.
 
     Returns
     -------
-    tuple
+    tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, list[Path]]
         Ordered matrix, row-order table, column-order table, written plots.
     """
     work = zscore_matrix(matrix=matrix, mode=zscore)
-    row_order, _ = clustered_order(matrix=work, axis=0, distance=distance, linkage_method=linkage_method) if cluster_rows else (list(range(work.shape[0])), None)
-    col_order, _ = clustered_order(matrix=work, axis=1, distance=distance, linkage_method=linkage_method) if cluster_columns else (list(range(work.shape[1])), None)
+    row_order, _ = (
+        clustered_order(
+            matrix=work, axis=0, distance=distance, linkage_method=linkage_method
+        )
+        if cluster_rows
+        else (list(range(work.shape[0])), None)
+    )
+    col_order, _ = (
+        clustered_order(
+            matrix=work, axis=1, distance=distance, linkage_method=linkage_method
+        )
+        if cluster_columns
+        else (list(range(work.shape[1])), None)
+    )
     ordered = work.iloc[row_order, col_order]
     if max_rows is not None and ordered.shape[0] > max_rows:
         ordered = ordered.iloc[:max_rows, :]
-    row_df = pd.DataFrame({"row_rank": np.arange(1, len(ordered.index) + 1), "row_id": ordered.index.astype(str)})
-    col_df = pd.DataFrame({"column_rank": np.arange(1, len(ordered.columns) + 1), "feature": ordered.columns.astype(str)})
+    row_df = pd.DataFrame(
+        {
+            "row_rank": np.arange(1, len(ordered.index) + 1),
+            "row_id": ordered.index.astype(str),
+        }
+    )
+    col_df = pd.DataFrame(
+        {
+            "column_rank": np.arange(1, len(ordered.columns) + 1),
+            "feature": ordered.columns.astype(str),
+        }
+    )
 
     fig_w = max(7.0, min(24.0, 0.16 * ordered.shape[1] + 4.0))
     fig_h = max(6.0, min(30.0, 0.18 * ordered.shape[0] + 3.0))
     plt.figure(figsize=(fig_w, fig_h))
-    image = plt.imshow(ordered.to_numpy(dtype=float), aspect="auto", interpolation="nearest")
+    image = plt.imshow(
+        ordered.to_numpy(dtype=float), aspect="auto", interpolation="nearest"
+    )
     plt.colorbar(image, label=f"value ({zscore})")
     plt.title(title)
     plt.xlabel("Features")
     plt.ylabel("Profiles")
     if ordered.shape[1] <= 80:
-        plt.xticks(ticks=np.arange(ordered.shape[1]), labels=ordered.columns.astype(str), rotation=90, fontsize=7)
+        plt.xticks(
+            ticks=np.arange(ordered.shape[1]),
+            labels=ordered.columns.astype(str),
+            rotation=90,
+            fontsize=7,
+        )
     else:
         plt.xticks([])
     if ordered.shape[0] <= 120:
-        plt.yticks(ticks=np.arange(ordered.shape[0]), labels=ordered.index.astype(str), fontsize=7)
+        plt.yticks(
+            ticks=np.arange(ordered.shape[0]),
+            labels=ordered.index.astype(str),
+            fontsize=7,
+        )
     else:
         plt.yticks([])
     written = save_current_figure(output_path_base=output_path_base, logger=logger)
@@ -611,23 +739,30 @@ def build_knn_topology(
 
     Parameters
     ----------
-    features:
+    features : pd.DataFrame
         Numeric feature matrix.
-    metadata:
+    metadata : pd.DataFrame
         Metadata aligned to features.
-    id_column:
+    id_column : Optional[str]
         Optional identifier column for node labels.
-    colour_column:
+    colour_column : Optional[str]
         Optional metadata column for node colour value.
-    n_neighbours:
+    n_neighbours : int
         Number of neighbours per node.
-    metric:
+    metric : str
         Distance metric.
 
     Returns
     -------
-    tuple[pandas.DataFrame, pandas.DataFrame, pandas.DataFrame]
+    tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]
         Node table, edge table and PCA coordinates for node layout.
+
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
     """
     n_rows = features.shape[0]
     if n_rows < 2:
@@ -686,7 +821,29 @@ def plot_knn_topology(
     title: str = "kNN topology graph",
     logger: Optional[logging.Logger] = None,
 ) -> list[Path]:
-    """Plot a kNN topology graph using supplied two-dimensional coordinates."""
+    """Plot a kNN topology graph using supplied two-dimensional coordinates.
+
+    Parameters
+    ----------
+    nodes : pd.DataFrame
+        Node table used to construct a graph or network.
+    edges : pd.DataFrame
+        Edge table used to construct a graph or network.
+    coordinates : pd.DataFrame
+        Coordinate columns or numeric coordinates used for plotting.
+    output_path_base : Path
+        Base output path used to derive related result filenames.
+    title : str
+        Human-readable title used in the generated plot or report.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    list[Path]
+        List containing the generated values in deterministic order.
+    """
     coord_lookup = coordinates.set_index("node_id")[["x", "y"]]
     plt.figure(figsize=(8, 6))
     for _, edge in edges.iterrows():
@@ -716,7 +873,28 @@ def write_interactive_topology(
     output_path: Path,
     logger: Optional[logging.Logger] = None,
 ) -> Optional[Path]:
-    """Write an interactive topology graph with Plotly when available."""
+    """Write an interactive topology graph with Plotly when available.
+
+    Parameters
+    ----------
+    nodes : pd.DataFrame
+        Node table used to construct a graph or network.
+    edges : pd.DataFrame
+        Edge table used to construct a graph or network.
+    coordinates : pd.DataFrame
+        Coordinate columns or numeric coordinates used for plotting.
+    output_path : Path
+        Path where the generated output is written.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    Optional[Path]
+        Resolved result, or None when no valid result is available under the
+        documented conditions.
+    """
     try:
         import plotly.graph_objects as go  # type: ignore
     except Exception:
@@ -731,8 +909,12 @@ def write_interactive_topology(
         target = str(edge["target_id"])
         if source not in coord.index or target not in coord.index:
             continue
-        edge_x.extend([float(coord.loc[source, "x"]), float(coord.loc[target, "x"]), None])
-        edge_y.extend([float(coord.loc[source, "y"]), float(coord.loc[target, "y"]), None])
+        edge_x.extend(
+            [float(coord.loc[source, "x"]), float(coord.loc[target, "x"]), None]
+        )
+        edge_y.extend(
+            [float(coord.loc[source, "y"]), float(coord.loc[target, "y"]), None]
+        )
     merged = nodes.merge(coordinates, on="node_id", how="left")
     fig = go.Figure()
     fig.add_trace(
@@ -782,7 +964,57 @@ def run_visualisation_workflow(
     interactive: bool = True,
     logger: Optional[logging.Logger] = None,
 ) -> dict[str, Path]:
-    """Run a generic CPATK visualisation workflow."""
+    """Run a generic CPATK visualisation workflow.
+
+    Parameters
+    ----------
+    input_table : Path
+        Input profile table to read and analyse.
+    output_dir : Path
+        Directory where generated tables, plots, logs, and audit files are
+        written.
+    metadata_columns : Optional[Sequence[str]]
+        Names of metadata columns that must be retained and excluded from
+        numeric feature calculations.
+    id_column : Optional[str]
+        Column containing stable profile, compound, or sample identifiers.
+    colour_columns : Optional[Sequence[str]]
+        Metadata columns used to colour or facet visualisations.
+    latent_prefix : Optional[str]
+        Prefix used to recognise latent-coordinate columns.
+    digit_named_latents : bool
+        Whether purely numeric column names are accepted as latent coordinates.
+    aggregate_by_id : bool
+        Whether profiles sharing the identifier are aggregated before plotting.
+    aggregate_method : str
+        Summary statistic used to aggregate replicate profiles.
+    make_pca : bool
+        Whether to generate principal-component analysis outputs.
+    make_umap : bool
+        Whether to generate UMAP embedding outputs when the dependency is available.
+    make_phate : bool
+        Whether to generate PHATE embedding outputs when the dependency is available.
+    make_heatmap : bool
+        Whether to generate the clustered feature heatmap.
+    make_topology : bool
+        Whether to generate topology or neighbourhood-network outputs.
+    interactive : bool
+        Whether to create an interactive rather than static visualisation.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    dict[str, Path]
+        Mapping from output labels to the plot or interactive-HTML paths generated by each enabled visualisation mode.
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
+    """
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     plots_dir = output_dir / "plots"
@@ -810,7 +1042,9 @@ def run_visualisation_workflow(
         metadata_cols = [c for c in work.columns if c not in feature_cols]
     metadata = work[metadata_cols].copy()
     features = work[feature_cols].apply(pd.to_numeric, errors="coerce")
-    features = features.replace([np.inf, -np.inf], np.nan).fillna(features.median(numeric_only=True))
+    features = features.replace([np.inf, -np.inf], np.nan).fillna(
+        features.median(numeric_only=True)
+    )
     features = features.fillna(0.0)
     if id_column and id_column in metadata.columns:
         features.index = metadata[id_column].astype(str).tolist()
@@ -1006,9 +1240,17 @@ def run_visualisation_workflow(
             id_column=id_column,
             colour_column=colour_for_default,
         )
-        outputs["topology_nodes"] = write_table(data_frame=nodes, path=output_dir / "topology_nodes.tsv", logger=logger)
-        outputs["topology_edges"] = write_table(data_frame=edges, path=output_dir / "topology_edges.tsv", logger=logger)
-        outputs["topology_coordinates"] = write_table(data_frame=coords, path=output_dir / "topology_coordinates.tsv", logger=logger)
+        outputs["topology_nodes"] = write_table(
+            data_frame=nodes, path=output_dir / "topology_nodes.tsv", logger=logger
+        )
+        outputs["topology_edges"] = write_table(
+            data_frame=edges, path=output_dir / "topology_edges.tsv", logger=logger
+        )
+        outputs["topology_coordinates"] = write_table(
+            data_frame=coords,
+            path=output_dir / "topology_coordinates.tsv",
+            logger=logger,
+        )
         topology_plots = plot_knn_topology(
             nodes=nodes,
             edges=edges,

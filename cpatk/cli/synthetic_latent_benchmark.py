@@ -15,14 +15,22 @@ from cpatk.synthetic_latent import (
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the command-line argument parser."""
+    """Build the command-line argument parser.
+
+    Returns
+    -------
+    argparse.ArgumentParser
+        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    """
     parser = argparse.ArgumentParser(
         description=(
             "Generate controlled synthetic Cell Painting-like profiles and "
             "benchmark CPATK-native contrastive latent learning against PCA/raw features."
         )
     )
-    parser.add_argument("--output_dir", required=True, help="Output directory for benchmark tables.")
+    parser.add_argument(
+        "--output_dir", required=True, help="Output directory for benchmark tables."
+    )
     parser.add_argument(
         "--benchmark_mode",
         choices=["quick", "standard", "comprehensive"],
@@ -38,7 +46,8 @@ def build_parser() -> argparse.ArgumentParser:
         default="",
         help=(
             "Optional comma-separated scenarios to run. If empty, scenarios are "
-            "chosen from --benchmark_mode. Known values: " + ",".join(sorted(SCENARIO_PRESETS))
+            "chosen from --benchmark_mode. Known values: "
+            + ",".join(sorted(SCENARIO_PRESETS))
         ),
     )
     parser.add_argument(
@@ -70,9 +79,25 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--temperature", type=float, default=0.10)
     parser.add_argument("--hidden_dims", default="256,128")
     parser.add_argument("--dropout", type=float, default=0.10)
+    parser.add_argument(
+        "--cross_domain_positive_fraction",
+        type=float,
+        default=1.0,
+    )
+    parser.add_argument("--feature_dropout_fraction", type=float, default=0.0)
+    parser.add_argument("--gaussian_noise_std", type=float, default=0.0)
     parser.add_argument("--random_state", type=int, default=42)
     parser.add_argument("--n_neighbours", type=int, default=5)
-    parser.add_argument("--threads", type=int, default=int(os.environ.get("NSLOTS", os.environ.get("THREADS", "1"))))
+    parser.add_argument(
+        "--threads",
+        type=int,
+        default=int(
+            os.environ.get(
+                "SLURM_CPUS_PER_TASK",
+                os.environ.get("THREADS", os.environ.get("NSLOTS", "1")),
+            )
+        ),
+    )
     parser.add_argument("--skip_native_contrastive", action="store_true")
     parser.add_argument("--skip_pca", action="store_true")
     parser.add_argument("--log_level", default="INFO")
@@ -80,17 +105,45 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def parse_csv_strings(*, value: str) -> list[str]:
-    """Parse comma-separated strings."""
+    """Parse comma-separated strings.
+
+    Parameters
+    ----------
+    value : str
+        Input value to validate, normalise, or transform.
+
+    Returns
+    -------
+    list[str]
+        List containing the generated values in deterministic order.
+    """
     return [item.strip() for item in str(value or "").split(",") if item.strip()]
 
 
 def parse_csv_ints(*, value: str) -> list[int]:
-    """Parse comma-separated integers."""
+    """Parse comma-separated integers.
+
+    Parameters
+    ----------
+    value : str
+        Input value to validate, normalise, or transform.
+
+    Returns
+    -------
+    list[int]
+        List containing the generated values in deterministic order.
+    """
     return [int(item) for item in parse_csv_strings(value=value)]
 
 
 def main() -> None:
-    """Run the command-line entry point."""
+    """Run the command-line entry point.
+
+    Returns
+    -------
+    None
+        None.
+    """
     args = build_parser().parse_args()
     if args.scenarios:
         scenarios = parse_csv_strings(value=args.scenarios)
@@ -123,6 +176,9 @@ def main() -> None:
         temperature=args.temperature,
         hidden_dims=parse_csv_ints(value=args.hidden_dims),
         dropout=args.dropout,
+        cross_domain_positive_fraction=args.cross_domain_positive_fraction,
+        feature_dropout_fraction=args.feature_dropout_fraction,
+        gaussian_noise_std=args.gaussian_noise_std,
         random_state=args.random_state,
         seed_values=seed_values,
         benchmark_mode=args.benchmark_mode,

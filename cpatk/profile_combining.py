@@ -39,7 +39,18 @@ PROFILE_KEY_PRIORITY_COLUMNS = [
 
 
 def _deduplicate_preserving_order(*, values: Sequence[str]) -> list[str]:
-    """Return non-empty strings once, preserving their first appearance."""
+    """Return non-empty strings once, preserving their first appearance.
+
+    Parameters
+    ----------
+    values : Sequence[str]
+        Input values to transform, compare, or encode.
+
+    Returns
+    -------
+    list[str]
+        List containing the generated values in deterministic order.
+    """
     seen = set()
     deduplicated = []
     for value in values:
@@ -56,7 +67,20 @@ def _normalise_key_columns(
     key_columns: Optional[Sequence[str]],
     tables: Sequence[pd.DataFrame],
 ) -> list[str]:
-    """Return requested key columns that are present in at least one table."""
+    """Return requested key columns that are present in at least one table.
+
+    Parameters
+    ----------
+    key_columns : Optional[Sequence[str]]
+        Columns whose combined values form the unique profile or metadata key.
+    tables : Sequence[pd.DataFrame]
+        Mapping of table names to tabular results.
+
+    Returns
+    -------
+    list[str]
+        List containing the generated values in deterministic order.
+    """
     if key_columns is None:
         requested = [
             COMBINE_SOURCE_COLUMN,
@@ -80,7 +104,21 @@ def _count_duplicate_key_rows(
     data_frame: pd.DataFrame,
     key_columns: Sequence[str],
 ) -> tuple[int, int]:
-    """Count duplicated rows and duplicated groups for a candidate key set."""
+    """Count duplicated rows and duplicated groups for a candidate key set.
+
+    Parameters
+    ----------
+    data_frame : pd.DataFrame
+        Input table containing the metadata and feature values used by the
+        operation.
+    key_columns : Sequence[str]
+        Columns whose combined values form the unique profile or metadata key.
+
+    Returns
+    -------
+    tuple[int, int]
+        Tuple containing, in order, the n duplicate rows, and the n duplicate groups.
+    """
     key_columns = [column for column in key_columns if column in data_frame.columns]
     if not key_columns:
         return 0, 0
@@ -88,7 +126,9 @@ def _count_duplicate_key_rows(
     if not duplicated.any():
         return 0, 0
     n_duplicate_rows = int(duplicated.sum())
-    n_duplicate_groups = int(data_frame.loc[duplicated, key_columns].drop_duplicates().shape[0])
+    n_duplicate_groups = int(
+        data_frame.loc[duplicated, key_columns].drop_duplicates().shape[0]
+    )
     return n_duplicate_rows, n_duplicate_groups
 
 
@@ -102,17 +142,17 @@ def make_key_candidate_report(
 
     Parameters
     ----------
-    data_frame:
+    data_frame : pd.DataFrame
         Combined profile table to check.
-    key_columns:
+    key_columns : Sequence[str]
         Current or requested key columns.
-    max_extra_columns:
+    max_extra_columns : int
         Maximum number of extra candidate columns to append to the current
         key when looking for a unique profile identifier.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Candidate key audit table. ``status`` is ``unique`` when the key set
         identifies each row once, otherwise ``duplicate_key``.
     """
@@ -155,8 +195,12 @@ def make_key_candidate_report(
             data_frame=data_frame,
             key_columns=candidate_columns,
         )
-        missing_key_rows = int(data_frame[list(candidate_columns)].isna().any(axis=1).sum())
-        added_columns = [column for column in candidate_columns if column not in base_columns]
+        missing_key_rows = int(
+            data_frame[list(candidate_columns)].isna().any(axis=1).sum()
+        )
+        added_columns = [
+            column for column in candidate_columns if column not in base_columns
+        ]
         records.append(
             {
                 "status": "unique" if n_duplicate_rows == 0 else "duplicate_key",
@@ -189,22 +233,50 @@ def choose_default_key_columns(
 ) -> list[str]:
     """Choose a sensible default key set for combined profile tables.
 
-    CPATK profile tables are usually image-level rows. In that case, well-level
-    keys are too coarse because one well often contains many images or sites.
-    The default therefore prefers source, plate and image identity where those
-    columns are available.
+            CPATK profile tables are usually image-level rows. In that case, well-level
+            keys are too coarse because one well often contains many images or sites.
+            The default therefore prefers source, plate and image identity where those
+            columns are available.
+
+    Parameters
+    ----------
+    tables : Sequence[pd.DataFrame]
+        Mapping of table names to tabular results.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    list[str]
+        List containing the generated values in deterministic order.
     """
     key_columns = _normalise_key_columns(key_columns=None, tables=tables)
     if logger is not None:
-        logger.info("Using default combined-profile key columns: %s", ";".join(key_columns))
+        logger.info(
+            "Using default combined-profile key columns: %s", ";".join(key_columns)
+        )
     return key_columns
 
 
 def _format_unique_key_suggestions(*, candidate_report: pd.DataFrame) -> str:
-    """Return compact suggested unique key sets for an exception message."""
+    """Return compact suggested unique key sets for an exception message.
+
+    Parameters
+    ----------
+    candidate_report : pd.DataFrame
+        Audit or report table describing candidate.
+
+    Returns
+    -------
+    str
+        Compact semicolon-separated key suggestions suitable for inclusion in a duplicate-key exception message.
+    """
     if candidate_report.empty or "is_unique" not in candidate_report.columns:
         return "No unique candidate key set could be inferred."
-    unique_candidates = candidate_report.loc[candidate_report["is_unique"], "key_columns"].head(3)
+    unique_candidates = candidate_report.loc[
+        candidate_report["is_unique"], "key_columns"
+    ].head(3)
     if unique_candidates.empty:
         return "No unique candidate key set could be inferred."
     joined = " | ".join(str(value) for value in unique_candidates.tolist())
@@ -212,7 +284,22 @@ def _format_unique_key_suggestions(*, candidate_report: pd.DataFrame) -> str:
 
 
 def _normalise_label(*, path: Path, label: Optional[str], index: int) -> str:
-    """Return a safe source label for a profile table."""
+    """Return a safe source label for a profile table.
+
+    Parameters
+    ----------
+    path : Path
+        Path to the input or output resource handled by the function.
+    label : Optional[str]
+        Class, group, or display label associated with the value.
+    index : int
+        Index value or index object used to align records.
+
+    Returns
+    -------
+    str
+        Filesystem-safe source label with punctuation collapsed to underscores.
+    """
     if label is not None and str(label).strip():
         return str(label).strip()
     stem = path.name
@@ -233,20 +320,22 @@ def _prepare_profile_table(
 
     Parameters
     ----------
-    data_frame:
+    data_frame : pd.DataFrame
         Input profile table.
-    source_label:
+    source_label : str
         Label added to ``Metadata_Profile_Source``.
-    logger:
+    logger : Optional[logging.Logger]
         Optional logger.
 
     Returns
     -------
-    tuple[pandas.DataFrame, pandas.DataFrame, pandas.DataFrame]
+    tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]
         Cleaned profile table, column-name report and metadata-alias report.
     """
     cleaned, column_report = normalise_column_names(data_frame=data_frame)
-    cleaned, alias_report = standardise_metadata_aliases(data_frame=cleaned, logger=logger)
+    cleaned, alias_report = standardise_metadata_aliases(
+        data_frame=cleaned, logger=logger
+    )
     if COMBINE_SOURCE_COLUMN in cleaned.columns:
         cleaned[f"{COMBINE_SOURCE_COLUMN}__input"] = cleaned[COMBINE_SOURCE_COLUMN]
     cleaned[COMBINE_SOURCE_COLUMN] = source_label
@@ -259,7 +348,28 @@ def _select_columns_for_combination(
     feature_join: str,
     key_columns: Sequence[str],
 ) -> tuple[list[str], pd.DataFrame]:
-    """Choose columns to retain when stacking profile tables."""
+    """Choose columns to retain when stacking profile tables.
+
+    Parameters
+    ----------
+    tables : Sequence[pd.DataFrame]
+        Mapping of table names to tabular results.
+    feature_join : str
+        Join policy used to reconcile feature columns across input tables.
+    key_columns : Sequence[str]
+        Columns whose combined values form the unique profile or metadata key.
+
+    Returns
+    -------
+    tuple[list[str], pd.DataFrame]
+        Tuple containing, in order, the selected column names, and the feature-presence audit table.
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
+    """
     feature_join = feature_join.lower()
     if feature_join not in {"union", "intersection"}:
         raise ValueError("feature_join must be one of: union, intersection.")
@@ -275,7 +385,9 @@ def _select_columns_for_combination(
                 COMBINE_SOURCE_COLUMN,
             ],
         )
-        feature_columns = infer_feature_columns(data_frame=table, metadata_columns=metadata_columns)
+        feature_columns = infer_feature_columns(
+            data_frame=table, metadata_columns=metadata_columns
+        )
         feature_sets.append(set(feature_columns))
         for column in metadata_columns:
             if column not in metadata_union:
@@ -294,12 +406,20 @@ def _select_columns_for_combination(
         selected_features = sorted(set.intersection(*feature_sets))
     else:
         selected_features = sorted(set.union(*feature_sets))
-    selected_columns = [column for column in metadata_union if column not in selected_features] + selected_features
+    selected_columns = [
+        column for column in metadata_union if column not in selected_features
+    ] + selected_features
     feature_presence = pd.DataFrame.from_records(records)
     if not feature_presence.empty:
         feature_presence = (
             feature_presence.assign(value=1)
-            .pivot_table(index="feature", columns="table_index", values="value", fill_value=0, aggfunc="max")
+            .pivot_table(
+                index="feature",
+                columns="table_index",
+                values="value",
+                fill_value=0,
+                aggfunc="max",
+            )
             .reset_index()
         )
     return selected_columns, feature_presence
@@ -316,20 +436,27 @@ def check_combined_key_uniqueness(
 
     Parameters
     ----------
-    data_frame:
+    data_frame : pd.DataFrame
         Combined profile table.
-    key_columns:
+    key_columns : Sequence[str]
         Columns expected to define unique profiles.
-    duplicate_policy:
+    duplicate_policy : str
         ``error`` or ``allow``.
-    candidate_report:
+    candidate_report : Optional[pd.DataFrame]
         Optional candidate-key report used to make duplicate-key errors more
         actionable.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Duplicate-key report.
+
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
     """
     key_columns = [column for column in key_columns if column in data_frame.columns]
     if not key_columns:
@@ -365,7 +492,9 @@ def check_combined_key_uniqueness(
         preview = report.head(10).to_dict(orient="records")
         suggestion_text = ""
         if candidate_report is not None:
-            suggestion_text = " " + _format_unique_key_suggestions(candidate_report=candidate_report)
+            suggestion_text = " " + _format_unique_key_suggestions(
+                candidate_report=candidate_report
+            )
         raise ValueError(
             f"Combined profile keys are not unique for {key_columns}. Preview: {preview}."
             f"{suggestion_text} Use a more specific key set, or rerun only after "
@@ -390,32 +519,47 @@ def combine_profile_tables(
 
     Parameters
     ----------
-    profile_tables:
+    profile_tables : Sequence[pd.DataFrame]
         Input profile tables.
-    profile_paths:
+    profile_paths : Optional[Sequence[Path | str]]
         Optional paths used for reporting and source-label defaults.
-    source_labels:
+    source_labels : Optional[Sequence[str]]
         Optional labels, one per table.
-    key_columns:
-        Columns expected to define unique profiles after combining. If omitted,
-        CPATK prefers source, plate and image identity where present.
-    feature_join:
-        ``union`` keeps all features and fills missing table-specific features
-        as missing values; ``intersection`` keeps only features present in all
-        tables.
-    duplicate_policy:
+    key_columns : Optional[Sequence[str]]
+        Columns expected to define unique profiles after combining. If
+        omitted, CPATK prefers source, plate and image identity where
+        present.
+    feature_join : str
+        ``union`` keeps all features and fills missing table-specific
+        features as missing values; ``intersection`` keeps only features
+        present in all tables.
+    duplicate_policy : str
         ``error`` or ``allow`` for duplicate combined keys.
-    logger:
+    logger : Optional[logging.Logger]
         Optional logger.
 
     Returns
     -------
-    tuple[pandas.DataFrame, dict[str, pandas.DataFrame]]
+    tuple[pd.DataFrame, Dict[str, pd.DataFrame]]
         Combined table and audit tables.
+
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
     """
     if len(profile_tables) < 2:
-        raise ValueError("At least two profile tables are required for cpatk-combine-profiles.")
-    paths = [Path(path) for path in (profile_paths or [f"profile_{i + 1}" for i in range(len(profile_tables))])]
+        raise ValueError(
+            "At least two profile tables are required for cpatk-combine-profiles."
+        )
+    paths = [
+        Path(path)
+        for path in (
+            profile_paths or [f"profile_{i + 1}" for i in range(len(profile_tables))]
+        )
+    ]
     labels = list(source_labels or [])
     if labels and len(labels) != len(profile_tables):
         raise ValueError("source_labels must have one value per profile table.")
@@ -450,7 +594,9 @@ def combine_profile_tables(
     if key_columns is None:
         key_columns = choose_default_key_columns(tables=prepared_tables, logger=logger)
     else:
-        key_columns = _normalise_key_columns(key_columns=key_columns, tables=prepared_tables)
+        key_columns = _normalise_key_columns(
+            key_columns=key_columns, tables=prepared_tables
+        )
     key_columns = list(key_columns or [])
     selected_columns, feature_presence = _select_columns_for_combination(
         tables=prepared_tables,
@@ -514,7 +660,32 @@ def run_combine_profiles_workflow(
     duplicate_policy: str = "error",
     logger: Optional[logging.Logger] = None,
 ) -> tuple[pd.DataFrame, Dict[str, pd.DataFrame]]:
-    """Run the command-line combine-profiles workflow."""
+    """Run the command-line combine-profiles workflow.
+
+    Parameters
+    ----------
+    profile_paths : Sequence[Path | str]
+        Filesystem paths for profile.
+    output_dir : Path | str
+        Directory where generated tables, plots, logs, and audit files are
+        written.
+    source_labels : Optional[Sequence[str]]
+        Labels assigned to the input profile tables.
+    key_columns : Optional[Sequence[str]]
+        Columns whose combined values form the unique profile or metadata key.
+    feature_join : str
+        Join policy used to reconcile feature columns across input tables.
+    duplicate_policy : str
+        Action taken when duplicate combined-profile keys are detected.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    tuple[pd.DataFrame, Dict[str, pd.DataFrame]]
+        Tuple containing, in order, the combined profile table, and the named combination audit tables.
+    """
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     profile_tables = [read_table(path=path, logger=logger) for path in profile_paths]
@@ -527,10 +698,14 @@ def run_combine_profiles_workflow(
         duplicate_policy=duplicate_policy,
         logger=logger,
     )
-    write_table(data_frame=combined, path=output_dir / "combined_profiles.tsv.gz", logger=logger)
+    write_table(
+        data_frame=combined, path=output_dir / "combined_profiles.tsv.gz", logger=logger
+    )
     for name, table in reports.items():
         write_table(data_frame=table, path=output_dir / f"{name}.tsv", logger=logger)
-    write_excel_workbook(tables=reports, path=output_dir / "combine_profiles_summary.xlsx", logger=logger)
+    write_excel_workbook(
+        tables=reports, path=output_dir / "combine_profiles_summary.xlsx", logger=logger
+    )
     make_html_report(
         title="CPATK combined profile report",
         output_path=output_dir / "combine_profiles_report.html",

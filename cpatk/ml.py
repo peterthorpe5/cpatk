@@ -9,17 +9,19 @@ import inspect
 import numpy as np
 import pandas as pd
 from sklearn.calibration import CalibratedClassifierCV
-from sklearn.ensemble import ExtraTreesClassifier, GradientBoostingClassifier, RandomForestClassifier
+from sklearn.ensemble import (
+    ExtraTreesClassifier,
+    GradientBoostingClassifier,
+    RandomForestClassifier,
+)
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
     balanced_accuracy_score,
-    classification_report,
     confusion_matrix,
     f1_score,
-    log_loss,
 )
-from sklearn.model_selection import StratifiedKFold, cross_val_predict, train_test_split
+from sklearn.model_selection import StratifiedKFold, cross_val_predict
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.svm import LinearSVC
 
@@ -38,12 +40,12 @@ def _make_calibrated_classifier(*, base_estimator: object):
 
     Parameters
     ----------
-    base_estimator:
+    base_estimator : object
         Base classifier to calibrate.
 
     Returns
     -------
-    sklearn.calibration.CalibratedClassifierCV
+    object
         Calibrated classifier.
     """
     signature = inspect.signature(CalibratedClassifierCV)
@@ -64,21 +66,28 @@ def build_classifier(
 
     Parameters
     ----------
-    model_name:
+    model_name : ModelName
         Name of the classifier.
-    random_state:
+    random_state : int
         Random seed.
-    n_neighbours:
+    n_neighbours : int
         Neighbour count for KNN.
-    calibrate:
+    calibrate : bool
         Whether to wrap margin-based models in probability calibration.
-    n_jobs:
+    n_jobs : int
         Number of jobs for estimators that support parallel execution.
 
     Returns
     -------
-    sklearn estimator
+    object
         Configured classifier.
+
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
     """
     if model_name == "knn":
         return KNeighborsClassifier(
@@ -104,12 +113,12 @@ def build_classifier(
         return GradientBoostingClassifier(random_state=random_state)
     if model_name == "logistic_regression":
         return LogisticRegression(
-            max_iter=2000,
-            random_state=random_state,
-            class_weight="balanced"
+            max_iter=2000, random_state=random_state, class_weight="balanced"
         )
     if model_name == "linear_svm":
-        base = LinearSVC(random_state=random_state, class_weight="balanced", max_iter=5000)
+        base = LinearSVC(
+            random_state=random_state, class_weight="balanced", max_iter=5000
+        )
         if calibrate:
             return _make_calibrated_classifier(base_estimator=base)
         return base
@@ -130,30 +139,39 @@ def cross_validate_classifier(
 
     Parameters
     ----------
-    features:
+    features : pd.DataFrame
         Numeric feature matrix.
-    labels:
+    labels : pd.Series
         Class labels.
-    model_name:
+    model_name : ModelName
         Classifier name.
-    n_splits:
+    n_splits : int
         Maximum number of folds.
-    random_state:
+    random_state : int
         Random seed.
-    logger:
+    logger : Optional[logging.Logger]
         Optional logger.
-    n_jobs:
+    n_jobs : int
         Number of jobs for supported estimators and cross-validation.
 
     Returns
     -------
-    tuple[pandas.DataFrame, pandas.DataFrame, pandas.DataFrame]
+    tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]
         Summary, per-profile predictions, and confusion matrix.
+
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
     """
     clean_labels = labels.astype(str).reset_index(drop=True)
     counts = clean_labels.value_counts()
     if counts.shape[0] < 2 or counts.min() < 2:
-        raise ValueError("At least two classes with at least two profiles each are required.")
+        raise ValueError(
+            "At least two classes with at least two profiles each are required."
+        )
     folds = min(n_splits, int(counts.min()))
     model = build_classifier(
         model_name=model_name,
@@ -175,9 +193,15 @@ def cross_validate_classifier(
                 "n_profiles": int(features.shape[0]),
                 "n_classes": int(counts.shape[0]),
                 "n_splits": int(folds),
-                "accuracy": float(accuracy_score(y_true=clean_labels, y_pred=predicted)),
-                "balanced_accuracy": float(balanced_accuracy_score(y_true=clean_labels, y_pred=predicted)),
-                "macro_f1": float(f1_score(y_true=clean_labels, y_pred=predicted, average="macro")),
+                "accuracy": float(
+                    accuracy_score(y_true=clean_labels, y_pred=predicted)
+                ),
+                "balanced_accuracy": float(
+                    balanced_accuracy_score(y_true=clean_labels, y_pred=predicted)
+                ),
+                "macro_f1": float(
+                    f1_score(y_true=clean_labels, y_pred=predicted, average="macro")
+                ),
                 "probability_status": "not_calculated_in_fast_cv",
                 "cross_validated_log_loss": np.nan,
             }
@@ -192,11 +216,19 @@ def cross_validate_classifier(
         }
     )
     labels_sorted = sorted(clean_labels.unique())
-    matrix = confusion_matrix(y_true=clean_labels, y_pred=predicted, labels=labels_sorted)
-    confusion = pd.DataFrame(data=matrix, index=labels_sorted, columns=labels_sorted).reset_index()
+    matrix = confusion_matrix(
+        y_true=clean_labels, y_pred=predicted, labels=labels_sorted
+    )
+    confusion = pd.DataFrame(
+        data=matrix, index=labels_sorted, columns=labels_sorted
+    ).reset_index()
     confusion = confusion.rename(columns={"index": "true_class"})
     if logger is not None:
-        logger.info("%s balanced accuracy: %.3f", model_name, summary["balanced_accuracy"].iloc[0])
+        logger.info(
+            "%s balanced accuracy: %.3f",
+            model_name,
+            summary["balanced_accuracy"].iloc[0],
+        )
     return summary, predictions, confusion
 
 
@@ -213,25 +245,34 @@ def train_predict_classifier(
 
     Parameters
     ----------
-    train_features:
+    train_features : pd.DataFrame
         Training features.
-    train_labels:
+    train_labels : pd.Series
         Training labels.
-    query_features:
+    query_features : pd.DataFrame
         Query features.
-    model_name:
+    model_name : ModelName
         Classifier name.
-    random_state:
+    random_state : int
         Random seed.
-    n_jobs:
+    n_jobs : int
         Number of jobs for supported estimators.
 
     Returns
     -------
-    tuple[pandas.DataFrame, object]
+    tuple[pd.DataFrame, object]
         Prediction table and fitted model.
+
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
     """
-    shared = [column for column in train_features.columns if column in query_features.columns]
+    shared = [
+        column for column in train_features.columns if column in query_features.columns
+    ]
     if not shared:
         raise ValueError("No shared feature columns between training and query tables.")
     model = build_classifier(
@@ -241,7 +282,9 @@ def train_predict_classifier(
     )
     model.fit(X=train_features.loc[:, shared], y=train_labels.astype(str))
     predicted = model.predict(X=query_features.loc[:, shared])
-    result = pd.DataFrame({"query_index": query_features.index, "predicted_class": predicted})
+    result = pd.DataFrame(
+        {"query_index": query_features.index, "predicted_class": predicted}
+    )
     if hasattr(model, "predict_proba"):
         probabilities = model.predict_proba(X=query_features.loc[:, shared])
         classes = [str(item) for item in model.classes_]
@@ -265,27 +308,29 @@ def compare_moa_models(
 
     Parameters
     ----------
-    features:
+    features : pd.DataFrame
         Numeric feature matrix.
-    labels:
+    labels : pd.Series
         Known labels.
-    model_names:
+    model_names : Optional[Sequence[ModelName]]
         Models to compare.
-    n_splits:
+    n_splits : int
         Maximum number of folds.
-    random_state:
+    random_state : int
         Random seed.
-    logger:
+    logger : Optional[logging.Logger]
         Optional logger.
-    n_jobs:
+    n_jobs : int
         Number of jobs for supported estimators and cross-validation.
 
     Returns
     -------
-    tuple[pandas.DataFrame, pandas.DataFrame]
+    tuple[pd.DataFrame, pd.DataFrame]
         Model summary and long-format predictions.
     """
-    model_names = list(model_names or ["knn", "random_forest", "extra_trees", "logistic_regression"])
+    model_names = list(
+        model_names or ["knn", "random_forest", "extra_trees", "logistic_regression"]
+    )
     summaries = []
     predictions = []
     for model_name in model_names:
@@ -301,4 +346,6 @@ def compare_moa_models(
         prediction["model_name"] = model_name
         summaries.append(summary)
         predictions.append(prediction)
-    return pd.concat(summaries, ignore_index=True), pd.concat(predictions, ignore_index=True)
+    return pd.concat(summaries, ignore_index=True), pd.concat(
+        predictions, ignore_index=True
+    )

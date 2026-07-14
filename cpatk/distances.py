@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import List, Optional, Sequence, Tuple
+from typing import Optional
 
 import numpy as np
 import pandas as pd
@@ -19,19 +19,21 @@ def calculate_pairwise_distance_matrix(
 
     Parameters
     ----------
-    features:
+    features : pd.DataFrame
         Numeric feature matrix.
-    metric:
+    metric : str
         Distance metric accepted by scikit-learn.
-    n_jobs:
+    n_jobs : int
         Number of jobs for scikit-learn pairwise distance calculation.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Square distance matrix.
     """
-    distances = pairwise_distances(X=features, metric=metric, n_jobs=max(1, int(n_jobs)))
+    distances = pairwise_distances(
+        X=features, metric=metric, n_jobs=max(1, int(n_jobs))
+    )
     return pd.DataFrame(data=distances, index=features.index, columns=features.index)
 
 
@@ -47,20 +49,20 @@ def calculate_nearest_neighbours(
 
     Parameters
     ----------
-    distance_matrix:
+    distance_matrix : pd.DataFrame
         Square distance matrix.
-    metadata:
+    metadata : Optional[pd.DataFrame]
         Optional metadata table aligned to matrix rows.
-    id_column:
+    id_column : Optional[str]
         Optional metadata column used as profile labels.
-    n_neighbours:
+    n_neighbours : int
         Number of neighbours per profile.
-    exclude_self:
+    exclude_self : bool
         Whether to exclude self-distances.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Long-format nearest-neighbour table.
     """
     records = []
@@ -106,21 +108,28 @@ def summarise_neighbour_classes(
 
     Parameters
     ----------
-    neighbours:
+    neighbours : pd.DataFrame
         Nearest-neighbour table.
-    metadata:
+    metadata : pd.DataFrame
         Metadata table indexed consistently with neighbour indices.
-    query_key:
+    query_key : str
         Query index column in the neighbour table.
-    neighbour_key:
+    neighbour_key : str
         Neighbour index column in the neighbour table.
-    class_column:
+    class_column : str
         Metadata class column.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Counts and fractions of neighbour classes per query.
+
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
     """
     if class_column not in metadata.columns:
         raise ValueError(f"Missing class column in metadata: {class_column}")

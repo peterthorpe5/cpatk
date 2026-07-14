@@ -26,19 +26,26 @@ def calculate_batch_centroid_distances(
 
     Parameters
     ----------
-    features:
+    features : pd.DataFrame
         Numeric feature matrix.
-    metadata:
+    metadata : pd.DataFrame
         Metadata aligned to features.
-    batch_column:
+    batch_column : str
         Batch/domain label column.
-    metric:
+    metric : str
         Distance metric used by ``scipy.spatial.distance.cdist``.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Long-format centroid distance table.
+
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
     """
     if batch_column not in metadata.columns:
         raise ValueError(f"Batch column is missing: {batch_column}")
@@ -73,18 +80,18 @@ def calculate_metadata_association_with_pcs(
 
     Parameters
     ----------
-    features:
+    features : pd.DataFrame
         Numeric feature matrix.
-    metadata:
+    metadata : pd.DataFrame
         Metadata aligned to features.
-    columns_to_test:
+    columns_to_test : Sequence[str]
         Metadata columns to test descriptively.
-    n_components:
+    n_components : int
         Number of principal components.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Association table using eta-squared style variance ratios.
     """
     n_components = max(1, min(n_components, features.shape[0], features.shape[1]))
@@ -102,7 +109,9 @@ def calculate_metadata_association_with_pcs(
             between_ss = 0.0
             for _, index_values in labels.groupby(labels, dropna=False).groups.items():
                 group_values = values[list(index_values)]
-                between_ss += len(group_values) * (np.nanmean(group_values) - grand_mean) ** 2
+                between_ss += (
+                    len(group_values) * (np.nanmean(group_values) - grand_mean) ** 2
+                )
             eta_squared = between_ss / total_ss if total_ss > 0 else np.nan
             records.append(
                 {
@@ -110,7 +119,10 @@ def calculate_metadata_association_with_pcs(
                     "component": pc_column,
                     "eta_squared": float(eta_squared),
                     "explained_variance_ratio": float(
-                        explained.loc[explained["component"] == pc_column, "explained_variance_ratio"].iloc[0]
+                        explained.loc[
+                            explained["component"] == pc_column,
+                            "explained_variance_ratio",
+                        ].iloc[0]
                     ),
                 }
             )
@@ -131,25 +143,32 @@ def cross_validated_batch_prediction(
 
     Parameters
     ----------
-    features:
+    features : pd.DataFrame
         Numeric feature matrix.
-    metadata:
+    metadata : pd.DataFrame
         Metadata aligned to features.
-    batch_column:
+    batch_column : str
         Batch/domain label column.
-    n_splits:
+    n_splits : int
         Maximum cross-validation folds.
-    random_state:
+    random_state : int
         Random seed.
-    logger:
+    logger : Optional[logging.Logger]
         Optional logger.
-    n_jobs:
+    n_jobs : int
         Number of jobs for the random forest and cross-validation.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Predictability summary.
+
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
     """
     if batch_column not in metadata.columns:
         raise ValueError(f"Batch column is missing: {batch_column}")
@@ -183,7 +202,9 @@ def cross_validated_batch_prediction(
     accuracy = accuracy_score(y_true=labels, y_pred=predicted)
     balanced = balanced_accuracy_score(y_true=labels, y_pred=predicted)
     if logger is not None:
-        logger.info("Batch prediction balanced accuracy for %s: %.3f", batch_column, balanced)
+        logger.info(
+            "Batch prediction balanced accuracy for %s: %.3f", batch_column, balanced
+        )
     return pd.DataFrame.from_records(
         [
             {

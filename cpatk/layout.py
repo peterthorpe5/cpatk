@@ -27,12 +27,12 @@ def normalise_well_name(*, value: object) -> Optional[str]:
 
     Parameters
     ----------
-    value:
+    value : object
         Well value to normalise.
 
     Returns
     -------
-    str or None
+    Optional[str]
         Normalised well name, or ``None`` when the value cannot be parsed.
     """
     if value is None or pd.isna(value):
@@ -56,19 +56,26 @@ def add_plate_position_columns(
 
     Parameters
     ----------
-    data_frame:
+    data_frame : pd.DataFrame
         Input table.
-    well_column:
+    well_column : str
         Column containing well names.
-    row_column:
+    row_column : str
         Output plate-row column name.
-    column_column:
+    column_column : str
         Output plate-column column name.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Copy of input table with parsed plate-position fields.
+
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
     """
     if well_column not in data_frame.columns:
         raise ValueError(f"Well column is missing: {well_column}")
@@ -103,21 +110,28 @@ def summarise_plate_metric(
 
     Parameters
     ----------
-    data_frame:
+    data_frame : pd.DataFrame
         Input table with one or more rows per well.
-    metric_column:
+    metric_column : str
         Numeric metric to summarise by well.
-    well_column:
+    well_column : str
         Well column.
-    row_column:
+    row_column : str
         Plate-row column.
-    column_column:
+    column_column : str
         Plate-column column.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Row-by-column matrix of median metric values.
+
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
     """
     if metric_column not in data_frame.columns:
         raise ValueError(f"Metric column is missing: {metric_column}")
@@ -133,9 +147,13 @@ def summarise_plate_metric(
         .median()
         .reset_index()
     )
-    matrix = grouped.pivot(index=row_column, columns=column_column, values=metric_column)
+    matrix = grouped.pivot(
+        index=row_column, columns=column_column, values=metric_column
+    )
     matrix = matrix.sort_index(axis=0).sort_index(axis=1)
-    matrix.columns = [f"{int(column):02d}" if pd.notna(column) else "NA" for column in matrix.columns]
+    matrix.columns = [
+        f"{int(column):02d}" if pd.notna(column) else "NA" for column in matrix.columns
+    ]
     return matrix
 
 
@@ -149,20 +167,23 @@ def summarise_layout_axis(
 
     Parameters
     ----------
-    data_frame:
+    data_frame : pd.DataFrame
         Input table.
-    metric_columns:
+    metric_columns : Sequence[str]
         Numeric metrics to summarise.
-    axis_columns:
+    axis_columns : Sequence[str]
         Metadata/layout columns used as one-variable-at-a-time axes.
 
     Returns
     -------
-    pandas.DataFrame
-        Long-format summary of metric medians, means and standard deviations.
+    pd.DataFrame
+        Long-format summary of metric medians, means and standard
+        deviations.
     """
     records = []
-    valid_metrics = [column for column in metric_columns if column in data_frame.columns]
+    valid_metrics = [
+        column for column in metric_columns if column in data_frame.columns
+    ]
     for axis_column in axis_columns:
         if axis_column not in data_frame.columns:
             continue
@@ -194,22 +215,22 @@ def run_plate_layout_diagnostics(
 
     Parameters
     ----------
-    data_frame:
+    data_frame : pd.DataFrame
         Input profile or metric table.
-    output_dir:
+    output_dir : Path
         Output directory.
-    well_column:
+    well_column : str
         Well metadata column.
-    metric_columns:
+    metric_columns : Sequence[str]
         Numeric metric columns to inspect.
-    grouping_columns:
+    grouping_columns : Optional[Sequence[str]]
         Optional metadata columns such as treatment, donor or batch.
-    logger:
+    logger : Optional[logging.Logger]
         Optional logger.
 
     Returns
     -------
-    mapping[str, pandas.DataFrame]
+    Mapping[str, pd.DataFrame]
         Diagnostic summary tables.
     """
     output_dir = Path(output_dir)
@@ -234,7 +255,9 @@ def run_plate_layout_diagnostics(
             )
         except Exception as exc:  # pragma: no cover - plotting robustness
             if logger is not None:
-                logger.warning("Could not write plate heatmap for %s: %s", metric_column, exc)
+                logger.warning(
+                    "Could not write plate heatmap for %s: %s", metric_column, exc
+                )
     axis_columns = ["plate_row", "plate_column", *(grouping_columns or [])]
     axis_summary = summarise_layout_axis(
         data_frame=table,

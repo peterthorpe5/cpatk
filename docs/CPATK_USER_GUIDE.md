@@ -326,9 +326,13 @@ Use `cpatk-ml` only when there are enough labelled examples and a leakage-aware 
 
 Use `cpatk-explain` to explain model behaviour or query-neighbour differences. Interpret SHAP alongside direct feature statistics, not as causal proof.
 
-### CLIPn
+### Native contrastive learning
 
-Use `cpatk-clipn` when you have at least two datasets or a justified split of one dataset. CLIPn should not be used to compensate for poor metadata, poor replicate consistency or unresolved batch effects.
+Use `cpatk-contrastive` only after standard preprocessing and QC, and only when the input retains repeated biological labels. Review strict validation-to-training retrieval, chance-normalised enrichment, cross-domain retrieval and dataset/batch leakage together. Native results use the `contrastive_learning` namespace and should not be described as CLIPn.
+
+### External published CLIPn
+
+Use `cpatk-clipn --backend_module clipn` only for an explicit comparison with the separately installed published CLIPn implementation. External results use the `external_clipn` namespace. Neither latent method should be used to compensate for poor metadata, weak replicates or unresolved confounding.
 
 ## What to check before publication
 

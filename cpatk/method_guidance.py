@@ -36,17 +36,20 @@ def load_ml_nn_method_guide() -> pd.DataFrame:
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         One row per method with plain-language interpretation guidance.
+
 
     Raises
     ------
     ValueError
         If the bundled guide is missing required columns.
     """
-    with resources.files(RESOURCE_PACKAGE).joinpath(GUIDE_TSV).open(
-        "r", encoding="utf-8"
-    ) as handle:
+    with (
+        resources.files(RESOURCE_PACKAGE)
+        .joinpath(GUIDE_TSV)
+        .open("r", encoding="utf-8") as handle
+    ):
         guide = pd.read_csv(handle, sep="\t")
     missing = [column for column in _REQUIRED_COLUMNS if column not in guide.columns]
     if missing:
@@ -55,10 +58,18 @@ def load_ml_nn_method_guide() -> pd.DataFrame:
 
 
 def read_ml_nn_method_guide_markdown() -> str:
-    """Return the bundled ML/NN method guide markdown text."""
-    with resources.files(RESOURCE_PACKAGE).joinpath(GUIDE_MARKDOWN).open(
-        "r", encoding="utf-8"
-    ) as handle:
+    """Return the bundled ML/NN method guide markdown text.
+
+    Returns
+    -------
+    str
+        Bundled Markdown text explaining supported machine-learning and neural-network methods and their limitations.
+    """
+    with (
+        resources.files(RESOURCE_PACKAGE)
+        .joinpath(GUIDE_MARKDOWN)
+        .open("r", encoding="utf-8") as handle
+    ):
         return handle.read()
 
 
@@ -67,12 +78,12 @@ def export_ml_nn_method_guide(*, output_dir: Path) -> tuple[Path, Path]:
 
     Parameters
     ----------
-    output_dir:
+    output_dir : Path
         Directory where the guide copies should be written.
 
     Returns
     -------
-    tuple[pathlib.Path, pathlib.Path]
+    tuple[Path, Path]
         Paths to the written TSV and Markdown files.
     """
     output_dir = Path(output_dir)
@@ -86,7 +97,18 @@ def export_ml_nn_method_guide(*, output_dir: Path) -> tuple[Path, Path]:
 
 
 def ml_nn_method_guide_html(*, max_methods: Optional[int] = None) -> str:
-    """Render the bundled ML/NN method guide as an HTML report section."""
+    """Render the bundled ML/NN method guide as an HTML report section.
+
+    Parameters
+    ----------
+    max_methods : Optional[int]
+        Maximum number of method-guide entries rendered in the compact report section.
+
+    Returns
+    -------
+    str
+        HTML rendering of the bundled ML/NN method guide, truncated to the requested number of method entries.
+    """
     guide = load_ml_nn_method_guide()
     if max_methods is not None:
         guide = guide.head(max_methods)
@@ -111,7 +133,5 @@ def ml_nn_method_guide_html(*, max_methods: Optional[int] = None) -> str:
         "<table><thead><tr>"
         "<th>Method</th><th>Group</th><th>What it does</th><th>Best use case</th>"
         "<th>What the results mean</th><th>When not to use</th><th>Main caveats</th>"
-        "</tr></thead><tbody>"
-        + "".join(rows)
-        + "</tbody></table></section>"
+        "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></section>"
     )

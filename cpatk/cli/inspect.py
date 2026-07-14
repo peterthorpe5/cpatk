@@ -26,7 +26,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
-    """Run the command-line entry point."""
+    """Run the command-line entry point.
+
+    Returns
+    -------
+    None
+        None.
+    """
     args = build_parser().parse_args()
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -37,7 +43,9 @@ def main() -> None:
     result = inspect_directory(input_dir=args.input_dir, logger=logger)
     for name, table in result.items():
         write_table(data_frame=table, path=output_dir / f"{name}.tsv", logger=logger)
-    write_excel_workbook(tables=result, path=output_dir / "inspection_summary.xlsx", logger=logger)
+    write_excel_workbook(
+        tables=result, path=output_dir / "inspection_summary.xlsx", logger=logger
+    )
     logger.info("CPATK inspection complete")
 
 

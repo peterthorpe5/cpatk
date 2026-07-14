@@ -10,7 +10,13 @@ from cpatk.strategy_selection import write_preprocessing_strategy_summary
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the command-line argument parser."""
+    """Build the command-line argument parser.
+
+    Returns
+    -------
+    argparse.ArgumentParser
+        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    """
     parser = argparse.ArgumentParser(
         description="Summarise CPATK preprocessing/normalisation strategies."
     )
@@ -23,10 +29,18 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
-    """Run the command-line entry point."""
+    """Run the command-line entry point.
+
+    Returns
+    -------
+    None
+        None.
+    """
     args = build_parser().parse_args()
     output_table = Path(args.output_table)
-    logger = configure_logging(log_file=output_table.with_suffix(".log"), log_level=args.log_level)
+    logger = configure_logging(
+        log_file=output_table.with_suffix(".log"), log_level=args.log_level
+    )
     write_preprocessing_strategy_summary(
         strategy_root=Path(args.strategy_root),
         output_path=output_table,

@@ -29,10 +29,23 @@ DISTANCE_CANDIDATES = ("distance", "Distance", "cosine_distance", "euclidean_dis
 def _try_gaussian_kde_density(*, x: np.ndarray, y: np.ndarray) -> Optional[np.ndarray]:
     """Return KDE point density when SciPy is available, otherwise None.
 
-    Some HPC environments expose an older system ``libstdc++`` before the
-    conda environment library path. In that case importing ``scipy.stats`` can
-    fail even when SciPy is installed. KDE colouring is optional, so CPATK
-    should still import and plot a plain scatter in that situation.
+            Some HPC environments expose an older system ``libstdc++`` before the
+            conda environment library path. In that case importing ``scipy.stats`` can
+            fail even when SciPy is installed. KDE colouring is optional, so CPATK
+            should still import and plot a plain scatter in that situation.
+
+    Parameters
+    ----------
+    x : np.ndarray
+        Numeric design matrix with samples in rows and features in columns.
+    y : np.ndarray
+        Target labels or response values aligned to the design-matrix rows.
+
+    Returns
+    -------
+    Optional[np.ndarray]
+        Resolved result, or None when no valid result is available under the
+        documented conditions.
     """
     try:
         from scipy.stats import gaussian_kde  # type: ignore
@@ -42,20 +55,68 @@ def _try_gaussian_kde_density(*, x: np.ndarray, y: np.ndarray) -> Optional[np.nd
         return None
 
 
-def detect_column(*, data_frame: pd.DataFrame, candidates: Sequence[str]) -> Optional[str]:
-    """Return the first candidate column present in a table."""
+def detect_column(
+    *, data_frame: pd.DataFrame, candidates: Sequence[str]
+) -> Optional[str]:
+    """Return the first candidate column present in a table.
+
+    Parameters
+    ----------
+    data_frame : pd.DataFrame
+        Input table containing the metadata and feature values used by the
+        operation.
+    candidates : Sequence[str]
+        Ordered candidate values examined by the function.
+
+    Returns
+    -------
+    Optional[str]
+        Resolved result, or None when no valid result is available under the
+        documented conditions.
+    """
     for candidate in candidates:
         if candidate in data_frame.columns:
             return candidate
     return None
 
 
-def wide_neighbour_columns(*, data_frame: pd.DataFrame, prefix: str = "NN") -> list[str]:
-    """Return columns named like NN1, NN2 and so on."""
-    columns = [column for column in data_frame.columns if str(column).startswith(prefix)]
+def wide_neighbour_columns(
+    *, data_frame: pd.DataFrame, prefix: str = "NN"
+) -> list[str]:
+    """Return columns named like NN1, NN2 and so on.
+
+    Parameters
+    ----------
+    data_frame : pd.DataFrame
+        Input table containing the metadata and feature values used by the
+        operation.
+    prefix : str
+        String prefix used to identify or construct related columns or
+        files.
+
+    Returns
+    -------
+    list[str]
+        List containing the generated values in deterministic order.
+    """
+    columns = [
+        column for column in data_frame.columns if str(column).startswith(prefix)
+    ]
 
     def sort_key(column: str) -> tuple[int, str]:
-        suffix = str(column)[len(prefix):]
+        """Perform the sort key operation.
+
+        Parameters
+        ----------
+        column : str
+            Column name used by the operation.
+
+        Returns
+        -------
+        tuple[int, str]
+            Tuple containing a numeric suffix used for primary ordering and a text fallback used when no numeric suffix is present.
+        """
+        suffix = str(column)[len(prefix) :]
         try:
             return (int(suffix), "")
         except ValueError:
@@ -73,8 +134,23 @@ def load_neighbour_table(
 
     Returns
     -------
-    tuple
-        Run name, ordered neighbour lists, aligned distance lists and median k.
+    tuple[str, dict[str, list[str]], dict[str, Optional[list[float]]], int]
+        Run name, ordered neighbour lists, aligned distance lists and median
+        k.
+
+    Parameters
+    ----------
+    path : Path
+        Path to the input or output resource handled by the function.
+    nn_prefix : str
+        Column prefix used to identify nearest-neighbour fields.
+
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
     """
     df = read_table(path=path)
     run_name = Path(path).stem.replace("_nearest_neighbours", "")
@@ -84,11 +160,15 @@ def load_neighbour_table(
     if wide_cols:
         id_candidates = [column for column in df.columns if column not in wide_cols]
         if not id_candidates:
-            raise ValueError(f"Could not detect query ID column in wide NN table: {path}")
+            raise ValueError(
+                f"Could not detect query ID column in wide NN table: {path}"
+            )
         id_col = id_candidates[0]
         for _, row in df.iterrows():
             query = str(row[id_col])
-            neighbours = [str(row[col]) for col in wide_cols if col in row and pd.notna(row[col])]
+            neighbours = [
+                str(row[col]) for col in wide_cols if col in row and pd.notna(row[col])
+            ]
             lists[query] = [n for n in neighbours if n != query]
             dists[query] = None
     else:
@@ -97,7 +177,9 @@ def load_neighbour_table(
         rank_col = detect_column(data_frame=df, candidates=RANK_CANDIDATES)
         distance_col = detect_column(data_frame=df, candidates=DISTANCE_CANDIDATES)
         if query_col is None or neighbour_col is None:
-            raise ValueError(f"Could not detect query/neighbour columns in {path}: {list(df.columns)}")
+            raise ValueError(
+                f"Could not detect query/neighbour columns in {path}: {list(df.columns)}"
+            )
         work = df.copy()
         work[query_col] = work[query_col].astype(str)
         work[neighbour_col] = work[neighbour_col].astype(str)
@@ -109,7 +191,9 @@ def load_neighbour_table(
             block = block.loc[block[neighbour_col] != str(query)]
             lists[str(query)] = block[neighbour_col].astype(str).tolist()
             if distance_col is not None:
-                dists[str(query)] = pd.to_numeric(block[distance_col], errors="coerce").tolist()
+                dists[str(query)] = pd.to_numeric(
+                    block[distance_col], errors="coerce"
+                ).tolist()
             else:
                 dists[str(query)] = None
     lengths = [len(value) for value in lists.values()]
@@ -124,19 +208,53 @@ def select_set_with_ties(
     depth: int,
     include_ties: bool = False,
 ) -> set[str]:
-    """Select top-k neighbours with optional tie expansion by distance."""
+    """Select top-k neighbours with optional tie expansion by distance.
+
+    Parameters
+    ----------
+    ordered_ids : Sequence[str]
+        Neighbour identifiers ordered from nearest to furthest.
+    ordered_distances : Optional[Sequence[float]]
+        Neighbour distances ordered consistently with the identifiers.
+    depth : int
+        Maximum traversal or hierarchy depth.
+    include_ties : bool
+        Whether neighbours tied at the requested rank are retained.
+
+    Returns
+    -------
+    set[str]
+        Set containing the output of ``map`` after normalisation and de-duplication.
+    """
     if depth <= 0:
         return set()
     depth = min(depth, len(ordered_ids))
     selected = list(ordered_ids[:depth])
     if include_ties and ordered_distances is not None and depth > 0:
         kth_distance = ordered_distances[depth - 1]
-        selected = [item for item, distance in zip(ordered_ids, ordered_distances) if distance <= kth_distance]
+        selected = [
+            item
+            for item, distance in zip(ordered_ids, ordered_distances)
+            if distance <= kth_distance
+        ]
     return set(map(str, selected))
 
 
 def jaccard(*, first: set[str], second: set[str]) -> float:
-    """Return Jaccard similarity between two sets."""
+    """Return Jaccard similarity between two sets.
+
+    Parameters
+    ----------
+    first : set[str]
+        First value or collection used in the comparison.
+    second : set[str]
+        Second value or collection used in the comparison.
+
+    Returns
+    -------
+    float
+        Jaccard similarity, defined as intersection size divided by union size; zero is returned when either set or the union is empty.
+    """
     if not first and not second:
         return 0.0
     union = first | second
@@ -152,7 +270,24 @@ def rank_biased_overlap(
     p: float = 0.9,
     depth: Optional[int] = None,
 ) -> float:
-    """Calculate finite-depth rank-biased overlap."""
+    """Calculate finite-depth rank-biased overlap.
+
+    Parameters
+    ----------
+    first : Sequence[str]
+        First value or collection used in the comparison.
+    second : Sequence[str]
+        Second value or collection used in the comparison.
+    p : float
+        Persistence parameter used by rank-biased overlap.
+    depth : Optional[int]
+        Maximum traversal or hierarchy depth.
+
+    Returns
+    -------
+    float
+        Finite-depth rank-biased-overlap score for the two rankings, with larger values indicating greater top-weighted agreement.
+    """
     if not first or not second:
         return 0.0
     depth = min(depth or min(len(first), len(second)), len(first), len(second))
@@ -165,7 +300,7 @@ def rank_biased_overlap(
         seen_first.add(str(first[idx]))
         seen_second.add(str(second[idx]))
         overlap = len(seen_first & seen_second) / float(idx + 1)
-        score += overlap * (p ** idx)
+        score += overlap * (p**idx)
     return float((1.0 - p) * score)
 
 
@@ -178,7 +313,28 @@ def evaluate_neighbour_overlap(
     with_rbo: bool = True,
     rbo_p: float = 0.9,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Evaluate neighbour-list overlap against a baseline run."""
+    """Evaluate neighbour-list overlap against a baseline run.
+
+    Parameters
+    ----------
+    baseline_path : Path
+        Path to the baseline nearest-neighbour table used for comparison.
+    run_paths : Sequence[Path]
+        Neighbour-table paths from repeated runs included in the stability comparison.
+    k : str
+        Neighbourhood size or rank used by the calculation.
+    include_ties_at_k : bool
+        Whether all neighbours tied at the kth boundary are included.
+    with_rbo : bool
+        Whether to include rank-biased overlap in the stability analysis.
+    rbo_p : float
+        Persistence parameter controlling top-weighting in rank-biased overlap.
+
+    Returns
+    -------
+    tuple[pd.DataFrame, pd.DataFrame]
+        Tuple containing, in order, the constructed data frame, and the constructed data frame.
+    """
     base_name, base_lists, base_dists, base_k = load_neighbour_table(path=baseline_path)
     fixed_k: Optional[int]
     if str(k).lower() == "auto":
@@ -208,12 +364,16 @@ def evaluate_neighbour_overlap(
             )
             jac = jaccard(first=a_set, second=b_set)
             values.append(jac)
-            rbo = rank_biased_overlap(
-                first=base_lists[query],
-                second=run_lists[query],
-                p=rbo_p,
-                depth=depth,
-            ) if with_rbo else np.nan
+            rbo = (
+                rank_biased_overlap(
+                    first=base_lists[query],
+                    second=run_lists[query],
+                    p=rbo_p,
+                    depth=depth,
+                )
+                if with_rbo
+                else np.nan
+            )
             rbo_values.append(rbo)
             item_rows.append(
                 {
@@ -235,10 +395,18 @@ def evaluate_neighbour_overlap(
                 "run": run_name,
                 "k": depth,
                 "n_queries": len(shared_queries),
-                "mean_jaccard": float(np.nanmean(values_arr)) if values_arr.size else np.nan,
-                "median_jaccard": float(np.nanmedian(values_arr)) if values_arr.size else np.nan,
-                "q25_jaccard": float(np.nanquantile(values_arr, 0.25)) if values_arr.size else np.nan,
-                "q75_jaccard": float(np.nanquantile(values_arr, 0.75)) if values_arr.size else np.nan,
+                "mean_jaccard": float(np.nanmean(values_arr))
+                if values_arr.size
+                else np.nan,
+                "median_jaccard": float(np.nanmedian(values_arr))
+                if values_arr.size
+                else np.nan,
+                "q25_jaccard": float(np.nanquantile(values_arr, 0.25))
+                if values_arr.size
+                else np.nan,
+                "q75_jaccard": float(np.nanquantile(values_arr, 0.75))
+                if values_arr.size
+                else np.nan,
                 "mean_rbo": float(np.nanmean(rbo_arr)) if rbo_arr.size else np.nan,
                 "median_rbo": float(np.nanmedian(rbo_arr)) if rbo_arr.size else np.nan,
             }
@@ -247,12 +415,34 @@ def evaluate_neighbour_overlap(
 
 
 def normalise_neighbour_long_table(*, data_frame: pd.DataFrame) -> pd.DataFrame:
-    """Return a neighbour table with query_id, neighbour_id and distance columns."""
+    """Return a neighbour table with query_id, neighbour_id and distance columns.
+
+    Parameters
+    ----------
+    data_frame : pd.DataFrame
+        Input table containing the metadata and feature values used by the
+        operation.
+
+    Returns
+    -------
+    pd.DataFrame
+        Data frame containing a neighbour table with query_id, neighbour_id and distance columns.
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
+    """
     query_col = detect_column(data_frame=data_frame, candidates=QUERY_CANDIDATES)
-    neighbour_col = detect_column(data_frame=data_frame, candidates=NEIGHBOUR_CANDIDATES)
+    neighbour_col = detect_column(
+        data_frame=data_frame, candidates=NEIGHBOUR_CANDIDATES
+    )
     distance_col = detect_column(data_frame=data_frame, candidates=DISTANCE_CANDIDATES)
     if query_col is None or neighbour_col is None or distance_col is None:
-        raise ValueError("Nearest-neighbour table must include query, neighbour and distance columns.")
+        raise ValueError(
+            "Nearest-neighbour table must include query, neighbour and distance columns."
+        )
     out = data_frame[[query_col, neighbour_col, distance_col]].copy()
     out.columns = ["query_id", "neighbour_id", "distance"]
     out["query_id"] = out["query_id"].astype(str)
@@ -269,7 +459,26 @@ def plot_top_neighbours(
     top_n: int = 10,
     use_similarity: bool = True,
 ) -> tuple[pd.DataFrame, list[Path]]:
-    """Plot top-N neighbours for a single compound."""
+    """Plot top-N neighbours for a single compound.
+
+    Parameters
+    ----------
+    neighbours : pd.DataFrame
+        Nearest-neighbour indices or records used by the calculation.
+    compound_id : str
+        Compound identifier used to select or label profiles.
+    output_path_base : Path
+        Base output path used to derive related result filenames.
+    top_n : int
+        Maximum number of highest-ranked results to return.
+    use_similarity : bool
+        Whether plots show similarity (one minus distance) rather than raw distance.
+
+    Returns
+    -------
+    tuple[pd.DataFrame, list[Path]]
+        Tuple containing, in order, the subset, and the written.
+    """
     table = normalise_neighbour_long_table(data_frame=neighbours)
     subset = table.loc[table["query_id"] == str(compound_id)].copy()
     if subset.empty:
@@ -299,11 +508,32 @@ def shared_neighbour_table(
     first_compound: str,
     second_compound: str,
 ) -> pd.DataFrame:
-    """Create an aligned table of neighbours shared by two compounds."""
+    """Create an aligned table of neighbours shared by two compounds.
+
+    Parameters
+    ----------
+    neighbours : pd.DataFrame
+        Nearest-neighbour indices or records used by the calculation.
+    first_compound : str
+        Identifier of the first compound in the pairwise comparison.
+    second_compound : str
+        Identifier of the second compound in the pairwise comparison.
+
+    Returns
+    -------
+    pd.DataFrame
+        Data frame containing an aligned table of neighbours shared by two compounds.
+    """
     table = normalise_neighbour_long_table(data_frame=neighbours)
-    table = table.sort_values("distance").drop_duplicates(["query_id", "neighbour_id"], keep="first")
-    first = table.loc[table["query_id"] == str(first_compound)].set_index("neighbour_id")
-    second = table.loc[table["query_id"] == str(second_compound)].set_index("neighbour_id")
+    table = table.sort_values("distance").drop_duplicates(
+        ["query_id", "neighbour_id"], keep="first"
+    )
+    first = table.loc[table["query_id"] == str(first_compound)].set_index(
+        "neighbour_id"
+    )
+    second = table.loc[table["query_id"] == str(second_compound)].set_index(
+        "neighbour_id"
+    )
     common = sorted(set(first.index) & set(second.index))
     rows = []
     for neighbour in common:
@@ -328,7 +558,24 @@ def plot_shared_neighbours(
     second_compound: str,
     output_path_base: Path,
 ) -> list[Path]:
-    """Plot similarity of shared neighbours for two compounds."""
+    """Plot similarity of shared neighbours for two compounds.
+
+    Parameters
+    ----------
+    shared : pd.DataFrame
+        Shared values or columns present in all compared inputs.
+    first_compound : str
+        Identifier of the first compound in the pairwise comparison.
+    second_compound : str
+        Identifier of the second compound in the pairwise comparison.
+    output_path_base : Path
+        Base output path used to derive related result filenames.
+
+    Returns
+    -------
+    list[Path]
+        List containing the generated values in deterministic order.
+    """
     if shared.empty:
         return []
     x = shared["first_similarity"].to_numpy(dtype=float)
@@ -359,7 +606,25 @@ def write_interactive_shared_neighbours(
     second_compound: str,
     output_path: Path,
 ) -> Optional[Path]:
-    """Write an interactive shared-neighbour scatter plot if Plotly is available."""
+    """Write an interactive shared-neighbour scatter plot if Plotly is available.
+
+    Parameters
+    ----------
+    shared : pd.DataFrame
+        Shared values or columns present in all compared inputs.
+    first_compound : str
+        Identifier of the first compound in the pairwise comparison.
+    second_compound : str
+        Identifier of the second compound in the pairwise comparison.
+    output_path : Path
+        Path where the generated output is written.
+
+    Returns
+    -------
+    Optional[Path]
+        Resolved result, or None when no valid result is available under the
+        documented conditions.
+    """
     if shared.empty:
         return None
     try:
@@ -392,7 +657,35 @@ def run_neighbour_workflow(
     include_ties_at_k: bool = False,
     with_rbo: bool = True,
 ) -> dict[str, pd.DataFrame]:
-    """Run nearest-neighbour plotting and/or overlap evaluation."""
+    """Run nearest-neighbour plotting and/or overlap evaluation.
+
+    Parameters
+    ----------
+    output_dir : Path
+        Directory where generated tables, plots, logs, and audit files are
+        written.
+    input_neighbours : Optional[Path]
+        Nearest-neighbour table supplied for query extraction.
+    compounds : Optional[Sequence[str]]
+        Compound identifiers for which neighbourhood results are requested.
+    baseline_neighbours : Optional[Path]
+        Reference neighbour ranking used for stability comparison.
+    run_neighbours : Optional[Sequence[Path]]
+        Neighbour-table paths from repeated runs included in the stability analysis.
+    top_n : int
+        Maximum number of highest-ranked results to return.
+    k : str
+        Neighbourhood size or rank used by the calculation.
+    include_ties_at_k : bool
+        Whether all neighbours tied at the kth boundary are included.
+    with_rbo : bool
+        Whether to include rank-biased overlap in the stability analysis.
+
+    Returns
+    -------
+    dict[str, pd.DataFrame]
+        Named tables containing selected neighbourhoods, overlap metrics, rank-stability results, and plot manifests produced by the enabled analyses.
+    """
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     plots_dir = output_dir / "plots"
@@ -401,7 +694,9 @@ def run_neighbour_workflow(
     plot_paths: list[Path] = []
     if input_neighbours is not None:
         neighbours = read_table(path=input_neighbours)
-        tables["nearest_neighbours"] = normalise_neighbour_long_table(data_frame=neighbours).head(100)
+        tables["nearest_neighbours"] = normalise_neighbour_long_table(
+            data_frame=neighbours
+        ).head(100)
         for compound in compounds or []:
             top_table, written = plot_top_neighbours(
                 neighbours=neighbours,
@@ -410,20 +705,29 @@ def run_neighbour_workflow(
                 top_n=top_n,
             )
             if not top_table.empty:
-                write_table(data_frame=top_table, path=output_dir / f"top_neighbours_{compound}.tsv")
+                write_table(
+                    data_frame=top_table,
+                    path=output_dir / f"top_neighbours_{compound}.tsv",
+                )
                 tables[f"top_neighbours_{compound}"] = top_table
                 plot_paths.extend(written)
         if compounds is not None and len(compounds) >= 2:
             first, second = compounds[0], compounds[1]
-            shared = shared_neighbour_table(neighbours=neighbours, first_compound=first, second_compound=second)
-            write_table(data_frame=shared, path=output_dir / f"shared_neighbours_{first}_vs_{second}.tsv")
+            shared = shared_neighbour_table(
+                neighbours=neighbours, first_compound=first, second_compound=second
+            )
+            write_table(
+                data_frame=shared,
+                path=output_dir / f"shared_neighbours_{first}_vs_{second}.tsv",
+            )
             tables["shared_neighbours"] = shared
             plot_paths.extend(
                 plot_shared_neighbours(
                     shared=shared,
                     first_compound=first,
                     second_compound=second,
-                    output_path_base=plots_dir / f"shared_neighbours_{first}_vs_{second}",
+                    output_path_base=plots_dir
+                    / f"shared_neighbours_{first}_vs_{second}",
                 )
             )
             html_path = write_interactive_shared_neighbours(
@@ -442,12 +746,18 @@ def run_neighbour_workflow(
             include_ties_at_k=include_ties_at_k,
             with_rbo=with_rbo,
         )
-        write_table(data_frame=item, path=output_dir / "neighbour_overlap_per_query.tsv")
-        write_table(data_frame=summary, path=output_dir / "neighbour_overlap_summary.tsv")
+        write_table(
+            data_frame=item, path=output_dir / "neighbour_overlap_per_query.tsv"
+        )
+        write_table(
+            data_frame=summary, path=output_dir / "neighbour_overlap_summary.tsv"
+        )
         tables["neighbour_overlap_summary"] = summary
         tables["neighbour_overlap_per_query"] = item
     if tables:
-        write_excel_workbook(tables=tables, path=output_dir / "neighbour_analysis_summary.xlsx")
+        write_excel_workbook(
+            tables=tables, path=output_dir / "neighbour_analysis_summary.xlsx"
+        )
     make_html_report(
         title="CPATK nearest-neighbour analysis report",
         output_path=output_dir / "neighbour_analysis_report.html",

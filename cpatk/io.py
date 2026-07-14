@@ -9,7 +9,7 @@ from __future__ import annotations
 import html
 import logging
 from pathlib import Path
-from typing import Dict, Mapping, Optional, Sequence, Union
+from typing import Mapping, Optional, Union
 
 import pandas as pd
 from openpyxl.utils import get_column_letter
@@ -27,13 +27,14 @@ def is_ignored_sidecar_path(*, path: Union[str, Path]) -> bool:
 
     Parameters
     ----------
-    path:
+    path : Union[str, Path]
         Candidate path to evaluate.
 
     Returns
     -------
     bool
-        True when the file or any parent component is a hidden/system sidecar.
+        True when the file or any parent component is a hidden/system
+        sidecar.
 
     Notes
     -----
@@ -60,17 +61,24 @@ def read_table(
 
     Parameters
     ----------
-    path:
+    path : Union[str, Path]
         Input table path.
-    sheet_name:
+    sheet_name : Optional[Union[str, int]]
         Sheet name or index for Excel input.
-    logger:
+    logger : Optional[logging.Logger]
         Optional logger.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Loaded table.
+
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
     """
     path = Path(path)
     suffixes = "".join(path.suffixes).lower()
@@ -80,9 +88,19 @@ def read_table(
     if suffixes.endswith(".parquet"):
         return pd.read_parquet(path=path)
     if suffixes.endswith(".tsv") or suffixes.endswith(".tsv.gz"):
-        return pd.read_csv(filepath_or_buffer=path, sep="\t", encoding="utf-8-sig", encoding_errors="replace")
+        return pd.read_csv(
+            filepath_or_buffer=path,
+            sep="\t",
+            encoding="utf-8-sig",
+            encoding_errors="replace",
+        )
     if suffixes.endswith(".csv") or suffixes.endswith(".csv.gz"):
-        return pd.read_csv(filepath_or_buffer=path, encoding="utf-8-sig", encoding_errors="replace", low_memory=False)
+        return pd.read_csv(
+            filepath_or_buffer=path,
+            encoding="utf-8-sig",
+            encoding_errors="replace",
+            low_memory=False,
+        )
     if suffixes.endswith(".xlsx") or suffixes.endswith(".xls"):
         return pd.read_excel(io=path, sheet_name=sheet_name or 0)
 
@@ -100,20 +118,27 @@ def write_table(
 
     Parameters
     ----------
-    data_frame:
+    data_frame : pd.DataFrame
         Data frame to write.
-    path:
+    path : Union[str, Path]
         Output path. Supported suffixes are ``.tsv``, ``.tsv.gz``,
         ``.parquet`` and ``.xlsx``.
-    index:
+    index : bool
         Whether to write the data-frame index.
-    logger:
+    logger : Optional[logging.Logger]
         Optional logger.
 
     Returns
     -------
-    pathlib.Path
+    Path
         Written output path.
+
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
     """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -141,7 +166,7 @@ def sanitise_sheet_name(*, sheet_name: str) -> str:
 
     Parameters
     ----------
-    sheet_name:
+    sheet_name : str
         Proposed sheet name.
 
     Returns
@@ -150,19 +175,34 @@ def sanitise_sheet_name(*, sheet_name: str) -> str:
         Sanitised sheet name.
     """
     invalid = set("[]:*?/\\")
-    cleaned = "".join("_" if character in invalid else character for character in sheet_name)
+    cleaned = "".join(
+        "_" if character in invalid else character for character in sheet_name
+    )
     cleaned = cleaned.strip() or "Sheet"
     return cleaned[:31]
 
 
 def _unique_sheet_name(*, sheet_name: str, used_names: set[str]) -> str:
-    """Return a unique, Excel-safe sheet name."""
+    """Return a unique, Excel-safe sheet name.
+
+    Parameters
+    ----------
+    sheet_name : str
+        Worksheet name used when reading from or writing to an Excel workbook.
+    used_names : set[str]
+        Names already allocated, used to avoid duplicate output identifiers.
+
+    Returns
+    -------
+    str
+        Excel-compatible worksheet name that is unique within ``used_names`` and does not exceed 31 characters.
+    """
     safe_name = sanitise_sheet_name(sheet_name=sheet_name)
     base_name = safe_name
     counter = 1
     while safe_name in used_names:
         suffix = f"_{counter}"
-        safe_name = f"{base_name[:31 - len(suffix)]}{suffix}"
+        safe_name = f"{base_name[: 31 - len(suffix)]}{suffix}"
         counter += 1
     used_names.add(safe_name)
     return safe_name
@@ -175,9 +215,21 @@ def _excel_safe_preview(
 ) -> tuple[pd.DataFrame, dict[str, Union[str, int, bool]]]:
     """Return an Excel-safe preview and an audit record for a table.
 
-    Excel is used by CPATK as a readable summary format. Lossless exports are
-    the TSV/Parquet files written beside each workbook. Very large tables are
-    therefore previewed in Excel rather than causing the whole workflow to fail.
+            Excel is used by CPATK as a readable summary format. Lossless exports are
+            the TSV/Parquet files written beside each workbook. Very large tables are
+            therefore previewed in Excel rather than causing the whole workflow to fail.
+
+    Parameters
+    ----------
+    table : pd.DataFrame
+        Input table used by the operation.
+    max_preview_rows : int
+        Maximum rows included in a text or report preview.
+
+    Returns
+    -------
+    tuple[pd.DataFrame, dict[str, Union[str, int, bool]]]
+        Tuple containing, in order, the preview, and the record.
     """
     original_rows = int(table.shape[0])
     original_columns = int(table.shape[1])
@@ -193,7 +245,9 @@ def _excel_safe_preview(
         "columns_written_to_excel": int(preview.shape[1]),
         "truncated_rows": bool(truncated_rows),
         "truncated_columns": bool(truncated_columns),
-        "reason": "previewed_for_excel_limit" if truncated_rows or truncated_columns else "complete",
+        "reason": "previewed_for_excel_limit"
+        if truncated_rows or truncated_columns
+        else "complete",
     }
     return preview, record
 
@@ -209,20 +263,20 @@ def write_excel_workbook(
 
     Parameters
     ----------
-    tables:
+    tables : Mapping[str, pd.DataFrame]
         Mapping of sheet names to data frames.
-    path:
+    path : Union[str, Path]
         Output workbook path.
-    logger:
+    logger : Optional[logging.Logger]
         Optional logger.
-    max_preview_rows:
+    max_preview_rows : int
         Maximum number of data rows to write for an individual Excel sheet.
-        TSV/Parquet outputs remain the lossless data exports; Excel sheets are
-        readable summaries and are previewed when tables are too large.
+        TSV/Parquet outputs remain the lossless data exports; Excel sheets
+        are readable summaries and are previewed when tables are too large.
 
     Returns
     -------
-    pathlib.Path
+    Path
         Written workbook path.
     """
     path = Path(path)
@@ -235,7 +289,9 @@ def write_excel_workbook(
         used_names: set[str] = set()
         for sheet_name, table in tables.items():
             safe_name = _unique_sheet_name(sheet_name=sheet_name, used_names=used_names)
-            preview, note = _excel_safe_preview(table=table, max_preview_rows=max_preview_rows)
+            preview, note = _excel_safe_preview(
+                table=table, max_preview_rows=max_preview_rows
+            )
             note["requested_sheet_name"] = str(sheet_name)
             note["excel_sheet_name"] = safe_name
             export_notes.append(note)
@@ -254,9 +310,13 @@ def write_excel_workbook(
             format_worksheet(worksheet=worksheet, data_frame=preview)
 
         if export_notes:
-            notes_name = _unique_sheet_name(sheet_name="Excel_export_notes", used_names=used_names)
+            notes_name = _unique_sheet_name(
+                sheet_name="Excel_export_notes", used_names=used_names
+            )
             notes_table = pd.DataFrame.from_records(export_notes)
-            notes_table.to_excel(excel_writer=writer, sheet_name=notes_name, index=False)
+            notes_table.to_excel(
+                excel_writer=writer, sheet_name=notes_name, index=False
+            )
             worksheet = writer.sheets[notes_name]
             format_worksheet(worksheet=worksheet, data_frame=notes_table)
     return path
@@ -267,10 +327,15 @@ def format_worksheet(*, worksheet, data_frame: pd.DataFrame) -> None:
 
     Parameters
     ----------
-    worksheet:
+    worksheet : object
         Openpyxl worksheet object.
-    data_frame:
+    data_frame : pd.DataFrame
         Data frame written to the worksheet.
+
+    Returns
+    -------
+    None
+        None.
     """
     header_fill = PatternFill(fill_type="solid", fgColor="ECEFF1")
     for cell in worksheet[1]:
@@ -288,7 +353,9 @@ def format_worksheet(*, worksheet, data_frame: pd.DataFrame) -> None:
 
     for row in worksheet.iter_rows():
         for cell in row:
-            cell.alignment = Alignment(horizontal="left", vertical="top", wrap_text=False)
+            cell.alignment = Alignment(
+                horizontal="left", vertical="top", wrap_text=False
+            )
 
 
 def data_frame_to_html_table(
@@ -300,9 +367,9 @@ def data_frame_to_html_table(
 
     Parameters
     ----------
-    data_frame:
+    data_frame : pd.DataFrame
         Data frame to render.
-    max_rows:
+    max_rows : int
         Maximum number of rows to show.
 
     Returns
@@ -316,7 +383,9 @@ def data_frame_to_html_table(
     for _, row in shown.iterrows():
         cells = "".join(f"<td>{html.escape(str(value))}</td>" for value in row.tolist())
         rows.append(f"<tr>{cells}</tr>")
-    return f"<table><thead><tr>{header}</tr></thead><tbody>{''.join(rows)}</tbody></table>"
+    return (
+        f"<table><thead><tr>{header}</tr></thead><tbody>{''.join(rows)}</tbody></table>"
+    )
 
 
 def list_supported_tables(*, input_dir: Union[str, Path]) -> pd.DataFrame:
@@ -324,12 +393,12 @@ def list_supported_tables(*, input_dir: Union[str, Path]) -> pd.DataFrame:
 
     Parameters
     ----------
-    input_dir:
+    input_dir : Union[str, Path]
         Directory to scan.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Inventory of candidate table files.
     """
     input_dir = Path(input_dir)

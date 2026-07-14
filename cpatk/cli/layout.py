@@ -12,7 +12,13 @@ from cpatk.logging_utils import configure_logging
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the command-line argument parser."""
+    """Build the command-line argument parser.
+
+    Returns
+    -------
+    argparse.ArgumentParser
+        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    """
     parser = argparse.ArgumentParser(description="Run plate-layout diagnostics.")
     parser.add_argument("--input_table", required=True)
     parser.add_argument("--output_dir", required=True)
@@ -24,11 +30,19 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
-    """Run the command-line entry point."""
+    """Run the command-line entry point.
+
+    Returns
+    -------
+    None
+        None.
+    """
     args = build_parser().parse_args()
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    logger = configure_logging(log_file=output_dir / "plate_layout.log", log_level=args.log_level)
+    logger = configure_logging(
+        log_file=output_dir / "plate_layout.log", log_level=args.log_level
+    )
     data_frame = read_table(path=args.input_table, logger=logger)
     result = run_plate_layout_diagnostics(
         data_frame=data_frame,
@@ -40,7 +54,9 @@ def main() -> None:
     )
     for name, table in result.items():
         write_table(data_frame=table, path=output_dir / f"{name}.tsv", logger=logger)
-    write_excel_workbook(tables=result, path=output_dir / "plate_layout_diagnostics.xlsx", logger=logger)
+    write_excel_workbook(
+        tables=result, path=output_dir / "plate_layout_diagnostics.xlsx", logger=logger
+    )
     logger.info("CPATK plate-layout diagnostics complete")
 
 

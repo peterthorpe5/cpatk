@@ -13,7 +13,13 @@ from cpatk.strategy_selection import summarise_preprocessing_strategies
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the command-line argument parser."""
+    """Build the command-line argument parser.
+
+    Returns
+    -------
+    argparse.ArgumentParser
+        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    """
     parser = argparse.ArgumentParser(description="Create a CPATK HTML summary report.")
     parser.add_argument("--output_html", required=True)
     parser.add_argument("--title", default="CPATK Cell Painting analysis report")
@@ -68,7 +74,18 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def parse_named_paths(*, values: list[str]) -> dict[str, Path]:
-    """Parse name=path arguments."""
+    """Parse name=path arguments.
+
+    Parameters
+    ----------
+    values : list[str]
+        Input values to transform, compare, or encode.
+
+    Returns
+    -------
+    dict[str, Path]
+        Mapping from each user-supplied label to its parsed filesystem path.
+    """
     parsed = {}
     for value in values:
         if "=" in value:
@@ -81,10 +98,18 @@ def parse_named_paths(*, values: list[str]) -> dict[str, Path]:
 
 
 def main() -> None:
-    """Run the command-line entry point."""
+    """Run the command-line entry point.
+
+    Returns
+    -------
+    None
+        None.
+    """
     args = build_parser().parse_args()
     output_html = Path(args.output_html)
-    logger = configure_logging(log_file=output_html.with_suffix(".log"), log_level=args.log_level)
+    logger = configure_logging(
+        log_file=output_html.with_suffix(".log"), log_level=args.log_level
+    )
     table_paths = parse_named_paths(values=args.table)
     tables = {}
     for name, path in table_paths.items():
@@ -108,13 +133,17 @@ def main() -> None:
     explicit_plot_paths = [Path(value) for value in args.plot]
     auto_plot_paths: list[Path] = []
     if not args.disable_auto_discover_plots:
-        auto_root = Path(args.auto_plot_root) if args.auto_plot_root else output_html.parent
+        auto_root = (
+            Path(args.auto_plot_root) if args.auto_plot_root else output_html.parent
+        )
         auto_plot_paths = discover_plot_paths(
             root_dir=auto_root,
             output_html=output_html,
             max_plots=args.max_auto_plots,
         )
-        logger.info("Auto-discovered %s plot/output files for report.", len(auto_plot_paths))
+        logger.info(
+            "Auto-discovered %s plot/output files for report.", len(auto_plot_paths)
+        )
 
     seen = set()
     plot_paths = []

@@ -1,6 +1,6 @@
 # CPATK method selection guide
 
-Version: 0.2.11 documentation expansion
+Version: 0.2.36 method-selection update
 
 This guide explains when to use each major CPATK workflow and when not to use it.
 
@@ -22,7 +22,8 @@ This guide explains when to use each major CPATK workflow and when not to use it
 | `cpatk-moa` | You have known MOA labels or anchors | Discovery of true MOA from unlabelled data alone |
 | `cpatk-ml` | You have enough labelled classes and proper validation | A good idea for tiny or confounded datasets |
 | `cpatk-explain` | You need feature attribution or query-vs-neighbour explanation | Causal proof |
-| `cpatk-clipn` | You have two datasets or a justified split | A replacement for preprocessing, replicate QC or batch checks |
+| `cpatk-contrastive` | You have repeated biological labels and a leakage-aware validation design | Proof that a learned embedding is superior without retrieval and source-leakage checks |
+| `cpatk-clipn --backend_module clipn` | You deliberately want to compare with the separately installed published CLIPn backend | The CPATK-native contrastive method or a default integration step |
 | `cpatk-report` | You need a final report index | A statistical analysis method |
 
 ## Metadata validation

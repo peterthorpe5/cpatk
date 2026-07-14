@@ -12,19 +12,54 @@ import pandas as pd
 from cpatk.io import read_table, write_table
 
 
-def _read_optional_table(*, path: Path, logger: Optional[logging.Logger] = None) -> pd.DataFrame:
-    """Read a table if it exists, otherwise return an empty data frame."""
+def _read_optional_table(
+    *, path: Path, logger: Optional[logging.Logger] = None
+) -> pd.DataFrame:
+    """Read a table if it exists, otherwise return an empty data frame.
+
+    Parameters
+    ----------
+    path : Path
+        Path to the input or output resource handled by the function.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    pd.DataFrame
+        Data frame read from a table if it exists, otherwise return an empty data frame.
+    """
     if path.exists() and path.stat().st_size > 0:
         try:
             return read_table(path=path, logger=logger)
-        except Exception as exc:  # pragma: no cover - defensive for damaged partial runs
+        except (
+            Exception
+        ) as exc:  # pragma: no cover - defensive for damaged partial runs
             if logger is not None:
                 logger.warning("Could not read strategy table %s: %s", path, exc)
     return pd.DataFrame()
 
 
-def _summary_value(summary: pd.DataFrame, item: str, default: object = np.nan) -> object:
-    """Extract an item/value entry from a CPATK summary table."""
+def _summary_value(
+    summary: pd.DataFrame, item: str, default: object = np.nan
+) -> object:
+    """Extract an item/value entry from a CPATK summary table.
+
+    Parameters
+    ----------
+    summary : pd.DataFrame
+        Summary table or mapping describing the completed analysis.
+    item : str
+        Single input item being validated or formatted.
+    default : object
+        Fallback value returned when no explicit value can be resolved.
+
+    Returns
+    -------
+    object
+        Canonicalised scalar representing the iloc; the concrete type depends on the supplied value.
+    """
     if summary.empty or not {"item", "value"}.issubset(summary.columns):
         return default
     hits = summary.loc[summary["item"].astype(str) == item, "value"]
@@ -34,7 +69,20 @@ def _summary_value(summary: pd.DataFrame, item: str, default: object = np.nan) -
 
 
 def _to_float(value: object, default: float = np.nan) -> float:
-    """Convert a possibly string value to float."""
+    """Convert a possibly string value to float.
+
+    Parameters
+    ----------
+    value : object
+        Input value to validate, normalise, or transform.
+    default : float
+        Fallback value returned when no explicit value can be resolved.
+
+    Returns
+    -------
+    float
+        Floating-point value representing the default.
+    """
     try:
         return float(value)
     except Exception:
@@ -42,7 +90,18 @@ def _to_float(value: object, default: float = np.nan) -> float:
 
 
 def _median_replicate_correlation(table: pd.DataFrame) -> float:
-    """Return the median after-batch replicate correlation where available."""
+    """Return the median after-batch replicate correlation where available.
+
+    Parameters
+    ----------
+    table : pd.DataFrame
+        Input table used by the operation.
+
+    Returns
+    -------
+    float
+        Median after-batch replicate correlation, or ``NaN`` when no usable correlation values are available.
+    """
     if table.empty or "median_correlation" not in table.columns:
         return np.nan
     data = table.copy()
@@ -53,13 +112,33 @@ def _median_replicate_correlation(table: pd.DataFrame) -> float:
 
 
 def _eta_for_column(table: pd.DataFrame, column: str) -> float:
-    """Return the mean PC1/PC2 eta-squared for a metadata column."""
-    if table.empty or "metadata_column" not in table.columns or "eta_squared" not in table.columns:
+    """Return the mean PC1/PC2 eta-squared for a metadata column.
+
+    Parameters
+    ----------
+    table : pd.DataFrame
+        Input table used by the operation.
+    column : str
+        Column name used by the operation.
+
+    Returns
+    -------
+    float
+        Mean eta-squared association across PC1 and PC2 for the requested metadata column, or ``NaN`` when unavailable.
+    """
+    if (
+        table.empty
+        or "metadata_column" not in table.columns
+        or "eta_squared" not in table.columns
+    ):
         return np.nan
-    status = table["status"].astype(str) if "status" in table.columns else pd.Series("tested", index=table.index)
+    status = (
+        table["status"].astype(str)
+        if "status" in table.columns
+        else pd.Series("tested", index=table.index)
+    )
     data = table.loc[
-        (table["metadata_column"].astype(str) == column)
-        & (status == "tested")
+        (table["metadata_column"].astype(str) == column) & (status == "tested")
     ].copy()
     if "stage" in data.columns:
         data = data.loc[data["stage"].astype(str) == "after_batch_correction"]
@@ -68,7 +147,18 @@ def _eta_for_column(table: pd.DataFrame, column: str) -> float:
 
 
 def _control_status(table: pd.DataFrame) -> str:
-    """Summarise reference-control QC status."""
+    """Summarise reference-control QC status.
+
+    Parameters
+    ----------
+    table : pd.DataFrame
+        Input table used by the operation.
+
+    Returns
+    -------
+    str
+        Normalised reference-control QC status string derived from the available control metrics.
+    """
     if table.empty or "status" not in table.columns:
         return "not_reported"
     values = table["status"].dropna().astype(str).str.lower().tolist()
@@ -92,39 +182,63 @@ def summarise_preprocessing_strategies(
 
     Parameters
     ----------
-    strategy_root:
+    strategy_root : Path
         Directory containing one subdirectory per preprocessing strategy.
-    batch_column:
-        Metadata column used as the primary technical/batch association metric.
-    compound_column:
-        Metadata column used as the primary biological/treatment association metric.
-    logger:
+    batch_column : str
+        Metadata column used as the primary technical/batch association
+        metric.
+    compound_column : str
+        Metadata column used as the primary biological/treatment association
+        metric.
+    logger : Optional[logging.Logger]
         Optional logger.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Strategy-level metrics and a cautious qualitative recommendation.
     """
     strategy_root = Path(strategy_root)
     if not strategy_root.exists():
         return pd.DataFrame.from_records(
-            [{"strategy": "", "status": "not_tested_strategy_root_missing", "strategy_root": str(strategy_root)}]
+            [
+                {
+                    "strategy": "",
+                    "status": "not_tested_strategy_root_missing",
+                    "strategy_root": str(strategy_root),
+                }
+            ]
         )
     records: list[dict[str, object]] = []
-    for strategy_dir in sorted(path for path in strategy_root.iterdir() if path.is_dir()):
-        summary = _read_optional_table(path=strategy_dir / "preprocessing_summary.tsv", logger=logger)
-        matrix = _read_optional_table(path=strategy_dir / "final_matrix_validation.tsv", logger=logger)
-        control = _read_optional_table(path=strategy_dir / "control_qc_before_normalisation.tsv", logger=logger)
-        rep = _read_optional_table(path=strategy_dir / "before_after_replicate_summary.tsv", logger=logger)
-        batch = _read_optional_table(path=strategy_dir / "before_after_batch_pc_association.tsv", logger=logger)
+    for strategy_dir in sorted(
+        path for path in strategy_root.iterdir() if path.is_dir()
+    ):
+        summary = _read_optional_table(
+            path=strategy_dir / "preprocessing_summary.tsv", logger=logger
+        )
+        matrix = _read_optional_table(
+            path=strategy_dir / "final_matrix_validation.tsv", logger=logger
+        )
+        control = _read_optional_table(
+            path=strategy_dir / "control_qc_before_normalisation.tsv", logger=logger
+        )
+        rep = _read_optional_table(
+            path=strategy_dir / "before_after_replicate_summary.tsv", logger=logger
+        )
+        batch = _read_optional_table(
+            path=strategy_dir / "before_after_batch_pc_association.tsv", logger=logger
+        )
         rows_input = _to_float(_summary_value(summary, "n_rows_input"))
         rows_final = _to_float(_summary_value(summary, "n_rows_passing_qc"))
         features_input = _to_float(_summary_value(summary, "n_features_input"))
-        features_final = _to_float(_summary_value(summary, "n_features_after_correlation_filter"))
+        features_final = _to_float(
+            _summary_value(summary, "n_features_after_correlation_filter")
+        )
         matrix_status = "not_reported"
         if not matrix.empty and "status" in matrix.columns:
-            matrix_status = ";".join(sorted(matrix["status"].dropna().astype(str).unique()))
+            matrix_status = ";".join(
+                sorted(matrix["status"].dropna().astype(str).unique())
+            )
         batch_eta = _eta_for_column(batch, batch_column)
         compound_eta = _eta_for_column(batch, compound_column)
         replicate_corr = _median_replicate_correlation(rep)
@@ -152,10 +266,14 @@ def summarise_preprocessing_strategies(
                 "control_qc_status": _control_status(control),
                 "rows_input": rows_input,
                 "rows_final": rows_final,
-                "row_retention_fraction": rows_final / rows_input if rows_input else np.nan,
+                "row_retention_fraction": rows_final / rows_input
+                if rows_input
+                else np.nan,
                 "features_input": features_input,
                 "features_final": features_final,
-                "feature_retention_fraction": features_final / features_input if features_input else np.nan,
+                "feature_retention_fraction": features_final / features_input
+                if features_input
+                else np.nan,
                 "median_replicate_correlation_after": replicate_corr,
                 f"mean_eta_squared_{batch_column}": batch_eta,
                 f"mean_eta_squared_{compound_column}": compound_eta,
@@ -165,10 +283,18 @@ def summarise_preprocessing_strategies(
         )
     if not records:
         return pd.DataFrame.from_records(
-            [{"strategy": "", "status": "not_tested_no_strategy_directories", "strategy_root": str(strategy_root)}]
+            [
+                {
+                    "strategy": "",
+                    "status": "not_tested_no_strategy_directories",
+                    "strategy_root": str(strategy_root),
+                }
+            ]
         )
     result = pd.DataFrame.from_records(records)
-    result = result.sort_values("selection_score_heuristic", ascending=False, na_position="last")
+    result = result.sort_values(
+        "selection_score_heuristic", ascending=False, na_position="last"
+    )
     result.insert(0, "rank", range(1, result.shape[0] + 1))
     return result
 
@@ -181,7 +307,27 @@ def write_preprocessing_strategy_summary(
     compound_column: str = "Metadata_Compound",
     logger: Optional[logging.Logger] = None,
 ) -> Path:
-    """Write a preprocessing strategy comparison table."""
+    """Write a preprocessing strategy comparison table.
+
+    Parameters
+    ----------
+    strategy_root : Path
+        Directory containing preprocessing strategy result subdirectories.
+    output_path : Path
+        Path where the generated output is written.
+    batch_column : str
+        Metadata column identifying batches or technical domains.
+    compound_column : str
+        Name of the column containing compound.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    Path
+        Resolved filesystem path.
+    """
     table = summarise_preprocessing_strategies(
         strategy_root=strategy_root,
         batch_column=batch_column,

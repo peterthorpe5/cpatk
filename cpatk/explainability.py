@@ -14,11 +14,34 @@ from sklearn.model_selection import train_test_split
 from cpatk.ml import ModelName, build_classifier
 
 
-def _clean_supervised_inputs(*, features: pd.DataFrame, labels: pd.Series) -> tuple[pd.DataFrame, pd.Series]:
-    """Remove rows with missing labels and ensure numeric feature data."""
+def _clean_supervised_inputs(
+    *, features: pd.DataFrame, labels: pd.Series
+) -> tuple[pd.DataFrame, pd.Series]:
+    """Remove rows with missing labels and ensure numeric feature data.
+
+    Parameters
+    ----------
+    features : pd.DataFrame
+        Names of feature columns used in the calculation.
+    labels : pd.Series
+        One-dimensional labels aligned to the input rows.
+
+    Returns
+    -------
+    tuple[pd.DataFrame, pd.Series]
+        Tuple containing, in order, the cleaned feature matrix, and the cleaned label vector.
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
+    """
     clean_labels = labels.astype("object")
     mask = clean_labels.notna() & (clean_labels.astype(str).str.len() > 0)
-    clean_features = features.loc[mask.to_numpy(), :].apply(pd.to_numeric, errors="coerce")
+    clean_features = features.loc[mask.to_numpy(), :].apply(
+        pd.to_numeric, errors="coerce"
+    )
     clean_features = clean_features.replace([np.inf, -np.inf], np.nan).fillna(0)
     clean_labels = clean_labels.loc[mask].astype(str).reset_index(drop=True)
     clean_features = clean_features.reset_index(drop=True)
@@ -42,11 +65,39 @@ def calculate_permutation_feature_importance(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Calculate held-out permutation feature importance.
 
-    This is the safest default feature-attribution method because it estimates
-    the drop in held-out balanced accuracy after each feature is shuffled.  It
-    still explains the fitted model, not direct biological causality.
+            This is the safest default feature-attribution method because it estimates
+            the drop in held-out balanced accuracy after each feature is shuffled.  It
+            still explains the fitted model, not direct biological causality.
+
+    Parameters
+    ----------
+    features : pd.DataFrame
+        Names of feature columns used in the calculation.
+    labels : pd.Series
+        One-dimensional labels aligned to the input rows.
+    model_name : ModelName
+        Human-readable model identifier recorded in result tables.
+    n_repeats : int
+        Number of repeats used by the operation.
+    test_size : float
+        Fraction or count of samples assigned to the test partition.
+    random_state : int
+        Random seed used to make sampling and model fitting reproducible.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+    n_jobs : int
+        Number of parallel worker processes or threads used by the
+        underlying estimator.
+
+    Returns
+    -------
+    tuple[pd.DataFrame, pd.DataFrame]
+        Tuple containing, in order, the table, and the summary table.
     """
-    clean_features, clean_labels = _clean_supervised_inputs(features=features, labels=labels)
+    clean_features, clean_labels = _clean_supervised_inputs(
+        features=features, labels=labels
+    )
     counts = clean_labels.value_counts()
     stratify = clean_labels if counts.min() >= 2 else None
     train_x, test_x, train_y, test_y = train_test_split(
@@ -99,12 +150,29 @@ def calculate_permutation_feature_importance(
         ]
     )
     if logger is not None:
-        logger.info("Permutation importance calculated for %s features", clean_features.shape[1])
+        logger.info(
+            "Permutation importance calculated for %s features", clean_features.shape[1]
+        )
     return table, summary
 
 
-def calculate_tree_native_importance(*, model: object, feature_names: Sequence[str]) -> pd.DataFrame:
-    """Extract native tree-model feature importance when available."""
+def calculate_tree_native_importance(
+    *, model: object, feature_names: Sequence[str]
+) -> pd.DataFrame:
+    """Extract native tree-model feature importance when available.
+
+    Parameters
+    ----------
+    model : object
+        Fitted model or encoder used for prediction or transformation.
+    feature_names : Sequence[str]
+        Ordered names corresponding to the feature matrix columns.
+
+    Returns
+    -------
+    pd.DataFrame
+        Table containing extracted native tree-model feature importance when available.
+    """
     if not hasattr(model, "feature_importances_"):
         return pd.DataFrame(columns=["feature", "native_importance"])
     values = getattr(model, "feature_importances_")
@@ -114,8 +182,25 @@ def calculate_tree_native_importance(*, model: object, feature_names: Sequence[s
     return table
 
 
-def _sample_indices_stratified(*, labels: pd.Series, max_rows: int, random_state: int) -> np.ndarray:
-    """Return a reproducible class-aware subset of row indices."""
+def _sample_indices_stratified(
+    *, labels: pd.Series, max_rows: int, random_state: int
+) -> np.ndarray:
+    """Return a reproducible class-aware subset of row indices.
+
+    Parameters
+    ----------
+    labels : pd.Series
+        One-dimensional labels aligned to the input rows.
+    max_rows : int
+        Maximum number of rows retained or displayed.
+    random_state : int
+        Random seed used to make sampling and model fitting reproducible.
+
+    Returns
+    -------
+    np.ndarray
+        NumPy array containing the calculated values.
+    """
     rng = np.random.default_rng(seed=random_state)
     n_rows = len(labels)
     if n_rows <= max_rows:
@@ -128,7 +213,11 @@ def _sample_indices_stratified(*, labels: pd.Series, max_rows: int, random_state
         chosen.extend(rng.choice(group_index, size=size, replace=False).tolist())
     remaining = [idx for idx in range(n_rows) if idx not in set(chosen)]
     if len(chosen) < max_rows and remaining:
-        extra = rng.choice(np.asarray(remaining), size=min(max_rows - len(chosen), len(remaining)), replace=False)
+        extra = rng.choice(
+            np.asarray(remaining),
+            size=min(max_rows - len(chosen), len(remaining)),
+            replace=False,
+        )
         chosen.extend(extra.tolist())
     return np.asarray(sorted(chosen), dtype=int)
 
@@ -139,7 +228,28 @@ def _shap_values_to_tables(
     feature_names: Sequence[str],
     class_names: Optional[Sequence[str]] = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Convert SHAP output into global and class-level importance tables."""
+    """Convert SHAP output into global and class-level importance tables.
+
+    Parameters
+    ----------
+    shap_values : object
+        SHAP attribution values aligned to samples and features.
+    feature_names : Sequence[str]
+        Ordered names corresponding to the feature matrix columns.
+    class_names : Optional[Sequence[str]]
+        Human-readable names corresponding to encoded class labels.
+
+    Returns
+    -------
+    tuple[pd.DataFrame, pd.DataFrame]
+        Tuple containing, in order, the global feature-importance table, and the class-level feature-importance table.
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
+    """
     values = getattr(shap_values, "values", shap_values)
     array = np.asarray(values)
     global_records = []
@@ -151,34 +261,48 @@ def _shap_values_to_tables(
         elif array.shape[2] == len(feature_names):
             sample_feature_class = np.moveaxis(array, 1, 2)
         else:
-            raise ValueError(f"Cannot align SHAP array shape {array.shape} to {len(feature_names)} features.")
+            raise ValueError(
+                f"Cannot align SHAP array shape {array.shape} to {len(feature_names)} features."
+            )
         mean_abs_by_feature = np.mean(np.abs(sample_feature_class), axis=(0, 2))
         n_classes = sample_feature_class.shape[2]
         class_names = list(class_names or [f"class_{idx}" for idx in range(n_classes)])
         for class_index in range(n_classes):
-            class_values = np.mean(np.abs(sample_feature_class[:, :, class_index]), axis=0)
+            class_values = np.mean(
+                np.abs(sample_feature_class[:, :, class_index]), axis=0
+            )
             for feature, value in zip(feature_names, class_values):
                 class_records.append(
                     {
-                        "class_name": str(class_names[class_index]) if class_index < len(class_names) else f"class_{class_index}",
+                        "class_name": str(class_names[class_index])
+                        if class_index < len(class_names)
+                        else f"class_{class_index}",
                         "feature": feature,
                         "mean_absolute_shap": float(value),
                     }
                 )
     elif array.ndim == 2:
         if array.shape[1] != len(feature_names):
-            raise ValueError(f"Cannot align SHAP array shape {array.shape} to {len(feature_names)} features.")
+            raise ValueError(
+                f"Cannot align SHAP array shape {array.shape} to {len(feature_names)} features."
+            )
         mean_abs_by_feature = np.mean(np.abs(array), axis=0)
     else:
         raise ValueError(f"Unsupported SHAP value array shape: {array.shape}")
     for feature, value in zip(feature_names, mean_abs_by_feature):
         global_records.append({"feature": feature, "mean_absolute_shap": float(value)})
-    global_table = pd.DataFrame.from_records(global_records).sort_values("mean_absolute_shap", ascending=False)
+    global_table = pd.DataFrame.from_records(global_records).sort_values(
+        "mean_absolute_shap", ascending=False
+    )
     global_table["importance_rank"] = np.arange(1, global_table.shape[0] + 1)
     class_table = pd.DataFrame.from_records(class_records)
     if not class_table.empty:
-        class_table = class_table.sort_values(["class_name", "mean_absolute_shap"], ascending=[True, False])
-        class_table["class_importance_rank"] = class_table.groupby("class_name").cumcount() + 1
+        class_table = class_table.sort_values(
+            ["class_name", "mean_absolute_shap"], ascending=[True, False]
+        )
+        class_table["class_importance_rank"] = (
+            class_table.groupby("class_name").cumcount() + 1
+        )
     return global_table, class_table
 
 
@@ -194,9 +318,32 @@ def calculate_shap_importance(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Calculate global SHAP feature importance when SHAP is installed.
 
-    This function preserves the v0.2 API and returns global importance plus a
-    status table.  Use :func:`calculate_shap_importance_detailed` when class-level
-    SHAP tables are also required.
+            This function preserves the v0.2 API and returns global importance plus a
+            status table.  Use :func:`calculate_shap_importance_detailed` when class-level
+            SHAP tables are also required.
+
+    Parameters
+    ----------
+    features : pd.DataFrame
+        Names of feature columns used in the calculation.
+    labels : pd.Series
+        One-dimensional labels aligned to the input rows.
+    model_name : ModelName
+        Human-readable model identifier recorded in result tables.
+    max_background : int
+        Maximum number of background samples used for explainability.
+    max_explain : int
+        Maximum number of samples for which explanations are calculated.
+    random_state : int
+        Random seed used to make sampling and model fitting reproducible.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    tuple[pd.DataFrame, pd.DataFrame]
+        Tuple containing, in order, the global feature-importance table, and the status table.
     """
     global_table, _, status = calculate_shap_importance_detailed(
         features=features,
@@ -220,15 +367,47 @@ def calculate_shap_importance_detailed(
     random_state: int = 42,
     logger: Optional[logging.Logger] = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Calculate global and class-level SHAP feature importance when possible."""
+    """Calculate global and class-level SHAP feature importance when possible.
+
+    Parameters
+    ----------
+    features : pd.DataFrame
+        Names of feature columns used in the calculation.
+    labels : pd.Series
+        One-dimensional labels aligned to the input rows.
+    model_name : ModelName
+        Human-readable model identifier recorded in result tables.
+    max_background : int
+        Maximum number of background samples used for explainability.
+    max_explain : int
+        Maximum number of samples for which explanations are calculated.
+    random_state : int
+        Random seed used to make sampling and model fitting reproducible.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]
+        Tuple containing, in order, the global feature-importance table, the class-level feature-importance table, and the status table.
+    """
     try:
         import shap  # type: ignore
     except Exception as exc:  # pragma: no cover - optional dependency
-        status = pd.DataFrame.from_records([{"status": "not_available", "message": f"SHAP is not available: {exc}"}])
-        return pd.DataFrame(columns=["feature", "mean_absolute_shap"]), pd.DataFrame(), status
+        status = pd.DataFrame.from_records(
+            [{"status": "not_available", "message": f"SHAP is not available: {exc}"}]
+        )
+        return (
+            pd.DataFrame(columns=["feature", "mean_absolute_shap"]),
+            pd.DataFrame(),
+            status,
+        )
 
     try:
-        clean_features, clean_labels = _clean_supervised_inputs(features=features, labels=labels)
+        clean_features, clean_labels = _clean_supervised_inputs(
+            features=features, labels=labels
+        )
         background_indices = _sample_indices_stratified(
             labels=clean_labels,
             max_rows=max_background,
@@ -281,8 +460,12 @@ def calculate_shap_importance_detailed(
         if logger is not None:
             logger.warning("SHAP calculation failed: %s", exc)
         global_table = pd.DataFrame(columns=["feature", "mean_absolute_shap"])
-        class_table = pd.DataFrame(columns=["class_name", "feature", "mean_absolute_shap"])
-        status = pd.DataFrame.from_records([{"status": "failed", "model_name": model_name, "message": str(exc)}])
+        class_table = pd.DataFrame(
+            columns=["class_name", "feature", "mean_absolute_shap"]
+        )
+        status = pd.DataFrame.from_records(
+            [{"status": "failed", "model_name": model_name, "message": str(exc)}]
+        )
     return global_table, class_table, status
 
 
@@ -292,9 +475,34 @@ def group_feature_importance_by_family(
     feature_column: str = "feature",
     value_column: str = "permutation_importance_mean",
 ) -> pd.DataFrame:
-    """Summarise importance by CellProfiler-style feature family."""
-    if feature_column not in importance_table.columns or value_column not in importance_table.columns:
-        return pd.DataFrame(columns=["feature_family", "n_features", "total_importance", "mean_importance"])
+    """Summarise importance by CellProfiler-style feature family.
+
+    Parameters
+    ----------
+    importance_table : pd.DataFrame
+        Table containing feature-importance estimates.
+    feature_column : str
+        Name of the column containing feature.
+    value_column : str
+        Name of the column containing value.
+
+    Returns
+    -------
+    pd.DataFrame
+        Summary table describing importance by CellProfiler-style feature family.
+    """
+    if (
+        feature_column not in importance_table.columns
+        or value_column not in importance_table.columns
+    ):
+        return pd.DataFrame(
+            columns=[
+                "feature_family",
+                "n_features",
+                "total_importance",
+                "mean_importance",
+            ]
+        )
     table = importance_table.copy()
     feature_text = table[feature_column].astype(str)
     family = np.select(
@@ -324,8 +532,16 @@ def group_feature_importance_by_family(
     )
     table["feature_family"] = family
     table[value_column] = pd.to_numeric(table[value_column], errors="coerce")
-    grouped = table.groupby("feature_family", dropna=False)[value_column].agg(["count", "sum", "mean"]).reset_index()
+    grouped = (
+        table.groupby("feature_family", dropna=False)[value_column]
+        .agg(["count", "sum", "mean"])
+        .reset_index()
+    )
     grouped = grouped.rename(
-        columns={"count": "n_features", "sum": "total_importance", "mean": "mean_importance"}
+        columns={
+            "count": "n_features",
+            "sum": "total_importance",
+            "mean": "mean_importance",
+        }
     ).sort_values("total_importance", ascending=False)
     return grouped

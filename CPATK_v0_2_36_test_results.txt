@@ -1,0 +1,72 @@
+CPATK v0.2.36 verification report
+=================================
+
+Version
+-------
+Package version: 0.2.36
+Python package functions/methods audited: 490
+Collected pytest tests: 283
+
+Full historical regression suite
+--------------------------------
+The suite was executed in four bounded batches because one monolithic pytest
+process exceeded the execution wrapper's long-call limit despite continuing to
+make progress. Every collected test was included exactly once across the four
+batches.
+
+Batch 1: 120 passed
+Batch 2: 42 passed
+Batch 3: 56 passed
+Batch 4: 65 passed
+Total:   283 passed
+
+One existing pandas ConstantInputWarning was emitted by a v0.2.35 test using a
+constant synthetic feature. It did not cause a test failure.
+
+Dedicated v0.2.36 tests
+-----------------------
+13 passed, including:
+- complete package docstring coverage;
+- typed Parameters and Returns/Yields sections;
+- no vague or placeholder parameter and return descriptions;
+- contrastive configuration validation;
+- cross-domain positive-pair sampling;
+- domain-aware validation splitting;
+- augmentation validation;
+- chance-normalised retrieval calculations;
+- strict validation-to-training retrieval;
+- metadata aggregation policies;
+- control-aware holdout filtering;
+- native/external namespace separation;
+- subprocess end-to-end native CLI workflow from TSV files to HTML report.
+
+Static and packaging checks
+---------------------------
+PASS: python -m compileall -q cpatk
+PASS: ruff check cpatk tests/test_cpatk_v0_2_36.py
+PASS: pydocstyle cpatk --convention=numpy
+PASS: bash -n run_cpatk_v0_2_36_multidataset_preprocess_first_slurm.sh
+PASS: bash -n run_malaria_cpatk_v0_2_36_fast_tmp_parquet_slurm.sh
+PASS: bash -n run_mitotox_cpatk_v0_2_36_fast_tmp_parquet_slurm.sh
+PASS: bash -n run_cpatk_v0_2_36_comprehensive_synthetic_latent_validation_slurm.sh
+PASS: bash -n collect_cpatk_multidataset_review_bundle_v0_2_36.sh
+
+Documentation detail audit
+--------------------------
+PASS: all 490 package functions and methods contain a purpose summary.
+PASS: every argument is listed in a typed NumPy-style Parameters section.
+PASS: every function contains a typed Returns or Yields section.
+PASS: contextual return descriptions replace earlier generic boilerplate.
+PASS: all explicitly raised errors are documented in Raises sections.
+PASS: ruff format --check cpatk tests/test_cpatk_v0_2_36.py
+
+Built-artifact verification
+---------------------------
+PASS: wheel built as cpatk-0.2.36-py3-none-any.whl
+PASS: source distribution built as cpatk-0.2.36.tar.gz
+PASS: wheel installed into a clean target directory with --no-deps
+PASS: installed package reports version 0.2.36
+PASS: cpatk-contrastive CLI help loads from the installed wheel
+PASS: cpatk-clipn external CLI help loads from the installed wheel
+PASS: native backend resolves to contrastive_learning namespace
+PASS: published CLIPn backend resolves to external_clipn namespace

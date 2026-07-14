@@ -11,15 +11,27 @@ from cpatk.metadata_validation import run_metadata_validation_workflow
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the command-line parser."""
+    """Build the command-line parser.
+
+    Returns
+    -------
+    argparse.ArgumentParser
+        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    """
     parser = argparse.ArgumentParser(
         description=(
             "Step 1 metadata validation and formatting for Cell Painting projects. "
             "Writes formatted_metadata.tsv plus audit reports before profile building."
         )
     )
-    parser.add_argument("--metadata_table", required=True, help="Raw metadata or plate-map table.")
-    parser.add_argument("--output_dir", required=True, help="Output directory for formatted metadata and reports.")
+    parser.add_argument(
+        "--metadata_table", required=True, help="Raw metadata or plate-map table."
+    )
+    parser.add_argument(
+        "--output_dir",
+        required=True,
+        help="Output directory for formatted metadata and reports.",
+    )
     parser.add_argument(
         "--annotation_tables",
         default=None,
@@ -86,17 +98,29 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Do not require the main metadata table to contain assay plate/well keys. Mainly for annotation-only audits.",
     )
-    parser.add_argument("--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR"])
+    parser.add_argument(
+        "--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR"]
+    )
     return parser
 
 
 def main() -> None:
-    """Run the metadata validation command."""
+    """Run the metadata validation command.
+
+    Returns
+    -------
+    None
+        None.
+    """
     args = build_parser().parse_args()
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    logger = configure_logging(log_file=output_dir / "metadata_validation.log", log_level=args.log_level)
-    annotation_tables = [Path(path) for path in parse_column_list(value=args.annotation_tables) or []]
+    logger = configure_logging(
+        log_file=output_dir / "metadata_validation.log", log_level=args.log_level
+    )
+    annotation_tables = [
+        Path(path) for path in parse_column_list(value=args.annotation_tables) or []
+    ]
     merge_keys = parse_column_list(value=args.merge_keys)
     run_metadata_validation_workflow(
         metadata_table=Path(args.metadata_table),

@@ -29,7 +29,7 @@ def check_backend_availability(*, backend_name: str = "clipn") -> AiAvailability
 
     Parameters
     ----------
-    backend_name:
+    backend_name : str
         Python module name for the backend.
 
     Returns
@@ -57,12 +57,12 @@ def make_ai_status_table(*, backend_name: str = "clipn") -> pd.DataFrame:
 
     Parameters
     ----------
-    backend_name:
+    backend_name : str
         Backend module name.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         AI backend status table.
     """
     status = check_backend_availability(backend_name=backend_name)
@@ -83,20 +83,20 @@ def run_optional_clipn_placeholder(
     config: Optional[Dict[str, Any]] = None,
     logger: Optional[logging.Logger] = None,
 ) -> Dict[str, pd.DataFrame]:
-    """Placeholder entry point for future CLIPn execution.
+    """Provide the compatibility entry point for optional CLIPn execution.
 
     Parameters
     ----------
-    input_tables:
+    input_tables : Dict[str, pd.DataFrame]
         Named input tables.
-    config:
+    config : Optional[Dict[str, Any]]
         Optional CLIPn configuration.
-    logger:
+    logger : Optional[logging.Logger]
         Optional logger.
 
     Returns
     -------
-    dict[str, pandas.DataFrame]
+    Dict[str, pd.DataFrame]
         Tables describing why CLIPn was or was not run.
 
     Notes

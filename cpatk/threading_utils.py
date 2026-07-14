@@ -14,9 +14,9 @@ def normalise_thread_count(*, value: object, default: int = 1) -> int:
 
     Parameters
     ----------
-    value:
+    value : object
         User supplied value, environment value, or ``None``.
-    default:
+    default : int
         Fallback thread count when ``value`` is missing or invalid.
 
     Returns
@@ -39,17 +39,17 @@ def configure_threading(
 ) -> int:
     """Configure common native-library thread pools for a CPATK process.
 
-    This function is intentionally conservative.  It sets common BLAS/OpenMP
-    environment variables and, when ``threadpoolctl`` is available, applies a
-    process-level limit to already-loaded thread pools.
+        This function is intentionally conservative.  It sets common BLAS/OpenMP
+        environment variables and, when ``threadpoolctl`` is available, applies a
+        process-level limit to already-loaded thread pools.
 
     Parameters
     ----------
-    n_threads:
+    n_threads : int
         Requested maximum thread count.
-    logger:
+    logger : Optional[logging.Logger]
         Optional logger.
-    use_threadpoolctl:
+    use_threadpoolctl : bool
         Whether to try applying a live threadpoolctl limit.
 
     Returns
@@ -84,14 +84,16 @@ def configure_threading(
     return threads
 
 
-def configure_torch_threads(*, n_threads: int, logger: Optional[logging.Logger] = None) -> int:
+def configure_torch_threads(
+    *, n_threads: int, logger: Optional[logging.Logger] = None
+) -> int:
     """Configure PyTorch CPU thread pools when PyTorch is available.
 
     Parameters
     ----------
-    n_threads:
+    n_threads : int
         Requested PyTorch CPU thread count.
-    logger:
+    logger : Optional[logging.Logger]
         Optional logger.
 
     Returns

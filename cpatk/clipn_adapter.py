@@ -1,4 +1,4 @@
-"""Optional CLIPn workflow adapter for CPATK.
+"""Latent-learning adapter for CPATK native contrastive learning and external CLIPn.
 
 This module keeps CLIPn integration optional.  It provides a reproducible and
 well-logged route for preparing several preprocessed Cell Painting datasets,
@@ -26,16 +26,33 @@ import re
 import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Mapping, Optional, Sequence
+from typing import Mapping, Optional, Sequence
 
 import numpy as np
 import pandas as pd
+
+from cpatk.contrastive import (
+    NativeContrastiveConfig,
+    chance_corrected_rate,
+    expected_random_same_label_rate,
+    fit_native_contrastive_backend,
+    get_native_contrastive_status,
+    normalise_positive_value,
+    normalise_positive_value_set,
+)
+from cpatk.embedding import run_pca, run_umap_or_pca
+from cpatk.io import read_table, write_excel_workbook, write_table
+from cpatk.metadata import canonicalise_well_value, normalise_column_names
+from cpatk.plotting import plot_embedding, plot_pca_variance
+from cpatk.reporting import make_html_report
+
 try:
     from sklearn.decomposition import PCA
     from sklearn.impute import KNNImputer, SimpleImputer
     from sklearn.metrics import pairwise_distances, silhouette_score
     from sklearn.neighbors import NearestNeighbors
     from sklearn.preprocessing import LabelEncoder, RobustScaler, StandardScaler
+
     SKLEARN_IMPORT_ERROR = None
 except Exception as exc:  # pragma: no cover - exercised in broken HPC environments
     PCA = None
@@ -51,7 +68,25 @@ except Exception as exc:  # pragma: no cover - exercised in broken HPC environme
 
 
 def require_sklearn_stack(*, purpose: str) -> None:
-    """Raise a clear error when the SciPy/scikit-learn stack cannot import."""
+    """Raise a clear error when the SciPy/scikit-learn stack cannot import.
+
+    Parameters
+    ----------
+    purpose : str
+        Human-readable description used to provide a clear dependency or
+        validation error.
+
+    Returns
+    -------
+    None
+        None.
+
+
+    Raises
+    ------
+    ImportError
+        If a required optional dependency is unavailable.
+    """
     if SKLEARN_IMPORT_ERROR is not None:
         raise ImportError(
             "The SciPy/scikit-learn stack could not be imported for "
@@ -60,18 +95,6 @@ def require_sklearn_stack(*, purpose: str) -> None:
             "LD_LIBRARY_PATH or reinstall scipy/scikit-learn from conda-forge."
         ) from SKLEARN_IMPORT_ERROR
 
-from cpatk.contrastive import (
-    NativeContrastiveConfig,
-    fit_native_contrastive_backend,
-    get_native_contrastive_status,
-    normalise_positive_value,
-    normalise_positive_value_set,
-)
-from cpatk.embedding import run_pca, run_umap_or_pca
-from cpatk.io import read_table, write_excel_workbook, write_table
-from cpatk.metadata import canonicalise_well_value, normalise_column_names
-from cpatk.plotting import plot_embedding, plot_pca_variance
-from cpatk.reporting import make_html_report
 
 TECHNICAL_COLUMNS = {
     "ImageNumber",
@@ -161,8 +184,8 @@ METADATA_NAME_PATTERNS = re.compile(
 
 
 @dataclass
-class ClipnAdapterConfig:
-    """Configuration for a CLIPn adapter run."""
+class LatentAdapterConfig:
+    """Configuration for a CPATK latent-learning workflow."""
 
     backend_module: str = "cpatk_contrastive"
     model_class: Optional[str] = None
@@ -186,7 +209,9 @@ class ClipnAdapterConfig:
     early_stopping_chunk_size: int = 10
     validation_fraction: float = 0.0
     imputation_method: str = "median"
-    imputation_group_columns: list[str] = field(default_factory=lambda: ["Dataset", "Plate_Metadata"])
+    imputation_group_columns: list[str] = field(
+        default_factory=lambda: ["Dataset", "Plate_Metadata"]
+    )
     max_feature_missing_fraction: float = 0.3
     max_sample_missing_fraction: float = 0.8
     scaling_method: str = "robust"
@@ -198,7 +223,9 @@ class ClipnAdapterConfig:
     remove_all_zero_features: bool = True
     drop_rows_with_any_zero: bool = False
     zero_policy: str = "keep"
-    zero_epsilon: float = 1e-8  # Deprecated compatibility field; zeros are not replaced.
+    zero_epsilon: float = (
+        1e-8  # Deprecated compatibility field; zeros are not replaced.
+    )
     allow_pca_fallback: bool = False
     native_positive_column: Optional[str] = None
     native_hidden_dims: list[int] = field(default_factory=lambda: [512, 256])
@@ -213,20 +240,56 @@ class ClipnAdapterConfig:
     native_steps_per_epoch: Optional[int] = None
     native_device: str = "auto"
     native_encode_chunk_size: int = 32768
+    native_learning_rate: float = 1e-3
+    native_domain_column: Optional[str] = "Dataset"
+    native_cross_domain_positive_fraction: float = 1.0
+    native_feature_dropout_fraction: float = 0.0
+    native_gaussian_noise_std: float = 0.0
+    native_domain_aware_validation: bool = True
     run_compound_holdout_validation: bool = False
     compound_holdout_column: Optional[str] = None
     compound_holdout_fraction: float = 0.20
     compound_holdout_repeats: int = 5
     compound_holdout_seed: int = 42
     compound_holdout_min_profiles: int = 4
+    compound_holdout_max_profiles_per_group: Optional[int] = 250
+    compound_holdout_excluded_values: list[str] = field(
+        default_factory=lambda: [
+            "DMSO",
+            "empty",
+            "blank",
+            "missing",
+            "none",
+            "na",
+            "nan",
+            "control",
+            "negative_control",
+            "vehicle",
+        ]
+    )
     native_ignore_positive_values: list[str] = field(
         default_factory=lambda: ["empty", "blank", "missing", "none", "na", "nan"]
     )
     n_threads: int = 1
 
 
+# Backward-compatible configuration alias for code written before v0.2.36.
+ClipnAdapterConfig = LatentAdapterConfig
+
+
 def check_clipn_backend(*, backend_module: str = "clipn") -> pd.DataFrame:
-    """Check whether a latent backend module can be imported."""
+    """Check whether a latent backend module can be imported.
+
+    Parameters
+    ----------
+    backend_module : str
+        Importable Python module implementing the selected latent backend.
+
+    Returns
+    -------
+    pd.DataFrame
+        One-row backend availability table containing the module name, import status, module path, and diagnostic message.
+    """
     if str(backend_module).lower() in {"cpatk_contrastive", "native_contrastive"}:
         return get_native_contrastive_status()
     try:
@@ -264,10 +327,28 @@ def collect_clipn_backend_provenance(
 ) -> pd.DataFrame:
     """Collect runtime provenance for a CLIPn adapter run.
 
-    The output is intentionally table-shaped so it can be written directly into
-    results folders and HTML reports.  It records enough information to tell
-    whether a latent space came from a real CLIPn backend run, a PCA fallback,
-    CPU execution or a CUDA-backed run.
+            The output is intentionally table-shaped so it can be written directly into
+            results folders and HTML reports.  It records enough information to tell
+            whether a latent space came from a real CLIPn backend run, a PCA fallback,
+            CPU execution or a CUDA-backed run.
+
+    Parameters
+    ----------
+    backend_module : str
+        Importable Python module implementing the selected latent backend.
+    backend_run : str
+        Status describing whether the requested backend completed successfully.
+    pca_fallback_used : bool
+        Whether PCA was used because the requested latent backend could not run.
+    loss_table : Optional[pd.DataFrame]
+        Training-loss history with one row per recorded optimisation interval.
+    training_summary : Optional[pd.DataFrame]
+        One-row or per-run table summarising model training.
+
+    Returns
+    -------
+    pd.DataFrame
+        One-row provenance table recording backend identity, run status, fallback use, Python environment, package versions, and visible accelerator information.
     """
     torch_version = "not_imported"
     torch_cuda_available: object = "not_imported"
@@ -291,12 +372,20 @@ def collect_clipn_backend_provenance(
         torch_cuda_available = "unknown"
         torch_cuda_device_count = "unknown"
 
-    n_loss_rows = int(loss_table.shape[0]) if loss_table is not None and not loss_table.empty else 0
+    n_loss_rows = (
+        int(loss_table.shape[0])
+        if loss_table is not None and not loss_table.empty
+        else 0
+    )
     final_loss = float("nan")
     min_loss = float("nan")
     if loss_table is not None and not loss_table.empty:
         loss_column = next(
-            (column for column in ["loss", "monitor_loss", "validation_loss", "train_loss"] if column in loss_table.columns),
+            (
+                column
+                for column in ["loss", "monitor_loss", "validation_loss", "train_loss"]
+                if column in loss_table.columns
+            ),
             None,
         )
         if loss_column is not None:
@@ -339,21 +428,58 @@ def collect_clipn_backend_provenance(
     )
 
 
-def save_clipn_config(*, config: ClipnAdapterConfig, path: Path) -> Path:
-    """Save CLIPn adapter configuration as JSON."""
+def save_clipn_config(*, config: LatentAdapterConfig, path: Path) -> Path:
+    """Save CLIPn adapter configuration as JSON.
+
+    Parameters
+    ----------
+    config : LatentAdapterConfig
+        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+    path : Path
+        Path to the input or output resource handled by the function.
+
+    Returns
+    -------
+    Path
+        Resolved filesystem path.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(data=json.dumps(asdict(config), indent=2), encoding="utf-8")
     return path
 
 
-def load_clipn_config(*, path: Path) -> ClipnAdapterConfig:
-    """Load CLIPn adapter configuration from JSON."""
+def load_clipn_config(*, path: Path) -> LatentAdapterConfig:
+    """Load CLIPn adapter configuration from JSON.
+
+    Parameters
+    ----------
+    path : Path
+        Path to the input or output resource handled by the function.
+
+    Returns
+    -------
+    LatentAdapterConfig
+        Object of type ``LatentAdapterConfig`` representing the output of ``LatentAdapterConfig``.
+    """
     data = json.loads(Path(path).read_text(encoding="utf-8"))
-    return ClipnAdapterConfig(**data)
+    return LatentAdapterConfig(**data)
 
 
 def save_model_pickle(*, model: object, path: Path) -> Path:
-    """Save a Python model object using pickle."""
+    """Save a Python model object using pickle.
+
+    Parameters
+    ----------
+    model : object
+        Fitted model or encoder used for prediction or transformation.
+    path : Path
+        Path to the input or output resource handled by the function.
+
+    Returns
+    -------
+    Path
+        Resolved filesystem path.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open(mode="wb") as handle:
         pickle.dump(obj=model, file=handle)
@@ -361,13 +487,41 @@ def save_model_pickle(*, model: object, path: Path) -> Path:
 
 
 def load_model_pickle(*, path: Path) -> object:
-    """Load a Python model object using pickle."""
+    """Load a Python model object using pickle.
+
+    Parameters
+    ----------
+    path : Path
+        Path to the input or output resource handled by the function.
+
+    Returns
+    -------
+    object
+        Canonicalised scalar representing the output of ``pickle.load``; the concrete type depends on the supplied value.
+    """
     with Path(path).open(mode="rb") as handle:
         return pickle.load(file=handle)
 
 
-def _find_first_column(data_frame: pd.DataFrame, candidates: Sequence[str]) -> Optional[str]:
-    """Return the first candidate column found by case-insensitive matching."""
+def _find_first_column(
+    data_frame: pd.DataFrame, candidates: Sequence[str]
+) -> Optional[str]:
+    """Return the first candidate column found by case-insensitive matching.
+
+    Parameters
+    ----------
+    data_frame : pd.DataFrame
+        Input table containing the metadata and feature values used by the
+        operation.
+    candidates : Sequence[str]
+        Ordered candidate values examined by the function.
+
+    Returns
+    -------
+    Optional[str]
+        Resolved result, or None when no valid result is available under the
+        documented conditions.
+    """
     lookup = {str(column).strip().lower(): column for column in data_frame.columns}
     for candidate in candidates:
         hit = lookup.get(str(candidate).strip().lower())
@@ -384,8 +538,24 @@ def standardise_clipn_metadata(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Standardise common metadata columns needed by CLIPn workflows.
 
-    The function is non-destructive: original columns are kept and canonical
-    aliases are added when needed.
+            The function is non-destructive: original columns are kept and canonical
+            aliases are added when needed.
+
+    Parameters
+    ----------
+    data_frame : pd.DataFrame
+        Input table containing the metadata and feature values used by the
+        operation.
+    dataset_name : str
+        Name assigned to the dataset in combined outputs and provenance tables.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    tuple[pd.DataFrame, pd.DataFrame]
+        Tuple containing, in order, the transformed output, and the metadata-alias report.
     """
     output, column_report = normalise_column_names(data_frame=data_frame)
     records = []
@@ -452,9 +622,14 @@ def standardise_clipn_metadata(
     output["Dataset"] = dataset_name
     output["Sample"] = np.arange(output.shape[0], dtype=int)
     if logger is not None:
-        logger.info("[%s] Standardised metadata for CLIPn: %s", dataset_name, output.shape)
+        logger.info(
+            "[%s] Standardised metadata for CLIPn: %s", dataset_name, output.shape
+        )
     alias_report = pd.concat(
-        [column_report.assign(dataset=dataset_name), pd.DataFrame.from_records(records)],
+        [
+            column_report.assign(dataset=dataset_name),
+            pd.DataFrame.from_records(records),
+        ],
         ignore_index=True,
         sort=False,
     )
@@ -472,20 +647,21 @@ def split_single_dataset_by_group(
 
     Parameters
     ----------
-    data_frame:
+    data_frame : pd.DataFrame
         Input table to split.
-    group_column:
+    group_column : str
         Column used to keep related rows together, usually ``cpd_id`` or
         ``Metadata_Compound``.
-    random_state:
+    random_state : int
         Random seed for reproducible group assignment.
-    split_names:
+    split_names : tuple[str, str]
         Names to use for the two output datasets.
 
     Returns
     -------
-    tuple[dict[str, pandas.DataFrame], pandas.DataFrame]
+    tuple[dict[str, pd.DataFrame], pd.DataFrame]
         Two datasets and a group-to-split report.
+
 
     Raises
     ------
@@ -493,10 +669,14 @@ def split_single_dataset_by_group(
         If the grouping column is missing or has fewer than two groups.
     """
     if group_column not in data_frame.columns:
-        raise ValueError(f"Cannot split single CLIPn dataset; missing group column: {group_column}")
+        raise ValueError(
+            f"Cannot split single CLIPn dataset; missing group column: {group_column}"
+        )
     groups = sorted(data_frame[group_column].dropna().astype(str).unique().tolist())
     if len(groups) < 2:
-        raise ValueError("Cannot split single CLIPn dataset; at least two non-missing groups are required.")
+        raise ValueError(
+            "Cannot split single CLIPn dataset; at least two non-missing groups are required."
+        )
     rng = np.random.default_rng(seed=int(random_state))
     shuffled = np.asarray(groups, dtype=object)
     rng.shuffle(shuffled)
@@ -524,7 +704,25 @@ def split_single_dataset_by_group(
 
 
 def validate_clipn_dataset_count(*, datasets: Mapping[str, pd.DataFrame]) -> None:
-    """Require at least two non-empty datasets for CLIPn integration."""
+    """Require at least two non-empty datasets for CLIPn integration.
+
+    Parameters
+    ----------
+    datasets : Mapping[str, pd.DataFrame]
+        Collection of dataset tables or dataset descriptors to process.
+
+    Returns
+    -------
+    None
+        None.
+
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
+    """
     non_empty = [name for name, table in datasets.items() if not table.empty]
     if len(non_empty) < 2:
         raise ValueError(
@@ -538,14 +736,28 @@ def remove_zero_only_clipn_profiles(
     *,
     table: pd.DataFrame,
     feature_cols: Sequence[str],
-    config: ClipnAdapterConfig,
+    config: LatentAdapterConfig,
 ) -> tuple[pd.DataFrame, list[str], int, int]:
     """Remove all-zero rows/features before CLIPn imputation.
 
-    These filters remove profiles or features that contain no signal at all.
-    This is an empty-signal QC step, not a CLIPn requirement to remove
-    literal zeros. Real zero values are audited later by
-    ``apply_clipn_zero_policy`` and are kept by default.
+            These filters remove profiles or features that contain no signal at all.
+            This is an empty-signal QC step, not a CLIPn requirement to remove
+            literal zeros. Real zero values are audited later by
+            ``apply_clipn_zero_policy`` and are kept by default.
+
+    Parameters
+    ----------
+    table : pd.DataFrame
+        Input table used by the operation.
+    feature_cols : Sequence[str]
+        Ordered feature-column names used to construct the numeric matrix.
+    config : LatentAdapterConfig
+        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+
+    Returns
+    -------
+    tuple[pd.DataFrame, list[str], int, int]
+        Tuple containing the filtered profile table, retained feature names, number of all-zero features removed, number of all-zero profiles removed, and number of profiles removed by the configured any-zero policy.
     """
     output = table.copy()
     features = list(feature_cols)
@@ -554,7 +766,9 @@ def remove_zero_only_clipn_profiles(
     rows_dropped_any_zero = 0
     if features and config.remove_all_zero_features:
         zero_feature_mask = output[features].fillna(0.0).eq(0.0).all(axis=0)
-        dropped_features = zero_feature_mask[zero_feature_mask].index.astype(str).tolist()
+        dropped_features = (
+            zero_feature_mask[zero_feature_mask].index.astype(str).tolist()
+        )
         features = [feature for feature in features if feature not in dropped_features]
         output = output.drop(columns=dropped_features, errors="ignore")
     if features and config.remove_all_zero_rows:
@@ -574,25 +788,55 @@ def apply_clipn_zero_policy(
     *,
     table: pd.DataFrame,
     feature_cols: Sequence[str],
-    config: ClipnAdapterConfig,
+    config: LatentAdapterConfig,
     logger: Optional[logging.Logger] = None,
 ) -> tuple[pd.DataFrame, list[str], pd.DataFrame]:
     """Apply the final CLIPn literal-zero policy after imputation/scaling.
 
-    CLIPn can accept literal zeros, but it cannot accept missing, NaN or
-    non-finite values.  This function therefore audits zeros after
-    imputation/scaling but leaves them unchanged by default.  Strict row
-    dropping and error-on-zero modes remain available for legacy/debugging
-    checks, but they are not recommended for general Cell Painting matrices.
+            CLIPn can accept literal zeros, but it cannot accept missing, NaN or
+            non-finite values.  This function therefore audits zeros after
+            imputation/scaling but leaves them unchanged by default.  Strict row
+            dropping and error-on-zero modes remain available for legacy/debugging
+            checks, but they are not recommended for general Cell Painting matrices.
+
+    Parameters
+    ----------
+    table : pd.DataFrame
+        Input table used by the operation.
+    feature_cols : Sequence[str]
+        Ordered feature-column names used to construct the numeric matrix.
+    config : LatentAdapterConfig
+        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    tuple[pd.DataFrame, list[str], pd.DataFrame]
+        Tuple containing, in order, the transformed output, the numeric feature matrix, and the audit report.
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
     """
     output = table.copy()
     features = [feature for feature in feature_cols if feature in output.columns]
-    policy = "drop_rows" if config.drop_rows_with_any_zero else str(config.zero_policy).lower()
+    policy = (
+        "drop_rows"
+        if config.drop_rows_with_any_zero
+        else str(config.zero_policy).lower()
+    )
     if policy not in {"drop_rows", "keep", "error"}:
         raise ValueError(f"Unsupported CLIPn zero_policy: {config.zero_policy}")
     if not features:
         report = pd.DataFrame.from_records(
-            [{"item": "zero_policy", "value": policy}, {"item": "n_features_checked", "value": 0}]
+            [
+                {"item": "zero_policy", "value": policy},
+                {"item": "n_features_checked", "value": 0},
+            ]
         )
         return output, features, report
 
@@ -638,8 +882,14 @@ def apply_clipn_zero_policy(
             {"item": "zero_policy", "value": policy},
             {"item": "n_features_checked", "value": int(len(features))},
             {"item": "literal_zero_values_before_policy", "value": zeros_before},
-            {"item": "rows_with_literal_zero_before_policy", "value": rows_with_zero_before},
-            {"item": "features_with_literal_zero_before_policy", "value": features_with_zero_before},
+            {
+                "item": "rows_with_literal_zero_before_policy",
+                "value": rows_with_zero_before,
+            },
+            {
+                "item": "features_with_literal_zero_before_policy",
+                "value": features_with_zero_before,
+            },
             {"item": "rows_dropped_by_zero_policy", "value": rows_dropped},
             {"item": "literal_zero_values_changed_by_policy", "value": zeros_replaced},
             {"item": "literal_zero_values_after_policy", "value": zeros_after},
@@ -648,8 +898,30 @@ def apply_clipn_zero_policy(
     return output, features, report
 
 
-def read_datasets_manifest(*, path: Path | str, logger: Optional[logging.Logger] = None) -> pd.DataFrame:
-    """Read a dataset manifest with columns ``dataset`` and ``path``."""
+def read_datasets_manifest(
+    *, path: Path | str, logger: Optional[logging.Logger] = None
+) -> pd.DataFrame:
+    """Read a dataset manifest with columns ``dataset`` and ``path``.
+
+    Parameters
+    ----------
+    path : Path | str
+        Path to the input or output resource handled by the function.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    pd.DataFrame
+        Data frame read from a dataset manifest with columns ``dataset`` and ``path``.
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
+    """
     manifest = read_table(path=path, logger=logger)
     lowered = {str(column).lower(): column for column in manifest.columns}
     rename = {}
@@ -659,7 +931,9 @@ def read_datasets_manifest(*, path: Path | str, logger: Optional[logging.Logger]
         rename[lowered["file"]] = "path"
     if rename:
         manifest = manifest.rename(columns=rename)
-    missing = [column for column in ["dataset", "path"] if column not in manifest.columns]
+    missing = [
+        column for column in ["dataset", "path"] if column not in manifest.columns
+    ]
     if missing:
         raise ValueError(f"Dataset manifest is missing required columns: {missing}")
     manifest = manifest.loc[:, ["dataset", "path"]].copy()
@@ -673,7 +947,21 @@ def load_clipn_datasets(
     dataset_paths: Mapping[str, Path | str],
     logger: Optional[logging.Logger] = None,
 ) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
-    """Load and metadata-standardise named datasets for CLIPn."""
+    """Load and metadata-standardise named datasets for CLIPn.
+
+    Parameters
+    ----------
+    dataset_paths : Mapping[str, Path | str]
+        Filesystem paths for dataset.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    tuple[dict[str, pd.DataFrame], pd.DataFrame]
+        Tuple containing, in order, the dataset-to-table mapping, and the metadata-alias report.
+    """
     datasets: dict[str, pd.DataFrame] = {}
     reports = []
     for name, path in dataset_paths.items():
@@ -685,12 +973,25 @@ def load_clipn_datasets(
         )
         datasets[str(name)] = table
         reports.append(report)
-    alias_report = pd.concat(reports, ignore_index=True, sort=False) if reports else pd.DataFrame()
+    alias_report = (
+        pd.concat(reports, ignore_index=True, sort=False) if reports else pd.DataFrame()
+    )
     return datasets, alias_report
 
 
 def is_metadata_like_column(column: str) -> bool:
-    """Return whether a column should be excluded from CLIPn features."""
+    """Return whether a column should be excluded from CLIPn features.
+
+    Parameters
+    ----------
+    column : str
+        Column name used by the operation.
+
+    Returns
+    -------
+    bool
+        True when the requested condition is satisfied; otherwise False.
+    """
     if column in TECHNICAL_COLUMNS:
         return True
     return bool(METADATA_NAME_PATTERNS.search(str(column).lower()))
@@ -701,7 +1002,22 @@ def infer_clipn_feature_columns(
     data_frame: pd.DataFrame,
     metadata_columns: Optional[Sequence[str]] = None,
 ) -> list[str]:
-    """Infer numeric CLIPn features while excluding metadata and QC columns."""
+    """Infer numeric CLIPn features while excluding metadata and QC columns.
+
+    Parameters
+    ----------
+    data_frame : pd.DataFrame
+        Input table containing the metadata and feature values used by the
+        operation.
+    metadata_columns : Optional[Sequence[str]]
+        Names of metadata columns that must be retained and excluded from
+        numeric feature calculations.
+
+    Returns
+    -------
+    list[str]
+        List containing the generated values in deterministic order.
+    """
     metadata_set = {str(column) for column in (metadata_columns or [])}
     features = []
     for column in data_frame.select_dtypes(include=[np.number]).columns:
@@ -717,8 +1033,35 @@ def align_dataset_features(
     feature_columns: Optional[Sequence[str]] = None,
     metadata_columns: Optional[Sequence[str]] = None,
     return_feature_report: bool = False,
-) -> tuple[dict[str, pd.DataFrame], pd.DataFrame] | tuple[dict[str, pd.DataFrame], pd.DataFrame, pd.DataFrame]:
-    """Align multiple datasets to a shared numeric feature set."""
+) -> (
+    tuple[dict[str, pd.DataFrame], pd.DataFrame]
+    | tuple[dict[str, pd.DataFrame], pd.DataFrame, pd.DataFrame]
+):
+    """Align multiple datasets to a shared numeric feature set.
+
+    Parameters
+    ----------
+    datasets : Mapping[str, pd.DataFrame]
+        Collection of dataset tables or dataset descriptors to process.
+    feature_columns : Optional[Sequence[str]]
+        Names of the numeric feature columns to include in the calculation.
+    metadata_columns : Optional[Sequence[str]]
+        Names of metadata columns that must be retained and excluded from
+        numeric feature calculations.
+    return_feature_report : bool
+        Audit or report table describing return feature.
+
+    Returns
+    -------
+    tuple[dict[str, pd.DataFrame], pd.DataFrame] | tuple[dict[str, pd.DataFrame], pd.DataFrame, pd.DataFrame]
+        Tuple containing, in order, the aligned, and the summary table.
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
+    """
     if not datasets:
         raise ValueError("At least one dataset is required.")
     validate_clipn_dataset_count(datasets=datasets)
@@ -739,7 +1082,9 @@ def align_dataset_features(
     else:
         features = [column for column in feature_columns if column in intersection]
     if not features:
-        raise ValueError("No shared numeric feature columns were found across datasets.")
+        raise ValueError(
+            "No shared numeric feature columns were found across datasets."
+        )
     aligned = {
         name: table.loc[:, features].apply(pd.to_numeric, errors="coerce").copy()
         for name, table in datasets.items()
@@ -762,7 +1107,10 @@ def align_dataset_features(
             {
                 "feature": feature,
                 "in_shared_intersection": feature in intersection,
-                **{f"present_in_{name}": feature in values for name, values in feature_sets.items()},
+                **{
+                    f"present_in_{name}": feature in values
+                    for name, values in feature_sets.items()
+                },
             }
             for feature in sorted(union)
         ]
@@ -776,10 +1124,34 @@ def clean_impute_and_scale_aligned(
     *,
     aligned: Mapping[str, pd.DataFrame],
     metadata: Mapping[str, pd.DataFrame],
-    config: ClipnAdapterConfig,
+    config: LatentAdapterConfig,
     logger: Optional[logging.Logger] = None,
 ) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
-    """Clean non-finite values, impute/scale and prepare CLIPn-safe matrices."""
+    """Clean non-finite values, impute/scale and prepare CLIPn-safe matrices.
+
+    Parameters
+    ----------
+    aligned : Mapping[str, pd.DataFrame]
+        Mapping of dataset names to feature-aligned profile tables.
+    metadata : Mapping[str, pd.DataFrame]
+        Metadata table aligned to the feature matrix rows.
+    config : LatentAdapterConfig
+        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    tuple[dict[str, pd.DataFrame], pd.DataFrame]
+        Tuple containing, in order, the cleaned data frame, and the summary table.
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
+    """
     combined = []
     for name, features in aligned.items():
         block = features.copy()
@@ -798,7 +1170,11 @@ def clean_impute_and_scale_aligned(
         missing_fraction > config.max_feature_missing_fraction
     ].index.tolist()
     feature_cols = [c for c in feature_cols if c not in missingness_dropped_features]
-    row_missing_fraction = table[feature_cols].isna().mean(axis=1) if feature_cols else pd.Series(1.0, index=table.index)
+    row_missing_fraction = (
+        table[feature_cols].isna().mean(axis=1)
+        if feature_cols
+        else pd.Series(1.0, index=table.index)
+    )
     row_keep = row_missing_fraction <= config.max_sample_missing_fraction
     dropped_rows = int((~row_keep).sum())
     table = table.loc[row_keep, ["Dataset", "Sample", *feature_cols]].copy()
@@ -827,9 +1203,7 @@ def clean_impute_and_scale_aligned(
             logger.error(message)
         raise ValueError(message)
     empty_datasets = [
-        name
-        for name in aligned
-        if int((table["Dataset"] == name).sum()) == 0
+        name for name in aligned if int((table["Dataset"] == name).sum()) == 0
     ]
     if empty_datasets:
         message = (
@@ -840,7 +1214,9 @@ def clean_impute_and_scale_aligned(
         if logger is not None:
             logger.error(message)
         raise ValueError(message)
-    n_missing_before = int(table[feature_cols].isna().sum().sum()) if feature_cols else 0
+    n_missing_before = (
+        int(table[feature_cols].isna().sum().sum()) if feature_cols else 0
+    )
     if config.imputation_method == "none":
         pass
     elif config.imputation_method == "knn":
@@ -849,20 +1225,32 @@ def clean_impute_and_scale_aligned(
         table.loc[:, feature_cols] = imputer.fit_transform(table[feature_cols])
     elif config.imputation_method in {"median", "mean"}:
         strategy = config.imputation_method
-        group_columns = [c for c in config.imputation_group_columns if c in table.columns]
+        group_columns = [
+            c for c in config.imputation_group_columns if c in table.columns
+        ]
         if group_columns:
-            for _, idx in table.groupby(group_columns, dropna=False, sort=False).groups.items():
+            for _, idx in table.groupby(
+                group_columns, dropna=False, sort=False
+            ).groups.items():
                 block = table.loc[idx, feature_cols]
-                fill_values = block.median(axis=0) if strategy == "median" else block.mean(axis=0)
+                fill_values = (
+                    block.median(axis=0) if strategy == "median" else block.mean(axis=0)
+                )
                 table.loc[idx, feature_cols] = block.fillna(fill_values)
-        fill_values = table[feature_cols].median(axis=0) if strategy == "median" else table[feature_cols].mean(axis=0)
+        fill_values = (
+            table[feature_cols].median(axis=0)
+            if strategy == "median"
+            else table[feature_cols].mean(axis=0)
+        )
         table.loc[:, feature_cols] = table[feature_cols].fillna(fill_values)
     else:
         raise ValueError(f"Unsupported imputation_method: {config.imputation_method}")
     n_missing_after = int(table[feature_cols].isna().sum().sum()) if feature_cols else 0
 
     if config.scaling_method != "none" and feature_cols:
-        scaler_cls = RobustScaler if config.scaling_method == "robust" else StandardScaler
+        scaler_cls = (
+            RobustScaler if config.scaling_method == "robust" else StandardScaler
+        )
         scaler = scaler_cls()
         table.loc[:, feature_cols] = scaler.fit_transform(table[feature_cols])
 
@@ -884,14 +1272,28 @@ def clean_impute_and_scale_aligned(
         [
             {
                 "item": "shared_features_before_missingness_filter",
-                "value": int(len(aligned[next(iter(aligned))].columns)) if aligned else 0,
+                "value": int(len(aligned[next(iter(aligned))].columns))
+                if aligned
+                else 0,
             },
-            {"item": "features_dropped_for_missingness", "value": int(len(missingness_dropped_features))},
-            {"item": "features_after_missingness_filter", "value": int(len(feature_cols))},
-            {"item": "zero_only_features_dropped", "value": int(len(zero_only_dropped_features))},
+            {
+                "item": "features_dropped_for_missingness",
+                "value": int(len(missingness_dropped_features)),
+            },
+            {
+                "item": "features_after_missingness_filter",
+                "value": int(len(feature_cols)),
+            },
+            {
+                "item": "zero_only_features_dropped",
+                "value": int(len(zero_only_dropped_features)),
+            },
             {"item": "rows_dropped_for_missingness", "value": dropped_rows},
             {"item": "all_zero_rows_dropped", "value": rows_dropped_all_zero},
-            {"item": "rows_with_any_zero_dropped_pre_imputation", "value": rows_dropped_any_zero},
+            {
+                "item": "rows_with_any_zero_dropped_pre_imputation",
+                "value": rows_dropped_any_zero,
+            },
             {"item": "extreme_values_converted_to_missing", "value": n_extreme},
             {"item": "missing_values_before_imputation", "value": n_missing_before},
             {"item": "missing_values_after_imputation", "value": n_missing_after},
@@ -901,16 +1303,31 @@ def clean_impute_and_scale_aligned(
     )
     summary = pd.concat([summary, zero_policy_report], ignore_index=True, sort=False)
     if logger is not None:
-        logger.info("CLIPn preprocessing summary: %s", summary.to_dict(orient="records"))
+        logger.info(
+            "CLIPn preprocessing summary: %s", summary.to_dict(orient="records")
+        )
     return cleaned, summary
 
 
 def encode_labels_for_clipn(
     *,
     datasets: Mapping[str, pd.DataFrame],
-    config: ClipnAdapterConfig,
+    config: LatentAdapterConfig,
 ) -> tuple[dict[str, np.ndarray], LabelEncoder, pd.DataFrame]:
-    """Encode the configured label column globally across datasets."""
+    """Encode the configured label column globally across datasets.
+
+    Parameters
+    ----------
+    datasets : Mapping[str, pd.DataFrame]
+        Collection of dataset tables or dataset descriptors to process.
+    config : LatentAdapterConfig
+        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+
+    Returns
+    -------
+    tuple[dict[str, np.ndarray], LabelEncoder, pd.DataFrame]
+        Tuple containing per-dataset encoded label arrays, the fitted label encoder, and an audit table combining profile-level labels with the global code mapping.
+    """
     require_sklearn_stack(purpose="CLIPn label encoding")
     labels = []
     for name, table in datasets.items():
@@ -923,7 +1340,11 @@ def encode_labels_for_clipn(
     encoded = {}
     rows = []
     for name, table in datasets.items():
-        values = table.get(config.label_column, pd.Series(["unknown"] * table.shape[0])).fillna("unknown").astype(str)
+        values = (
+            table.get(config.label_column, pd.Series(["unknown"] * table.shape[0]))
+            .fillna("unknown")
+            .astype(str)
+        )
         encoded[name] = encoder.transform(values)
         rows.append(
             {
@@ -934,17 +1355,39 @@ def encode_labels_for_clipn(
             }
         )
     mapping = pd.DataFrame(
-        {"encoded_label": np.arange(len(encoder.classes_), dtype=int), "label": encoder.classes_}
+        {
+            "encoded_label": np.arange(len(encoder.classes_), dtype=int),
+            "label": encoder.classes_,
+        }
     )
-    return encoded, encoder, pd.concat([pd.DataFrame.from_records(rows), mapping], ignore_index=True, sort=False)
+    return (
+        encoded,
+        encoder,
+        pd.concat(
+            [pd.DataFrame.from_records(rows), mapping], ignore_index=True, sort=False
+        ),
+    )
 
 
 def make_metadata_table(
     *,
     datasets: Mapping[str, pd.DataFrame],
-    config: ClipnAdapterConfig,
+    config: LatentAdapterConfig,
 ) -> pd.DataFrame:
-    """Return row-level metadata aligned to the original dataset rows."""
+    """Return row-level metadata aligned to the original dataset rows.
+
+    Parameters
+    ----------
+    datasets : Mapping[str, pd.DataFrame]
+        Collection of dataset tables or dataset descriptors to process.
+    config : LatentAdapterConfig
+        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+
+    Returns
+    -------
+    pd.DataFrame
+        Data frame containing row-level metadata aligned to the original dataset rows.
+    """
     requested = config.metadata_columns or [
         config.id_column,
         config.label_column,
@@ -956,16 +1399,37 @@ def make_metadata_table(
     ]
     records = []
     for name, table in datasets.items():
-        meta = pd.DataFrame({"Dataset": name, "Sample": np.arange(table.shape[0], dtype=int)})
+        meta = pd.DataFrame(
+            {"Dataset": name, "Sample": np.arange(table.shape[0], dtype=int)}
+        )
         for column in requested:
             if column in table.columns and column not in meta.columns:
                 meta[column] = table[column].to_numpy()
         records.append(meta)
-    return pd.concat(records, ignore_index=True, sort=False) if records else pd.DataFrame()
+    return (
+        pd.concat(records, ignore_index=True, sort=False) if records else pd.DataFrame()
+    )
 
 
-def _resolve_backend_class(config: ClipnAdapterConfig) -> type:
-    """Find a CLIPn-compatible model class."""
+def _resolve_backend_class(config: LatentAdapterConfig) -> type:
+    """Find a CLIPn-compatible model class.
+
+    Parameters
+    ----------
+    config : LatentAdapterConfig
+        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+
+    Returns
+    -------
+    type
+        Object of type ``type`` representing the output of ``getattr``.
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
+    """
     module = importlib.import_module(name=config.backend_module)
     if config.model_class is not None:
         return getattr(module, config.model_class)
@@ -983,7 +1447,18 @@ def _resolve_backend_class(config: ClipnAdapterConfig) -> type:
 
 
 def _safe_model_eval(model: object) -> None:
-    """Put CLIPn wrapper or inner torch module in eval mode when possible."""
+    """Put CLIPn wrapper or inner torch module in eval mode when possible.
+
+    Parameters
+    ----------
+    model : object
+        Fitted model or encoder used for prediction or transformation.
+
+    Returns
+    -------
+    None
+        None.
+    """
     for candidate in [model, getattr(model, "model", None)]:
         if candidate is not None and hasattr(candidate, "eval"):
             try:
@@ -993,7 +1468,20 @@ def _safe_model_eval(model: object) -> None:
 
 
 def _normalise_latent(latent: np.ndarray, eps: float = 1e-12) -> np.ndarray:
-    """Row-wise L2 normalise a latent matrix."""
+    """Row-wise L2 normalise a latent matrix.
+
+    Parameters
+    ----------
+    latent : np.ndarray
+        Numeric latent representation with one row per input profile.
+    eps : float
+        Small positive constant used to prevent unstable numerical operations.
+
+    Returns
+    -------
+    np.ndarray
+        NumPy array containing the calculated values.
+    """
     values = np.asarray(latent, dtype=float)
     norms = np.linalg.norm(values, axis=1, keepdims=True)
     norms = np.maximum(norms, eps)
@@ -1008,7 +1496,27 @@ def _predict_clipn_model(
     chunk_rows: int = 100000,
     logger: Optional[logging.Logger] = None,
 ) -> dict[int, np.ndarray]:
-    """Predict latent arrays, using row chunks for large matrices."""
+    """Predict latent arrays, using row chunks for large matrices.
+
+    Parameters
+    ----------
+    model : object
+        Fitted model or encoder used for prediction or transformation.
+    data_dict : Mapping[int, np.ndarray]
+        Mapping of dataset names to numeric matrices supplied to the backend.
+    predict_method : str
+        Prediction method exposed by the selected external backend.
+    chunk_rows : int
+        Number of rows passed to the backend in each prediction chunk.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    dict[int, np.ndarray]
+        Mapping from dataset index to the latent array predicted for that dataset, with chunk outputs concatenated in original row order.
+    """
     method = getattr(model, predict_method)
     output: dict[int, list[np.ndarray]] = {key: [] for key in data_dict}
     for key, matrix in data_dict.items():
@@ -1034,16 +1542,44 @@ def _build_indexed_arrays(
     labels: Mapping[str, np.ndarray],
     reference_names: Optional[Sequence[str]] = None,
 ) -> tuple[dict[int, np.ndarray], dict[int, np.ndarray], dict[int, str]]:
-    """Build integer-keyed CLIPn input dictionaries."""
+    """Build integer-keyed CLIPn input dictionaries.
+
+    Parameters
+    ----------
+    cleaned : Mapping[str, pd.DataFrame]
+        Mapping of dataset names to cleaned, feature-aligned profile matrices.
+    labels : Mapping[str, np.ndarray]
+        One-dimensional labels aligned to the input rows.
+    reference_names : Optional[Sequence[str]]
+        Names used to identify reference.
+
+    Returns
+    -------
+    tuple[dict[int, np.ndarray], dict[int, np.ndarray], dict[int, str]]
+        Tuple containing, in order, the data dict, the label dict, and the mapping.
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
+    """
     names = list(cleaned.keys())
     if reference_names is not None:
         ref_set = set(reference_names)
         names = [name for name in names if name in ref_set]
         if not names:
-            raise ValueError("No configured reference_names were present in the datasets.")
+            raise ValueError(
+                "No configured reference_names were present in the datasets."
+            )
     mapping = {index: name for index, name in enumerate(names)}
-    data_dict = {index: cleaned[name].to_numpy(dtype=float) for index, name in mapping.items()}
-    label_dict = {index: np.asarray(labels[name], dtype=int)[: data_dict[index].shape[0]] for index, name in mapping.items()}
+    data_dict = {
+        index: cleaned[name].to_numpy(dtype=float) for index, name in mapping.items()
+    }
+    label_dict = {
+        index: np.asarray(labels[name], dtype=int)[: data_dict[index].shape[0]]
+        for index, name in mapping.items()
+    }
     return data_dict, label_dict, mapping
 
 
@@ -1052,28 +1588,60 @@ def _latent_to_table(
     latent_by_dataset: Mapping[int, np.ndarray],
     dataset_mapping: Mapping[int, str],
     metadata: pd.DataFrame,
-    config: ClipnAdapterConfig,
+    config: LatentAdapterConfig,
 ) -> pd.DataFrame:
-    """Convert latent dict to a tidy table with metadata."""
+    """Convert latent dict to a tidy table with metadata.
+
+    Parameters
+    ----------
+    latent_by_dataset : Mapping[int, np.ndarray]
+        Mapping of dataset names to predicted latent matrices.
+    dataset_mapping : Mapping[int, str]
+        Table mapping combined latent rows back to source datasets and samples.
+    metadata : pd.DataFrame
+        Metadata table aligned to the feature matrix rows.
+    config : LatentAdapterConfig
+        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+
+    Returns
+    -------
+    pd.DataFrame
+        Converted table containing latent dict to a tidy table with metadata.
+    """
     frames = []
     for key, latent in latent_by_dataset.items():
         name = dataset_mapping[key]
-        latent_values = _normalise_latent(latent) if config.normalise_latent else np.asarray(latent)
+        latent_values = (
+            _normalise_latent(latent) if config.normalise_latent else np.asarray(latent)
+        )
         latent_cols = [f"latent_{idx + 1}" for idx in range(latent_values.shape[1])]
         frame = pd.DataFrame(latent_values, columns=latent_cols)
         frame.insert(0, "Dataset", name)
         frame.insert(1, "Sample", np.arange(frame.shape[0], dtype=int))
         frames.append(frame)
-    latent_table = pd.concat(frames, ignore_index=True, sort=False) if frames else pd.DataFrame()
+    latent_table = (
+        pd.concat(frames, ignore_index=True, sort=False) if frames else pd.DataFrame()
+    )
     if not latent_table.empty and not metadata.empty:
-        latent_table = latent_table.merge(metadata, on=["Dataset", "Sample"], how="left")
+        latent_table = latent_table.merge(
+            metadata, on=["Dataset", "Sample"], how="left"
+        )
     return latent_table
 
 
-
-
 def _loss_to_float_list(loss: object) -> list[float]:
-    """Convert backend loss output to a list of floats when possible."""
+    """Convert backend loss output to a list of floats when possible.
+
+    Parameters
+    ----------
+    loss : object
+        Loss history returned by the latent backend.
+
+    Returns
+    -------
+    list[float]
+        List containing the generated values in deterministic order.
+    """
     if isinstance(loss, (list, tuple, np.ndarray, pd.Series)):
         values = []
         for value in list(loss):
@@ -1096,17 +1664,38 @@ def _fit_clipn_with_training_policy(
     fit_method: str,
     train_x: Mapping[int, np.ndarray],
     train_y: Mapping[int, np.ndarray],
-    config: ClipnAdapterConfig,
+    config: LatentAdapterConfig,
     logger: Optional[logging.Logger] = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Fit the backend using fixed epochs or conservative loss-plateau stopping.
 
-    Most CLIPn backends expose only a ``fit(X, y, lr, epochs)`` hook and do not
-    provide a validation callback. CPATK therefore uses fixed epochs by default.
-    If early stopping is enabled, it trains the same model in short chunks and
-    stops when the reported training loss has not improved by ``min_delta`` for
-    ``patience`` reported loss rows. This is not a validation-loss guarantee;
-    the report states that clearly.
+            Most CLIPn backends expose only a ``fit(X, y, lr, epochs)`` hook and do not
+            provide a validation callback. CPATK therefore uses fixed epochs by default.
+            If early stopping is enabled, it trains the same model in short chunks and
+            stops when the reported training loss has not improved by ``min_delta`` for
+            ``patience`` reported loss rows. This is not a validation-loss guarantee;
+            the report states that clearly.
+
+    Parameters
+    ----------
+    model : object
+        Fitted model or encoder used for prediction or transformation.
+    fit_method : str
+        Training method exposed by the selected external backend.
+    train_x : Mapping[int, np.ndarray]
+        Mapping of dataset names to training feature matrices.
+    train_y : Mapping[int, np.ndarray]
+        Mapping of dataset names to encoded training labels.
+    config : LatentAdapterConfig
+        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    tuple[pd.DataFrame, pd.DataFrame]
+        Tuple containing, in order, the loss table, and the training summary.
     """
     fit = getattr(model, fit_method)
     requested_epochs = int(max(config.epochs, 1))
@@ -1162,7 +1751,13 @@ def _fit_clipn_with_training_policy(
                 continue
             for value in loss_values:
                 reported_epoch += 1
-                records.append({"epoch": reported_epoch, "loss": float(value), "fit_call": fit_call})
+                records.append(
+                    {
+                        "epoch": reported_epoch,
+                        "loss": float(value),
+                        "fit_call": fit_call,
+                    }
+                )
                 if np.isfinite(value) and (best_loss - float(value)) > min_delta:
                     best_loss = float(value)
                     best_epoch = reported_epoch
@@ -1178,7 +1773,9 @@ def _fit_clipn_with_training_policy(
         if best_epoch is not None:
             summary["best_epoch"] = int(best_epoch)
             summary["best_loss"] = float(best_loss)
-    loss_table = pd.DataFrame.from_records(records, columns=["epoch", "loss", "fit_call"])
+    loss_table = pd.DataFrame.from_records(
+        records, columns=["epoch", "loss", "fit_call"]
+    )
     if not loss_table.empty and "loss" in loss_table.columns:
         losses = pd.to_numeric(loss_table["loss"], errors="coerce").dropna()
         summary["reported_loss_rows"] = int(loss_table.shape[0])
@@ -1191,20 +1788,32 @@ def _fit_clipn_with_training_policy(
     return loss_table, training_summary
 
 
-
 def _native_config_from_clipn_config(
     *,
-    config: ClipnAdapterConfig,
+    config: LatentAdapterConfig,
     heldout_positive_values: Optional[Sequence[str]] = None,
 ) -> NativeContrastiveConfig:
-    """Translate the shared adapter config into native contrastive config."""
+    """Translate the shared adapter config into native contrastive config.
+
+    Parameters
+    ----------
+    config : LatentAdapterConfig
+        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+    heldout_positive_values : Optional[Sequence[str]]
+        Labels reserved from model fitting and used for external validation.
+
+    Returns
+    -------
+    NativeContrastiveConfig
+        Object of type ``NativeContrastiveConfig`` representing the output of ``NativeContrastiveConfig``.
+    """
     return NativeContrastiveConfig(
         latent_dim=int(config.latent_dim),
         hidden_dims=list(config.native_hidden_dims),
         activation=str(config.native_activation),
         normalisation=str(config.native_normalisation),
         dropout=float(config.native_dropout),
-        learning_rate=float(config.learning_rate),
+        learning_rate=float(config.native_learning_rate),
         weight_decay=float(config.native_weight_decay),
         epochs=int(config.epochs),
         batch_size=int(config.native_batch_size),
@@ -1216,7 +1825,8 @@ def _native_config_from_clipn_config(
         eval_batches=int(config.native_eval_batches),
         steps_per_epoch=(
             None
-            if config.native_steps_per_epoch is None or int(config.native_steps_per_epoch) <= 0
+            if config.native_steps_per_epoch is None
+            or int(config.native_steps_per_epoch) <= 0
             else int(config.native_steps_per_epoch)
         ),
         random_state=int(config.random_state),
@@ -1225,8 +1835,21 @@ def _native_config_from_clipn_config(
         normalise_latent=bool(config.normalise_latent),
         encode_chunk_size=int(config.native_encode_chunk_size),
         n_threads=int(config.n_threads),
-        heldout_positive_values=[str(value) for value in (heldout_positive_values or [])],
-        ignored_positive_values=[str(value) for value in config.native_ignore_positive_values],
+        domain_column=(
+            str(config.native_domain_column) if config.native_domain_column else None
+        ),
+        cross_domain_positive_fraction=float(
+            config.native_cross_domain_positive_fraction
+        ),
+        feature_dropout_fraction=float(config.native_feature_dropout_fraction),
+        gaussian_noise_std=float(config.native_gaussian_noise_std),
+        domain_aware_validation=bool(config.native_domain_aware_validation),
+        heldout_positive_values=[
+            str(value) for value in (heldout_positive_values or [])
+        ],
+        ignored_positive_values=[
+            str(value) for value in config.native_ignore_positive_values
+        ],
     )
 
 
@@ -1234,10 +1857,28 @@ def fit_cpatk_contrastive_backend(
     *,
     cleaned: Mapping[str, pd.DataFrame],
     metadata: pd.DataFrame,
-    config: ClipnAdapterConfig,
+    config: LatentAdapterConfig,
     logger: Optional[logging.Logger] = None,
 ) -> tuple[pd.DataFrame, object, pd.DataFrame, pd.DataFrame, dict[str, pd.DataFrame]]:
-    """Fit the CPATK-native contrastive backend and return adapter-shaped output."""
+    """Fit the CPATK-native contrastive backend and return adapter-shaped output.
+
+    Parameters
+    ----------
+    cleaned : Mapping[str, pd.DataFrame]
+        Mapping of dataset names to cleaned, feature-aligned profile matrices.
+    metadata : pd.DataFrame
+        Metadata table aligned to the feature matrix rows.
+    config : LatentAdapterConfig
+        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    tuple[pd.DataFrame, object, pd.DataFrame, pd.DataFrame, dict[str, pd.DataFrame]]
+        Tuple containing, in order, the latent-profile table, the fitted model, the training loss, the training summary, and the extra tables.
+    """
     native_config = _native_config_from_clipn_config(config=config)
     result = fit_native_contrastive_backend(
         cleaned=cleaned,
@@ -1246,9 +1887,15 @@ def fit_cpatk_contrastive_backend(
         logger=logger,
     )
     extra_tables = {
-        "cpatk_contrastive_positive_label_report": result.positive_label_report,
-        "cpatk_contrastive_split_report": result.split_report,
-        "cpatk_contrastive_backend_status": result.backend_status,
+        "contrastive_learning_positive_label_report": (result.positive_label_report),
+        "contrastive_learning_split_report": result.split_report,
+        "contrastive_learning_validation_to_train_summary": (
+            result.validation_to_train_summary
+        ),
+        "contrastive_learning_validation_to_train_neighbours": (
+            result.validation_to_train_neighbours
+        ),
+        "contrastive_learning_backend_status": result.backend_status,
     }
     return (
         result.latent_table,
@@ -1258,17 +1905,40 @@ def fit_cpatk_contrastive_backend(
         extra_tables,
     )
 
+
 def fit_clipn_backend(
     *,
     cleaned: Mapping[str, pd.DataFrame],
     labels: Mapping[str, np.ndarray],
     metadata: pd.DataFrame,
-    config: ClipnAdapterConfig,
+    config: LatentAdapterConfig,
     logger: Optional[logging.Logger] = None,
 ) -> tuple[pd.DataFrame, object, pd.DataFrame, pd.DataFrame]:
-    """Fit/project a compatible CLIPn backend and return latent table."""
+    """Fit/project a compatible CLIPn backend and return latent table.
+
+    Parameters
+    ----------
+    cleaned : Mapping[str, pd.DataFrame]
+        Mapping of dataset names to cleaned, feature-aligned profile matrices.
+    labels : Mapping[str, np.ndarray]
+        One-dimensional labels aligned to the input rows.
+    metadata : pd.DataFrame
+        Metadata table aligned to the feature matrix rows.
+    config : LatentAdapterConfig
+        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    tuple[pd.DataFrame, object, pd.DataFrame, pd.DataFrame]
+        Tuple containing, in order, the latent-profile table, the fitted model, the loss table, and the training summary.
+    """
     model_class = _resolve_backend_class(config=config)
-    reference_names = config.reference_names if config.mode == "reference_only" else None
+    reference_names = (
+        config.reference_names if config.mode == "reference_only" else None
+    )
     train_x, train_y, train_mapping = _build_indexed_arrays(
         cleaned=cleaned,
         labels=labels,
@@ -1295,7 +1965,9 @@ def fit_clipn_backend(
                     model.model.encoders[new_key] = model.model.encoders[reference_key]
         except Exception as exc:
             if logger is not None:
-                logger.warning("Could not extend CLIPn encoders for projection: %s", exc)
+                logger.warning(
+                    "Could not extend CLIPn encoders for projection: %s", exc
+                )
     latent = _predict_clipn_model(
         model=model,
         data_dict=all_x,
@@ -1315,9 +1987,24 @@ def fit_pca_fallback(
     *,
     cleaned: Mapping[str, pd.DataFrame],
     metadata: pd.DataFrame,
-    config: ClipnAdapterConfig,
+    config: LatentAdapterConfig,
 ) -> tuple[pd.DataFrame, PCA, pd.DataFrame]:
-    """Fit a PCA fallback to produce CLIPn-shaped diagnostic output."""
+    """Fit a PCA fallback to produce backend-neutral diagnostic output.
+
+    Parameters
+    ----------
+    cleaned : Mapping[str, pd.DataFrame]
+        Mapping of dataset names to cleaned, feature-aligned profile matrices.
+    metadata : pd.DataFrame
+        Metadata table aligned to the feature matrix rows.
+    config : LatentAdapterConfig
+        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+
+    Returns
+    -------
+    tuple[pd.DataFrame, PCA, pd.DataFrame]
+        Tuple containing, in order, the latent feature matrix, the fitted model, and the PCA explained-variance table.
+    """
     names = list(cleaned.keys())
     matrix = pd.concat([cleaned[name] for name in names], ignore_index=True, sort=False)
     n_components = min(config.latent_dim, matrix.shape[0], matrix.shape[1])
@@ -1328,13 +2015,17 @@ def fit_pca_fallback(
     start = 0
     for name in names:
         n_rows = cleaned[name].shape[0]
-        frame = pd.DataFrame(values[start:start + n_rows, :])
+        frame = pd.DataFrame(values[start : start + n_rows, :])
         frame.insert(0, "Dataset", name)
         frame.insert(1, "Sample", np.arange(n_rows, dtype=int))
         frames.append(frame)
         start += n_rows
     latent = pd.concat(frames, ignore_index=True, sort=False)
-    latent.columns = ["Dataset", "Sample", *[f"latent_{i + 1}" for i in range(values.shape[1])]]
+    latent.columns = [
+        "Dataset",
+        "Sample",
+        *[f"latent_{i + 1}" for i in range(values.shape[1])],
+    ]
     latent = latent.merge(metadata, on=["Dataset", "Sample"], how="left")
     explained = pd.DataFrame(
         {
@@ -1348,12 +2039,31 @@ def fit_pca_fallback(
 def calculate_latent_diagnostics(
     *,
     latent_table: pd.DataFrame,
-    config: ClipnAdapterConfig,
+    config: LatentAdapterConfig,
 ) -> dict[str, pd.DataFrame]:
-    """Calculate CLIPn latent-space diagnostics."""
-    latent_cols = [column for column in latent_table.columns if str(column).startswith("latent_")]
+    """Calculate backend-neutral latent-space diagnostics.
+
+    Parameters
+    ----------
+    latent_table : pd.DataFrame
+        Table containing latent coordinates and aligned profile metadata.
+    config : LatentAdapterConfig
+        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+
+    Returns
+    -------
+    dict[str, pd.DataFrame]
+        Mapping of named outputs with keys including ``latent_variance``, ``nearest_neighbours``, ``latent_diagnostic_summary``.
+    """
+    latent_cols = [
+        column for column in latent_table.columns if str(column).startswith("latent_")
+    ]
     if not latent_cols or latent_table.shape[0] < 2:
-        return {"latent_diagnostic_status": pd.DataFrame([{"message": "Insufficient latent data."}])}
+        return {
+            "latent_diagnostic_status": pd.DataFrame(
+                [{"message": "Insufficient latent data."}]
+            )
+        }
     X = latent_table[latent_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
     variance = X.var(axis=0, ddof=1).reset_index()
     variance.columns = ["latent_dimension", "variance"]
@@ -1370,7 +2080,9 @@ def calculate_latent_diagnostics(
     distances, indices = nn.kneighbors(X, return_distance=True)
     rows = []
     id_col = config.id_column if config.id_column in latent_table.columns else None
-    label_col = config.label_column if config.label_column in latent_table.columns else None
+    label_col = (
+        config.label_column if config.label_column in latent_table.columns else None
+    )
     for i in range(X.shape[0]):
         rank = 0
         for j, distance in zip(indices[i], distances[i]):
@@ -1392,7 +2104,9 @@ def calculate_latent_diagnostics(
             if label_col:
                 row["Query_label"] = latent_table.iloc[i].get(label_col)
                 row["Neighbour_label"] = latent_table.iloc[j].get(label_col)
-                row["same_label"] = bool(str(row["Query_label"]) == str(row["Neighbour_label"]))
+                row["same_label"] = bool(
+                    str(row["Query_label"]) == str(row["Neighbour_label"])
+                )
             rows.append(row)
             if rank >= k:
                 break
@@ -1400,11 +2114,58 @@ def calculate_latent_diagnostics(
     metrics = []
     if "same_id" in neighbours.columns:
         top1 = neighbours.loc[neighbours["rank"] == 1].copy()
-        metrics.append({"metric": "nearest_neighbour_same_id_rate", "value": float(top1["same_id"].mean())})
+        observed_same_id = float(top1["same_id"].mean())
+        id_values = latent_table[id_col].fillna("missing").astype(str).to_numpy()
+        expected_same_id = expected_random_same_label_rate(labels=id_values)
+        fold_same_id, adjusted_same_id = chance_corrected_rate(
+            observed=observed_same_id,
+            expected=expected_same_id,
+        )
+        mean_topk_same_id = float(neighbours["same_id"].mean())
+        topk_fold_same_id, topk_adjusted_same_id = chance_corrected_rate(
+            observed=mean_topk_same_id,
+            expected=expected_same_id,
+        )
+        metrics.extend(
+            [
+                {
+                    "metric": "nearest_neighbour_same_id_rate",
+                    "value": observed_same_id,
+                },
+                {
+                    "metric": "mean_top_k_same_id_fraction",
+                    "value": mean_topk_same_id,
+                },
+                {
+                    "metric": "random_expected_same_id_rate",
+                    "value": expected_same_id,
+                },
+                {
+                    "metric": "same_id_retrieval_fold_over_random",
+                    "value": fold_same_id,
+                },
+                {
+                    "metric": "same_id_retrieval_chance_adjusted_rate",
+                    "value": adjusted_same_id,
+                },
+                {
+                    "metric": "mean_top_k_same_id_fold_over_random",
+                    "value": topk_fold_same_id,
+                },
+                {
+                    "metric": "mean_top_k_same_id_chance_adjusted_rate",
+                    "value": topk_adjusted_same_id,
+                },
+            ]
+        )
         ignored_values = normalise_positive_value_set(
             values=getattr(config, "native_ignore_positive_values", [])
         )
-        if ignored_values and "Query_id" in top1.columns and "Neighbour_id" in top1.columns:
+        if (
+            ignored_values
+            and "Query_id" in top1.columns
+            and "Neighbour_id" in top1.columns
+        ):
             query_not_ignored = ~top1["Query_id"].map(
                 lambda value: normalise_positive_value(value=value) in ignored_values
             )
@@ -1413,11 +2174,34 @@ def calculate_latent_diagnostics(
             )
             real_mask = query_not_ignored & neighbour_not_ignored
             if bool(real_mask.any()):
-                metrics.append(
-                    {
-                        "metric": "nearest_neighbour_same_id_rate_non_ignored",
-                        "value": float(top1.loc[real_mask, "same_id"].mean()),
-                    }
+                non_ignored_observed = float(top1.loc[real_mask, "same_id"].mean())
+                non_ignored_ids = top1.loc[real_mask, "Query_id"].astype(str).to_numpy()
+                non_ignored_expected = expected_random_same_label_rate(
+                    labels=non_ignored_ids
+                )
+                non_ignored_fold, non_ignored_adjusted = chance_corrected_rate(
+                    observed=non_ignored_observed,
+                    expected=non_ignored_expected,
+                )
+                metrics.extend(
+                    [
+                        {
+                            "metric": "nearest_neighbour_same_id_rate_non_ignored",
+                            "value": non_ignored_observed,
+                        },
+                        {
+                            "metric": "random_expected_same_id_rate_non_ignored",
+                            "value": non_ignored_expected,
+                        },
+                        {
+                            "metric": "same_id_retrieval_fold_over_random_non_ignored",
+                            "value": non_ignored_fold,
+                        },
+                        {
+                            "metric": "same_id_retrieval_chance_adjusted_rate_non_ignored",
+                            "value": non_ignored_adjusted,
+                        },
+                    ]
                 )
                 metrics.append(
                     {
@@ -1426,10 +2210,108 @@ def calculate_latent_diagnostics(
                     }
                 )
     if "same_label" in neighbours.columns:
-        metrics.append({"metric": "nearest_neighbour_same_label_rate", "value": float(neighbours.loc[neighbours["rank"] == 1, "same_label"].mean())})
+        metrics.append(
+            {
+                "metric": "nearest_neighbour_same_label_rate",
+                "value": float(
+                    neighbours.loc[neighbours["rank"] == 1, "same_label"].mean()
+                ),
+            }
+        )
     if "Dataset" in latent_table.columns and latent_table["Dataset"].nunique() > 1:
-        same_dataset = neighbours["Query_Dataset"].astype(str) == neighbours["Neighbour_Dataset"].astype(str)
-        metrics.append({"metric": "same_dataset_neighbour_rate", "value": float(same_dataset.mean())})
+        top1_dataset = neighbours.loc[neighbours["rank"] == 1].copy()
+        same_dataset = top1_dataset["Query_Dataset"].astype(str) == top1_dataset[
+            "Neighbour_Dataset"
+        ].astype(str)
+        dataset_values = (
+            latent_table["Dataset"].fillna("missing").astype(str).to_numpy()
+        )
+        expected_same_dataset = expected_random_same_label_rate(labels=dataset_values)
+        dataset_fold, dataset_adjusted = chance_corrected_rate(
+            observed=float(same_dataset.mean()),
+            expected=expected_same_dataset,
+        )
+        metrics.extend(
+            [
+                {
+                    "metric": "same_dataset_neighbour_rate",
+                    "value": float(same_dataset.mean()),
+                },
+                {
+                    "metric": "random_expected_same_dataset_rate",
+                    "value": expected_same_dataset,
+                },
+                {
+                    "metric": "same_dataset_retrieval_fold_over_random",
+                    "value": dataset_fold,
+                },
+                {
+                    "metric": "same_dataset_retrieval_chance_adjusted_rate",
+                    "value": dataset_adjusted,
+                },
+            ]
+        )
+        cross_dataset = (
+            neighbours.loc[
+                neighbours["Query_Dataset"].astype(str)
+                != neighbours["Neighbour_Dataset"].astype(str)
+            ]
+            .sort_values(["query_index", "rank"])
+            .drop_duplicates("query_index")
+        )
+        if id_col and not cross_dataset.empty and "same_id" in cross_dataset.columns:
+            cross_dataset_observed = float(cross_dataset["same_id"].mean())
+            expected_values = []
+            id_series = latent_table[id_col].fillna("missing").astype(str)
+            dataset_series = latent_table["Dataset"].fillna("missing").astype(str)
+            for _, row in cross_dataset.iterrows():
+                query_index = int(row["query_index"])
+                query_dataset = dataset_series.iloc[query_index]
+                query_id = id_series.iloc[query_index]
+                candidate_mask = dataset_series.ne(query_dataset)
+                n_candidates = int(candidate_mask.sum())
+                if n_candidates > 0:
+                    expected_values.append(
+                        float(
+                            (id_series.loc[candidate_mask] == query_id).sum()
+                            / n_candidates
+                        )
+                    )
+            cross_dataset_expected = (
+                float(np.mean(expected_values)) if expected_values else float("nan")
+            )
+            cross_dataset_fold, cross_dataset_adjusted = chance_corrected_rate(
+                observed=cross_dataset_observed,
+                expected=cross_dataset_expected,
+            )
+            metrics.extend(
+                [
+                    {
+                        "metric": "cross_dataset_nearest_neighbour_same_id_rate",
+                        "value": cross_dataset_observed,
+                    },
+                    {
+                        "metric": "cross_dataset_random_expected_same_id_rate",
+                        "value": cross_dataset_expected,
+                    },
+                    {
+                        "metric": "cross_dataset_same_id_fold_over_random",
+                        "value": cross_dataset_fold,
+                    },
+                    {
+                        "metric": "cross_dataset_same_id_chance_adjusted_rate",
+                        "value": cross_dataset_adjusted,
+                    },
+                    {
+                        "metric": "n_queries_with_cross_dataset_neighbour_in_top_k",
+                        "value": float(cross_dataset.shape[0]),
+                    },
+                    {
+                        "metric": "fraction_queries_with_cross_dataset_neighbour_in_top_k",
+                        "value": float(cross_dataset.shape[0] / max(1, X.shape[0])),
+                    },
+                ]
+            )
     for col in [config.label_column, "Dataset"]:
         if col in latent_table.columns and latent_table[col].nunique(dropna=True) >= 2:
             labels = latent_table[col].fillna("NA").astype(str)
@@ -1437,7 +2319,9 @@ def calculate_latent_diagnostics(
                 try:
                     require_sklearn_stack(purpose="latent diagnostics")
                     score = silhouette_score(X, labels, metric=config.distance_metric)
-                    metrics.append({"metric": f"silhouette_{col}", "value": float(score)})
+                    metrics.append(
+                        {"metric": f"silhouette_{col}", "value": float(score)}
+                    )
                 except Exception:
                     pass
     summary = pd.DataFrame.from_records(metrics)
@@ -1451,14 +2335,28 @@ def calculate_latent_diagnostics(
 def diagnose_latent_space_quality(
     *,
     diagnostic_summary: pd.DataFrame,
-    config: ClipnAdapterConfig,
+    config: LatentAdapterConfig,
     backend_module: str,
 ) -> pd.DataFrame:
     """Create interpretation warnings for latent-space diagnostics.
 
-    These warnings are deliberately conservative.  They are not used to fail
-    a run; they tell users when the latent embedding should be treated as a
-    technical visualisation rather than strong biological evidence.
+            These warnings are deliberately conservative.  They are not used to fail
+            a run; they tell users when the latent embedding should be treated as a
+            technical visualisation rather than strong biological evidence.
+
+    Parameters
+    ----------
+    diagnostic_summary : pd.DataFrame
+        Table containing latent-space quality and leakage diagnostics.
+    config : LatentAdapterConfig
+        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+    backend_module : str
+        Importable Python module implementing the selected latent backend.
+
+    Returns
+    -------
+    pd.DataFrame
+        Data frame containing interpretation warnings for latent-space diagnostics.
     """
     if diagnostic_summary is None or diagnostic_summary.empty:
         return pd.DataFrame.from_records(
@@ -1474,12 +2372,18 @@ def diagnose_latent_space_quality(
     values = {
         str(row["metric"]): float(row["value"])
         for _, row in diagnostic_summary.iterrows()
-        if "metric" in diagnostic_summary.columns and "value" in diagnostic_summary.columns
+        if "metric" in diagnostic_summary.columns
+        and "value" in diagnostic_summary.columns
         and pd.notna(row.get("value"))
     }
     records = []
     same_id_rate = values.get("nearest_neighbour_same_id_rate")
-    if same_id_rate is not None and same_id_rate < 0.25:
+    same_id_fold = values.get("same_id_retrieval_fold_over_random")
+    if (
+        same_id_rate is not None
+        and same_id_rate < 0.25
+        and (same_id_fold is None or same_id_fold < 3.0)
+    ):
         records.append(
             {
                 "backend_module": backend_module,
@@ -1488,6 +2392,24 @@ def diagnose_latent_space_quality(
                 "message": (
                     "Nearest-neighbour retrieval of the same compound/id is low. "
                     "Use the latent embedding cautiously and prioritise classical CPATK diagnostics."
+                ),
+            }
+        )
+    if (
+        same_id_rate is not None
+        and same_id_rate < 0.25
+        and same_id_fold is not None
+        and same_id_fold >= 3.0
+    ):
+        records.append(
+            {
+                "backend_module": backend_module,
+                "severity": "info",
+                "diagnostic": "low_absolute_but_enriched_same_id_retrieval",
+                "message": (
+                    "Absolute same-ID retrieval is low because the label space is large, "
+                    f"but retrieval is {same_id_fold:.2f}-fold above random expectation. "
+                    "Interpret both the absolute and chance-normalised metrics."
                 ),
             }
         )
@@ -1547,16 +2469,26 @@ def diagnose_latent_space_quality(
     return pd.DataFrame.from_records(records)
 
 
-
-
-def diagnose_feature_alignment_quality(*, feature_summary: pd.DataFrame) -> pd.DataFrame:
+def diagnose_feature_alignment_quality(
+    *, feature_summary: pd.DataFrame
+) -> pd.DataFrame:
     """Warn when shared-feature alignment suggests missing compartments/blocks.
 
-    The native contrastive backend can be useful under ordinary batch effects,
-    but the v0.2.31 synthetic validation showed that source-linked missing
-    compartments are a serious failure mode. This diagnostic flags cases where
-    the shared feature intersection is a small fraction of the feature union or
-    where one dataset contributes many fewer candidate features than another.
+            The native contrastive backend can be useful under ordinary batch effects,
+            but the v0.2.31 synthetic validation showed that source-linked missing
+            compartments are a serious failure mode. This diagnostic flags cases where
+            the shared feature intersection is a small fraction of the feature union or
+            where one dataset contributes many fewer candidate features than another.
+
+    Parameters
+    ----------
+    feature_summary : pd.DataFrame
+        Table summarising feature presence and alignment across datasets.
+
+    Returns
+    -------
+    pd.DataFrame
+        Diagnostic table describing shared-feature retention, source-specific feature loss, and warnings consistent with missing compartments or feature blocks.
     """
     if feature_summary is None or feature_summary.empty:
         return pd.DataFrame.from_records(
@@ -1573,12 +2505,30 @@ def diagnose_feature_alignment_quality(*, feature_summary: pd.DataFrame) -> pd.D
     for column in ["n_candidate_features", "n_shared_features", "n_missing_from_union"]:
         if column in frame.columns:
             frame[column] = pd.to_numeric(frame[column], errors="coerce")
-    if {"n_candidate_features", "n_shared_features", "n_missing_from_union"}.issubset(frame.columns):
+    if {"n_candidate_features", "n_shared_features", "n_missing_from_union"}.issubset(
+        frame.columns
+    ):
         union_estimates = frame["n_candidate_features"] + frame["n_missing_from_union"]
-        union_size = float(np.nanmax(union_estimates)) if not union_estimates.empty else float("nan")
-        shared_size = float(np.nanmax(frame["n_shared_features"])) if "n_shared_features" in frame.columns else float("nan")
-        retained_fraction = shared_size / union_size if np.isfinite(union_size) and union_size > 0 else float("nan")
-        max_missing_fraction = float(np.nanmax(frame["n_missing_from_union"] / union_estimates.replace(0, np.nan)))
+        union_size = (
+            float(np.nanmax(union_estimates))
+            if not union_estimates.empty
+            else float("nan")
+        )
+        shared_size = (
+            float(np.nanmax(frame["n_shared_features"]))
+            if "n_shared_features" in frame.columns
+            else float("nan")
+        )
+        retained_fraction = (
+            shared_size / union_size
+            if np.isfinite(union_size) and union_size > 0
+            else float("nan")
+        )
+        max_missing_fraction = float(
+            np.nanmax(
+                frame["n_missing_from_union"] / union_estimates.replace(0, np.nan)
+            )
+        )
         if np.isfinite(retained_fraction) and retained_fraction < 0.70:
             records.append(
                 {
@@ -1613,8 +2563,20 @@ def diagnose_feature_alignment_quality(*, feature_summary: pd.DataFrame) -> pd.D
         )
     return pd.DataFrame.from_records(records)
 
-def make_latent_backend_policy_table(*, config: ClipnAdapterConfig) -> pd.DataFrame:
-    """Return a one-row table explaining the latent backend selection policy."""
+
+def make_latent_backend_policy_table(*, config: LatentAdapterConfig) -> pd.DataFrame:
+    """Return a one-row table explaining the latent backend selection policy.
+
+    Parameters
+    ----------
+    config : LatentAdapterConfig
+        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+
+    Returns
+    -------
+    pd.DataFrame
+        Data frame containing a one-row table explaining the latent backend selection policy.
+    """
     backend = str(config.backend_module)
     is_native = backend.lower() in {"cpatk_contrastive", "native_contrastive"}
     return pd.DataFrame.from_records(
@@ -1638,19 +2600,48 @@ def write_latent_plots(
     *,
     latent_table: pd.DataFrame,
     output_dir: Path,
-    config: ClipnAdapterConfig,
+    config: LatentAdapterConfig,
     logger: Optional[logging.Logger] = None,
 ) -> list[Path]:
-    """Write PCA/UMAP-like plots from latent dimensions."""
-    latent_cols = [column for column in latent_table.columns if str(column).startswith("latent_")]
+    """Write PCA/UMAP-like plots from latent dimensions.
+
+    Parameters
+    ----------
+    latent_table : pd.DataFrame
+        Table containing latent coordinates and aligned profile metadata.
+    output_dir : Path
+        Directory where generated tables, plots, logs, and audit files are
+        written.
+    config : LatentAdapterConfig
+        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    list[Path]
+        List containing the generated values in deterministic order.
+    """
+    latent_cols = [
+        column for column in latent_table.columns if str(column).startswith("latent_")
+    ]
     if len(latent_cols) < 2:
         return []
     plot_dir = output_dir / "plots"
     plot_dir.mkdir(parents=True, exist_ok=True)
+    namespace = latent_backend_namespace(backend_module=config.backend_module)
+    display_name = (
+        "CPATK contrastive learning"
+        if namespace == "contrastive_learning"
+        else "External CLIPn"
+    )
     X = latent_table[latent_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
     metadata = latent_table.drop(columns=latent_cols, errors="ignore")
     written: list[Path] = []
-    pca_scores, explained = run_pca(features=X, n_components=min(2, X.shape[1]), random_state=config.random_state)
+    pca_scores, explained = run_pca(
+        features=X, n_components=min(2, X.shape[1]), random_state=config.random_state
+    )
     pca_scores = pca_scores.rename(columns={"PC1": "x", "PC2": "y"})
     if {"x", "y"}.issubset(pca_scores.columns):
         written.extend(
@@ -1659,27 +2650,40 @@ def write_latent_plots(
                 metadata=metadata,
                 x_column="x",
                 y_column="y",
-                colour_column=config.label_column if config.label_column in metadata.columns else "Dataset",
-                output_path_base=plot_dir / "clipn_latent_pca",
-                title="CLIPn latent PCA",
+                colour_column=config.label_column
+                if config.label_column in metadata.columns
+                else "Dataset",
+                output_path_base=plot_dir / f"{namespace}_latent_pca",
+                title=f"{display_name} latent PCA",
                 logger=logger,
             )
         )
     plot_pca_variance(
         explained_variance=explained,
-        output_path_base=plot_dir / "clipn_latent_pca_variance",
+        output_path_base=plot_dir / f"{namespace}_latent_pca_variance",
         logger=logger,
     )
-    written.extend([plot_dir / "clipn_latent_pca_variance.pdf", plot_dir / "clipn_latent_pca_variance.svg"])
+    written.extend(
+        [
+            plot_dir / f"{namespace}_latent_pca_variance.pdf",
+            plot_dir / f"{namespace}_latent_pca_variance.svg",
+        ]
+    )
     # UMAP can be expensive on first import because it may trigger numba/JIT
     # compilation.  For very small smoke-test-sized data, a second PCA embedding
     # is more useful and avoids slow optional dependency startup.
     if X.shape[0] >= 10:
-        embedding = run_umap_or_pca(features=X, logger=logger, random_state=config.random_state)
-        embedding_label = "CLIPn latent UMAP/PCA"
+        embedding = run_umap_or_pca(
+            features=X, logger=logger, random_state=config.random_state
+        )
+        embedding_label = f"{display_name} latent UMAP/PCA"
     else:
-        embedding, _ = run_pca(features=X, n_components=min(2, X.shape[1]), random_state=config.random_state)
-        embedding_label = "CLIPn latent PCA smoke-test embedding"
+        embedding, _ = run_pca(
+            features=X,
+            n_components=min(2, X.shape[1]),
+            random_state=config.random_state,
+        )
+        embedding_label = f"{display_name} latent PCA smoke-test embedding"
     x_col, y_col = embedding.columns[:2]
     written.extend(
         plot_embedding(
@@ -1687,8 +2691,10 @@ def write_latent_plots(
             metadata=metadata,
             x_column=x_col,
             y_column=y_col,
-            colour_column=config.label_column if config.label_column in metadata.columns else "Dataset",
-            output_path_base=plot_dir / "clipn_latent_umap_or_pca",
+            colour_column=config.label_column
+            if config.label_column in metadata.columns
+            else "Dataset",
+            output_path_base=plot_dir / f"{namespace}_latent_umap_or_pca",
             title=embedding_label,
             logger=logger,
         )
@@ -1701,21 +2707,37 @@ def write_latent_plots(
             metadata=metadata,
             x_column=x_col,
             y_column=y_col,
-            colour_column=config.label_column if config.label_column in metadata.columns else "Dataset",
-            output_path=plot_dir / "clipn_latent_interactive.html",
-            title="Interactive CLIPn latent embedding",
+            colour_column=config.label_column
+            if config.label_column in metadata.columns
+            else "Dataset",
+            output_path=plot_dir / f"{namespace}_latent_interactive.html",
+            title=f"Interactive {display_name} latent embedding",
             logger=logger,
         )
         written.append(html_path)
     except Exception as exc:
         if logger is not None:
-            logger.warning("Interactive CLIPn embedding failed: %s", exc)
+            logger.warning("Interactive latent embedding failed: %s", exc)
     return [path for path in written if Path(path).exists()]
 
 
+def diagnose_training_curve(
+    *, loss_table: pd.DataFrame, backend_module: str
+) -> pd.DataFrame:
+    """Return warning rows for suspicious latent-backend training curves.
 
-def diagnose_training_curve(*, loss_table: pd.DataFrame, backend_module: str) -> pd.DataFrame:
-    """Return warning rows for suspicious latent-backend training curves."""
+    Parameters
+    ----------
+    loss_table : pd.DataFrame
+        Training-loss history with one row per recorded optimisation interval.
+    backend_module : str
+        Importable Python module implementing the selected latent backend.
+
+    Returns
+    -------
+    pd.DataFrame
+        Data frame containing warning rows for suspicious latent-backend training curves.
+    """
     if loss_table is None or loss_table.empty:
         return pd.DataFrame.from_records(
             [
@@ -1727,7 +2749,11 @@ def diagnose_training_curve(*, loss_table: pd.DataFrame, backend_module: str) ->
                 }
             ]
         )
-    loss_columns = [column for column in ["loss", "train_loss", "monitor_loss"] if column in loss_table.columns]
+    loss_columns = [
+        column
+        for column in ["loss", "train_loss", "monitor_loss"]
+        if column in loss_table.columns
+    ]
     if not loss_columns:
         return pd.DataFrame.from_records(
             [
@@ -1772,9 +2798,24 @@ def diagnose_training_curve(*, loss_table: pd.DataFrame, backend_module: str) ->
     return pd.DataFrame.from_records(records)
 
 
+def _first_present_column(
+    *, table: pd.DataFrame, candidates: Sequence[str]
+) -> Optional[str]:
+    """Return the first candidate column present in a table.
 
-def _first_present_column(*, table: pd.DataFrame, candidates: Sequence[str]) -> Optional[str]:
-    """Return the first candidate column present in a table."""
+    Parameters
+    ----------
+    table : pd.DataFrame
+        Input table used by the operation.
+    candidates : Sequence[str]
+        Ordered candidate values examined by the function.
+
+    Returns
+    -------
+    Optional[str]
+        Resolved result, or None when no valid result is available under the
+        documented conditions.
+    """
     for column in candidates:
         if column in table.columns:
             return str(column)
@@ -1782,7 +2823,18 @@ def _first_present_column(*, table: pd.DataFrame, candidates: Sequence[str]) -> 
 
 
 def _safe_boolean_rate(values: pd.Series) -> float:
-    """Return the mean of a boolean series, or NaN when unavailable."""
+    """Return the mean of a boolean series, or NaN when unavailable.
+
+    Parameters
+    ----------
+    values : pd.Series
+        Input values to transform, compare, or encode.
+
+    Returns
+    -------
+    float
+        Floating-point value representing the output of ``mean``.
+    """
     if values is None or values.empty:
         return float("nan")
     return float(values.astype(bool).mean())
@@ -1800,16 +2852,42 @@ def calculate_compound_holdout_embedding_metrics(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Evaluate a latent table from a whole-compound holdout fit.
 
-    Whole-compound holdout asks a stricter question than ordinary row-level
-    validation. The held-out compounds are excluded from supervised training,
-    then encoded by the trained model. Because those compound labels are absent
-    from the training set, same-compound retrieval against the training set is
-    impossible. Instead this function reports whether held-out replicates still
-    cohere with one another, and whether held-out profiles retrieve similar
-    labels/classes from the training set when such labels are available.
+            Whole-compound holdout asks a stricter question than ordinary row-level
+            validation. The held-out compounds are excluded from supervised training,
+            then encoded by the trained model. Because those compound labels are absent
+            from the training set, same-compound retrieval against the training set is
+            impossible. Instead this function reports whether held-out replicates still
+            cohere with one another, and whether held-out profiles retrieve similar
+            labels/classes from the training set when such labels are available.
+
+    Parameters
+    ----------
+    latent_table : pd.DataFrame
+        Table containing latent coordinates and aligned profile metadata.
+    holdout_values : Sequence[str]
+        Values used to define or configure holdout.
+    holdout_column : str
+        Name of the column containing holdout.
+    label_column : str
+        Column containing the class or biological labels used by the
+        analysis.
+    distance_metric : str
+        Metric used to quantify distance.
+    threads : int
+        Number of CPU threads made available to supported numerical
+        operations.
+    repeat_index : int
+        Zero-based or one-based identifier of the validation repeat.
+
+    Returns
+    -------
+    tuple[pd.DataFrame, pd.DataFrame]
+        Tuple containing, in order, the data frame built from the record table, and the nearest-neighbour table.
     """
     require_sklearn_stack(purpose="compound-holdout latent validation")
-    latent_columns = [column for column in latent_table.columns if str(column).startswith("latent_")]
+    latent_columns = [
+        column for column in latent_table.columns if str(column).startswith("latent_")
+    ]
     if not latent_columns:
         return (
             pd.DataFrame.from_records(
@@ -1844,14 +2922,36 @@ def calculate_compound_holdout_embedding_metrics(
     train_mask = ~holdout_mask
     batch_column = _first_present_column(
         table=latent_table,
-        candidates=["Metadata_Plate", "Plate_Metadata", "synthetic_batch", "Batch", "Dataset"],
+        candidates=[
+            "Metadata_Plate",
+            "Plate_Metadata",
+            "synthetic_batch",
+            "Batch",
+            "Dataset",
+        ],
     )
     label_column = label_column if label_column in latent_table.columns else ""
-    X = latent_table.loc[:, latent_columns].apply(pd.to_numeric, errors="coerce").fillna(0.0)
+    X = (
+        latent_table.loc[:, latent_columns]
+        .apply(pd.to_numeric, errors="coerce")
+        .fillna(0.0)
+    )
     records = [
-        {"repeat": int(repeat_index), "metric": "n_holdout_groups", "value": float(len(holdout_set))},
-        {"repeat": int(repeat_index), "metric": "n_holdout_rows", "value": float(holdout_mask.sum())},
-        {"repeat": int(repeat_index), "metric": "n_training_rows", "value": float(train_mask.sum())},
+        {
+            "repeat": int(repeat_index),
+            "metric": "n_holdout_groups",
+            "value": float(len(holdout_set)),
+        },
+        {
+            "repeat": int(repeat_index),
+            "metric": "n_holdout_rows",
+            "value": float(holdout_mask.sum()),
+        },
+        {
+            "repeat": int(repeat_index),
+            "metric": "n_training_rows",
+            "value": float(train_mask.sum()),
+        },
     ]
     neighbour_rows = []
     if int(holdout_mask.sum()) >= 3:
@@ -1862,7 +2962,9 @@ def calculate_compound_holdout_embedding_metrics(
             n_jobs=max(1, int(threads)),
         )
         nn_model.fit(X.iloc[holdout_indices, :])
-        distances, local_indices = nn_model.kneighbors(X.iloc[holdout_indices, :], return_distance=True)
+        distances, local_indices = nn_model.kneighbors(
+            X.iloc[holdout_indices, :], return_distance=True
+        )
         rows = []
         for query_pos, query_index in enumerate(holdout_indices):
             neighbour_index = int(holdout_indices[int(local_indices[query_pos, 1])])
@@ -1872,46 +2974,95 @@ def calculate_compound_holdout_embedding_metrics(
                 "query_index": int(query_index),
                 "neighbour_index": neighbour_index,
                 "distance": float(distances[query_pos, 1]),
-                "Query_holdout_group": latent_table.iloc[query_index].get(holdout_column),
-                "Neighbour_holdout_group": latent_table.iloc[neighbour_index].get(holdout_column),
+                "Query_holdout_group": latent_table.iloc[query_index].get(
+                    holdout_column
+                ),
+                "Neighbour_holdout_group": latent_table.iloc[neighbour_index].get(
+                    holdout_column
+                ),
             }
-            row["same_holdout_group"] = bool(str(row["Query_holdout_group"]) == str(row["Neighbour_holdout_group"]))
+            row["same_holdout_group"] = bool(
+                str(row["Query_holdout_group"]) == str(row["Neighbour_holdout_group"])
+            )
             if label_column:
                 row["Query_label"] = latent_table.iloc[query_index].get(label_column)
-                row["Neighbour_label"] = latent_table.iloc[neighbour_index].get(label_column)
-                row["same_label"] = bool(str(row["Query_label"]) == str(row["Neighbour_label"]))
+                row["Neighbour_label"] = latent_table.iloc[neighbour_index].get(
+                    label_column
+                )
+                row["same_label"] = bool(
+                    str(row["Query_label"]) == str(row["Neighbour_label"])
+                )
             if "Dataset" in latent_table.columns:
                 row["Query_Dataset"] = latent_table.iloc[query_index].get("Dataset")
-                row["Neighbour_Dataset"] = latent_table.iloc[neighbour_index].get("Dataset")
-                row["same_dataset"] = bool(str(row["Query_Dataset"]) == str(row["Neighbour_Dataset"]))
+                row["Neighbour_Dataset"] = latent_table.iloc[neighbour_index].get(
+                    "Dataset"
+                )
+                row["same_dataset"] = bool(
+                    str(row["Query_Dataset"]) == str(row["Neighbour_Dataset"])
+                )
             if batch_column:
                 row["Query_batch"] = latent_table.iloc[query_index].get(batch_column)
-                row["Neighbour_batch"] = latent_table.iloc[neighbour_index].get(batch_column)
-                row["same_batch"] = bool(str(row["Query_batch"]) == str(row["Neighbour_batch"]))
+                row["Neighbour_batch"] = latent_table.iloc[neighbour_index].get(
+                    batch_column
+                )
+                row["same_batch"] = bool(
+                    str(row["Query_batch"]) == str(row["Neighbour_batch"])
+                )
             rows.append(row)
         internal = pd.DataFrame.from_records(rows)
         neighbour_rows.append(internal)
+        internal_same_compound = _safe_boolean_rate(
+            internal.get("same_holdout_group", pd.Series(dtype=bool))
+        )
+        internal_expected_compound = expected_random_same_label_rate(
+            labels=group_values.iloc[holdout_indices].to_numpy()
+        )
+        internal_fold, internal_adjusted = chance_corrected_rate(
+            observed=internal_same_compound,
+            expected=internal_expected_compound,
+        )
         records.extend(
             [
                 {
                     "repeat": int(repeat_index),
                     "metric": "heldout_internal_top1_same_compound_rate",
-                    "value": _safe_boolean_rate(internal.get("same_holdout_group", pd.Series(dtype=bool))),
+                    "value": internal_same_compound,
+                },
+                {
+                    "repeat": int(repeat_index),
+                    "metric": "heldout_internal_random_expected_same_compound_rate",
+                    "value": internal_expected_compound,
+                },
+                {
+                    "repeat": int(repeat_index),
+                    "metric": "heldout_internal_same_compound_fold_over_random",
+                    "value": internal_fold,
+                },
+                {
+                    "repeat": int(repeat_index),
+                    "metric": "heldout_internal_same_compound_chance_adjusted_rate",
+                    "value": internal_adjusted,
                 },
                 {
                     "repeat": int(repeat_index),
                     "metric": "heldout_internal_top1_same_label_rate",
-                    "value": _safe_boolean_rate(internal.get("same_label", pd.Series(dtype=bool))),
+                    "value": _safe_boolean_rate(
+                        internal.get("same_label", pd.Series(dtype=bool))
+                    ),
                 },
                 {
                     "repeat": int(repeat_index),
                     "metric": "heldout_internal_top1_same_dataset_rate",
-                    "value": _safe_boolean_rate(internal.get("same_dataset", pd.Series(dtype=bool))),
+                    "value": _safe_boolean_rate(
+                        internal.get("same_dataset", pd.Series(dtype=bool))
+                    ),
                 },
                 {
                     "repeat": int(repeat_index),
                     "metric": "heldout_internal_top1_same_batch_rate",
-                    "value": _safe_boolean_rate(internal.get("same_batch", pd.Series(dtype=bool))),
+                    "value": _safe_boolean_rate(
+                        internal.get("same_batch", pd.Series(dtype=bool))
+                    ),
                 },
             ]
         )
@@ -1933,7 +3084,9 @@ def calculate_compound_holdout_embedding_metrics(
             n_jobs=max(1, int(threads)),
         )
         nn_model.fit(X.iloc[train_indices, :])
-        distances, local_indices = nn_model.kneighbors(X.iloc[holdout_indices, :], return_distance=True)
+        distances, local_indices = nn_model.kneighbors(
+            X.iloc[holdout_indices, :], return_distance=True
+        )
         rows = []
         for query_pos, query_index in enumerate(holdout_indices):
             neighbour_index = int(train_indices[int(local_indices[query_pos, 0])])
@@ -1943,50 +3096,121 @@ def calculate_compound_holdout_embedding_metrics(
                 "query_index": int(query_index),
                 "neighbour_index": neighbour_index,
                 "distance": float(distances[query_pos, 0]),
-                "Query_holdout_group": latent_table.iloc[query_index].get(holdout_column),
-                "Neighbour_holdout_group": latent_table.iloc[neighbour_index].get(holdout_column),
+                "Query_holdout_group": latent_table.iloc[query_index].get(
+                    holdout_column
+                ),
+                "Neighbour_holdout_group": latent_table.iloc[neighbour_index].get(
+                    holdout_column
+                ),
                 "same_holdout_group": False,
             }
             if label_column:
                 row["Query_label"] = latent_table.iloc[query_index].get(label_column)
-                row["Neighbour_label"] = latent_table.iloc[neighbour_index].get(label_column)
-                row["same_label"] = bool(str(row["Query_label"]) == str(row["Neighbour_label"]))
+                row["Neighbour_label"] = latent_table.iloc[neighbour_index].get(
+                    label_column
+                )
+                row["same_label"] = bool(
+                    str(row["Query_label"]) == str(row["Neighbour_label"])
+                )
             if "Dataset" in latent_table.columns:
                 row["Query_Dataset"] = latent_table.iloc[query_index].get("Dataset")
-                row["Neighbour_Dataset"] = latent_table.iloc[neighbour_index].get("Dataset")
-                row["same_dataset"] = bool(str(row["Query_Dataset"]) == str(row["Neighbour_Dataset"]))
+                row["Neighbour_Dataset"] = latent_table.iloc[neighbour_index].get(
+                    "Dataset"
+                )
+                row["same_dataset"] = bool(
+                    str(row["Query_Dataset"]) == str(row["Neighbour_Dataset"])
+                )
             if batch_column:
                 row["Query_batch"] = latent_table.iloc[query_index].get(batch_column)
-                row["Neighbour_batch"] = latent_table.iloc[neighbour_index].get(batch_column)
-                row["same_batch"] = bool(str(row["Query_batch"]) == str(row["Neighbour_batch"]))
+                row["Neighbour_batch"] = latent_table.iloc[neighbour_index].get(
+                    batch_column
+                )
+                row["same_batch"] = bool(
+                    str(row["Query_batch"]) == str(row["Neighbour_batch"])
+                )
             rows.append(row)
         to_train = pd.DataFrame.from_records(rows)
         neighbour_rows.append(to_train)
+        to_train_same_label = _safe_boolean_rate(
+            to_train.get("same_label", pd.Series(dtype=bool))
+        )
+        to_train_expected_label = float("nan")
+        to_train_label_fold = float("nan")
+        to_train_label_adjusted = float("nan")
+        if label_column:
+            candidate_labels = (
+                latent_table.loc[train_mask, label_column].fillna("missing").astype(str)
+            )
+            candidate_counts = candidate_labels.value_counts()
+            query_labels = (
+                latent_table.loc[holdout_mask, label_column]
+                .fillna("missing")
+                .astype(str)
+            )
+            if not query_labels.empty and not candidate_labels.empty:
+                to_train_expected_label = float(
+                    np.mean(
+                        [
+                            candidate_counts.get(value, 0)
+                            / max(1, candidate_labels.shape[0])
+                            for value in query_labels
+                        ]
+                    )
+                )
+                to_train_label_fold, to_train_label_adjusted = chance_corrected_rate(
+                    observed=to_train_same_label,
+                    expected=to_train_expected_label,
+                )
         records.extend(
             [
                 {
                     "repeat": int(repeat_index),
                     "metric": "heldout_to_train_top1_same_label_rate",
-                    "value": _safe_boolean_rate(to_train.get("same_label", pd.Series(dtype=bool))),
+                    "value": to_train_same_label,
+                },
+                {
+                    "repeat": int(repeat_index),
+                    "metric": "heldout_to_train_random_expected_same_label_rate",
+                    "value": to_train_expected_label,
+                },
+                {
+                    "repeat": int(repeat_index),
+                    "metric": "heldout_to_train_same_label_fold_over_random",
+                    "value": to_train_label_fold,
+                },
+                {
+                    "repeat": int(repeat_index),
+                    "metric": "heldout_to_train_same_label_chance_adjusted_rate",
+                    "value": to_train_label_adjusted,
                 },
                 {
                     "repeat": int(repeat_index),
                     "metric": "heldout_to_train_top1_same_dataset_rate",
-                    "value": _safe_boolean_rate(to_train.get("same_dataset", pd.Series(dtype=bool))),
+                    "value": _safe_boolean_rate(
+                        to_train.get("same_dataset", pd.Series(dtype=bool))
+                    ),
                 },
                 {
                     "repeat": int(repeat_index),
                     "metric": "heldout_to_train_top1_same_batch_rate",
-                    "value": _safe_boolean_rate(to_train.get("same_batch", pd.Series(dtype=bool))),
+                    "value": _safe_boolean_rate(
+                        to_train.get("same_batch", pd.Series(dtype=bool))
+                    ),
                 },
                 {
                     "repeat": int(repeat_index),
                     "metric": "heldout_to_train_mean_distance",
-                    "value": float(to_train["distance"].mean()) if "distance" in to_train.columns else np.nan,
+                    "value": float(to_train["distance"].mean())
+                    if "distance" in to_train.columns
+                    else np.nan,
                 },
             ]
         )
-    neighbours = pd.concat(neighbour_rows, ignore_index=True, sort=False) if neighbour_rows else pd.DataFrame()
+    neighbours = (
+        pd.concat(neighbour_rows, ignore_index=True, sort=False)
+        if neighbour_rows
+        else pd.DataFrame()
+    )
     return pd.DataFrame.from_records(records), neighbours
 
 
@@ -1999,7 +3223,35 @@ def select_unique_holdout_groups(
     previous_selections: Optional[set[tuple[str, ...]]] = None,
     max_attempts: int = 100,
 ) -> list[str]:
-    """Select a reproducible holdout set that differs across repeats when possible."""
+    """Select a reproducible holdout set that differs across repeats when possible.
+
+    Parameters
+    ----------
+    eligible_groups : Sequence[str]
+        Group labels that satisfy all holdout eligibility criteria.
+    n_holdout : int
+        Number of holdout used by the operation.
+    repeat_index : int
+        Zero-based or one-based identifier of the validation repeat.
+    base_seed : int
+        Base random seed from which deterministic repeat-specific seeds are derived.
+    previous_selections : Optional[set[tuple[str, ...]]]
+        Set of holdout selections already used in earlier repeats.
+    max_attempts : int
+        Maximum deterministic redraw attempts used to find a holdout selection not used by an earlier repeat.
+
+    Returns
+    -------
+    list[str]
+        List containing the generated values in deterministic order.
+
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
+    """
     groups = sorted({str(value) for value in eligible_groups})
     if n_holdout < 1 or n_holdout >= len(groups):
         raise ValueError("n_holdout must be between 1 and len(eligible_groups)-1.")
@@ -2013,7 +3265,9 @@ def select_unique_holdout_groups(
                     np.asarray(groups, dtype=object),
                     size=int(n_holdout),
                     replace=False,
-                ).astype(str).tolist()
+                )
+                .astype(str)
+                .tolist()
             )
         )
         if selected not in previous:
@@ -2024,11 +3278,33 @@ def select_unique_holdout_groups(
 
 
 def backend_run_succeeded(*, run_status: pd.DataFrame) -> bool:
-    """Return whether a latent run-status table records backend success."""
-    if run_status is None or run_status.empty or "backend_run" not in run_status.columns:
+    """Return whether a latent run-status table records backend success.
+
+    Parameters
+    ----------
+    run_status : pd.DataFrame
+        Run-status table produced by a latent backend. The table must contain
+        a ``backend_run`` column; any row equal to ``"success"`` after
+        whitespace and case normalisation is treated as a successful run.
+
+    Returns
+    -------
+    bool
+        True when the requested condition is satisfied; otherwise False.
+    """
+    if (
+        run_status is None
+        or run_status.empty
+        or "backend_run" not in run_status.columns
+    ):
         return False
     return bool(
-        run_status["backend_run"].astype(str).str.strip().str.lower().eq("success").any()
+        run_status["backend_run"]
+        .astype(str)
+        .str.strip()
+        .str.lower()
+        .eq("success")
+        .any()
     )
 
 
@@ -2036,11 +3312,32 @@ def run_native_compound_holdout_validation(
     *,
     cleaned: Mapping[str, pd.DataFrame],
     metadata: pd.DataFrame,
-    config: ClipnAdapterConfig,
+    config: LatentAdapterConfig,
     logger: Optional[logging.Logger] = None,
 ) -> dict[str, pd.DataFrame]:
-    """Run repeated whole-compound holdout validation for the native backend."""
-    if str(config.backend_module).lower() not in {"cpatk_contrastive", "native_contrastive"}:
+    """Run repeated whole-compound holdout validation for the native backend.
+
+    Parameters
+    ----------
+    cleaned : Mapping[str, pd.DataFrame]
+        Mapping of dataset names to cleaned, feature-aligned profile matrices.
+    metadata : pd.DataFrame
+        Metadata table aligned to the feature matrix rows.
+    config : LatentAdapterConfig
+        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    dict[str, pd.DataFrame]
+        Named tables containing eligible-group audits, repeat-specific selections, training summaries, retrieval neighbours, and compound-holdout performance metrics.
+    """
+    if str(config.backend_module).lower() not in {
+        "cpatk_contrastive",
+        "native_contrastive",
+    }:
         return {
             "compound_holdout_validation_summary": pd.DataFrame.from_records(
                 [
@@ -2053,7 +3350,11 @@ def run_native_compound_holdout_validation(
                 ]
             )
         }
-    holdout_column = str(config.compound_holdout_column or config.native_positive_column or config.id_column)
+    holdout_column = str(
+        config.compound_holdout_column
+        or config.native_positive_column
+        or config.id_column
+    )
     if holdout_column not in metadata.columns:
         return {
             "compound_holdout_validation_summary": pd.DataFrame.from_records(
@@ -2068,18 +3369,47 @@ def run_native_compound_holdout_validation(
             )
         }
     values = metadata[holdout_column].fillna("missing").astype(str)
-    ignored_values = normalise_positive_value_set(values=config.native_ignore_positive_values)
+    ignored_values = normalise_positive_value_set(
+        values=config.native_ignore_positive_values
+    )
+    holdout_excluded_values = (
+        normalise_positive_value_set(values=config.compound_holdout_excluded_values)
+        | ignored_values
+    )
     counts = values.value_counts(dropna=False)
     group_report = counts.rename_axis("holdout_group").reset_index(name="n_profiles")
     group_report["normalised_holdout_group"] = group_report["holdout_group"].map(
         lambda value: normalise_positive_value(value=value)
     )
-    group_report["excluded_from_holdout"] = group_report["normalised_holdout_group"].isin(ignored_values)
-    group_report["eligible_for_holdout"] = (
-        (group_report["n_profiles"] >= int(max(2, config.compound_holdout_min_profiles)))
-        & (~group_report["excluded_from_holdout"])
+    group_report["excluded_control_or_configured_value"] = group_report[
+        "normalised_holdout_group"
+    ].isin(holdout_excluded_values)
+    maximum_profiles = config.compound_holdout_max_profiles_per_group
+    group_report["excluded_too_many_profiles"] = False
+    if maximum_profiles is not None and int(maximum_profiles) > 0:
+        group_report["excluded_too_many_profiles"] = group_report["n_profiles"] > int(
+            maximum_profiles
+        )
+    group_report["excluded_from_holdout"] = (
+        group_report["excluded_control_or_configured_value"]
+        | group_report["excluded_too_many_profiles"]
     )
-    eligible = group_report.loc[group_report["eligible_for_holdout"], "holdout_group"].astype(str).tolist()
+    group_report["holdout_exclusion_reason"] = np.select(
+        [
+            group_report["excluded_control_or_configured_value"],
+            group_report["excluded_too_many_profiles"],
+        ],
+        ["control_or_configured_exclusion", "too_many_profiles"],
+        default="",
+    )
+    group_report["eligible_for_holdout"] = (
+        group_report["n_profiles"] >= int(max(2, config.compound_holdout_min_profiles))
+    ) & (~group_report["excluded_from_holdout"])
+    eligible = (
+        group_report.loc[group_report["eligible_for_holdout"], "holdout_group"]
+        .astype(str)
+        .tolist()
+    )
     if len(eligible) < 3:
         return {
             "compound_holdout_validation_group_report": group_report,
@@ -2125,7 +3455,9 @@ def run_native_compound_holdout_validation(
             config=config,
             heldout_positive_values=heldout_values,
         )
-        native_config.random_state = int(config.compound_holdout_seed) + int(repeat_index)
+        native_config.random_state = int(config.compound_holdout_seed) + int(
+            repeat_index
+        )
         result = fit_native_contrastive_backend(
             cleaned=cleaned,
             metadata=metadata,
@@ -2162,32 +3494,163 @@ def run_native_compound_holdout_validation(
                     "selection_is_unique_across_repeats": bool(selection_is_unique),
                     "selection_seed": int(config.compound_holdout_seed)
                     + int(repeat_index) * 1009,
+                    "holdout_excluded_values": ";".join(
+                        sorted(holdout_excluded_values)
+                    ),
+                    "holdout_max_profiles_per_group": (
+                        int(maximum_profiles)
+                        if maximum_profiles is not None
+                        else np.nan
+                    ),
                 }
             )
     outputs = {
         "compound_holdout_validation_group_report": group_report,
-        "compound_holdout_validation_selection_report": pd.DataFrame.from_records(selection_rows),
-        "compound_holdout_validation_summary": pd.concat(summary_tables, ignore_index=True, sort=False),
+        "compound_holdout_validation_selection_report": pd.DataFrame.from_records(
+            selection_rows
+        ),
+        "compound_holdout_validation_summary": pd.concat(
+            summary_tables, ignore_index=True, sort=False
+        ),
     }
     if neighbour_tables:
-        outputs["compound_holdout_validation_neighbours"] = pd.concat(neighbour_tables, ignore_index=True, sort=False)
+        outputs["compound_holdout_validation_neighbours"] = pd.concat(
+            neighbour_tables, ignore_index=True, sort=False
+        )
     if training_tables:
-        outputs["compound_holdout_validation_training_summary"] = pd.concat(training_tables, ignore_index=True, sort=False)
+        outputs["compound_holdout_validation_training_summary"] = pd.concat(
+            training_tables, ignore_index=True, sort=False
+        )
     if split_tables:
-        outputs["compound_holdout_validation_split_report"] = pd.concat(split_tables, ignore_index=True, sort=False)
+        outputs["compound_holdout_validation_split_report"] = pd.concat(
+            split_tables, ignore_index=True, sort=False
+        )
     return outputs
 
-def run_clipn_workflow(
+
+def latent_backend_namespace(
+    *, backend_module: str, pca_fallback_used: bool = False
+) -> str:
+    """Return the user-facing output namespace for a latent backend.
+
+    Parameters
+    ----------
+    backend_module : str
+        Importable Python module implementing the selected latent backend.
+    pca_fallback_used : bool
+        Whether PCA was used because the requested latent backend could not run.
+
+    Returns
+    -------
+    str
+        Output namespace: ``contrastive_learning`` for the native backend, ``external_clipn`` for published CLIPn, ``latent_pca_fallback`` for fallback output, or a sanitised external-backend namespace.
+    """
+    if pca_fallback_used:
+        return "latent_pca_fallback"
+    backend = str(backend_module).strip().lower()
+    if backend in {"cpatk_contrastive", "native_contrastive"}:
+        return "contrastive_learning"
+    if backend == "clipn" or backend.startswith("clipn."):
+        return "external_clipn"
+    clean = re.sub(r"[^a-z0-9]+", "_", backend).strip("_")
+    return f"external_latent_{clean or 'backend'}"
+
+
+def _rename_latent_output_tables(
+    *,
+    tables: Mapping[str, pd.DataFrame],
+    namespace: str,
+) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
+    """Rename legacy CLIPn-shaped table keys to backend-specific names.
+
+    Parameters
+    ----------
+    tables : Mapping[str, pd.DataFrame]
+        Mapping of table names to tabular results.
+    namespace : str
+        User-facing output namespace associated with the selected backend.
+
+    Returns
+    -------
+    tuple[dict[str, pd.DataFrame], pd.DataFrame]
+        Tuple containing, in order, the renamed, and the data frame built from the rows.
+
+    Raises
+    ------
+    ValueError
+        If an argument is invalid or the inputs do not satisfy the
+        requirements of the operation.
+    """
+    renamed: dict[str, pd.DataFrame] = {}
+    rows: list[dict[str, str]] = []
+    native_specific = {
+        "cpatk_contrastive_positive_label_report": "contrastive_learning_positive_label_report",
+        "cpatk_contrastive_split_report": "contrastive_learning_split_report",
+        "cpatk_contrastive_backend_status": "contrastive_learning_backend_status",
+    }
+    for old_name, table in tables.items():
+        if old_name in native_specific:
+            new_name = native_specific[old_name]
+        elif old_name.startswith("clipn_"):
+            new_name = f"{namespace}_{old_name[len('clipn_') :]}"
+        elif old_name == "latent_quality_warnings":
+            new_name = f"{namespace}_quality_warnings"
+        elif old_name == "latent_diagnostic_summary":
+            new_name = f"{namespace}_diagnostic_summary"
+        elif old_name in {"latent_nearest_neighbours", "nearest_neighbours"}:
+            new_name = f"{namespace}_nearest_neighbours"
+        elif old_name.startswith("latent_"):
+            new_name = f"{namespace}_{old_name[len('latent_') :]}"
+        else:
+            new_name = old_name
+        if new_name in renamed:
+            raise ValueError(f"Latent output rename collision: {new_name}")
+        renamed[new_name] = table
+        if new_name != old_name:
+            rows.append(
+                {
+                    "legacy_name": old_name,
+                    "v0_2_36_name": new_name,
+                    "namespace": namespace,
+                    "compatibility_policy": "reader_alias_only_no_duplicate_large_files",
+                }
+            )
+    return renamed, pd.DataFrame.from_records(rows)
+
+
+def run_latent_workflow(
     *,
     datasets: Mapping[str, pd.DataFrame],
     output_dir: Path,
-    config: ClipnAdapterConfig,
+    config: LatentAdapterConfig,
     logger: Optional[logging.Logger] = None,
     save_model_path: Optional[Path] = None,
 ) -> Mapping[str, pd.DataFrame]:
-    """Run the full CPATK latent embedding workflow."""
+    """Run the full CPATK latent embedding workflow.
+
+    Parameters
+    ----------
+    datasets : Mapping[str, pd.DataFrame]
+        Collection of dataset tables or dataset descriptors to process.
+    output_dir : Path
+        Directory where generated tables, plots, logs, and audit files are
+        written.
+    config : LatentAdapterConfig
+        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+    save_model_path : Optional[Path]
+        Optional path used to serialise the fitted model; no model is saved when omitted.
+
+    Returns
+    -------
+    Mapping[str, pd.DataFrame]
+        Mapping containing the generated results keyed by their documented
+        names.
+    """
     output_dir.mkdir(parents=True, exist_ok=True)
-    save_clipn_config(config=config, path=output_dir / "clipn_adapter_config.json")
+    save_clipn_config(config=config, path=output_dir / "latent_adapter_config.json")
     metadata = make_metadata_table(datasets=datasets, config=config)
     aligned, feature_summary, feature_report = align_dataset_features(
         datasets=datasets,
@@ -2201,9 +3664,13 @@ def run_clipn_workflow(
         config=config,
         logger=logger,
     )
-    labels, label_encoder, label_report = encode_labels_for_clipn(datasets=datasets, config=config)
+    labels, label_encoder, label_report = encode_labels_for_clipn(
+        datasets=datasets, config=config
+    )
     status = check_clipn_backend(backend_module=config.backend_module)
-    feature_alignment_warnings = diagnose_feature_alignment_quality(feature_summary=feature_summary)
+    feature_alignment_warnings = diagnose_feature_alignment_quality(
+        feature_summary=feature_summary
+    )
     output_tables: dict[str, pd.DataFrame] = {
         "latent_backend_policy": make_latent_backend_policy_table(config=config),
         "clipn_status": status,
@@ -2217,17 +3684,26 @@ def run_clipn_workflow(
     model: object | None = None
     loss_table = pd.DataFrame()
     training_summary = pd.DataFrame()
-    warnings = feature_alignment_warnings.loc[
-        feature_alignment_warnings["severity"].eq("warning"), "message"
-    ].astype(str).tolist()
+    warnings = (
+        feature_alignment_warnings.loc[
+            feature_alignment_warnings["severity"].eq("warning"), "message"
+        ]
+        .astype(str)
+        .tolist()
+    )
     if bool(status["available"].iloc[0]):
         try:
-            if str(config.backend_module).lower() in {"cpatk_contrastive", "native_contrastive"}:
-                latent_table, model, loss_table, training_summary, extra_tables = fit_cpatk_contrastive_backend(
-                    cleaned=cleaned,
-                    metadata=metadata,
-                    config=config,
-                    logger=logger,
+            if str(config.backend_module).lower() in {
+                "cpatk_contrastive",
+                "native_contrastive",
+            }:
+                latent_table, model, loss_table, training_summary, extra_tables = (
+                    fit_cpatk_contrastive_backend(
+                        cleaned=cleaned,
+                        metadata=metadata,
+                        config=config,
+                        logger=logger,
+                    )
                 )
                 output_tables.update(extra_tables)
                 positive_report = extra_tables.get(
@@ -2235,8 +3711,7 @@ def run_clipn_workflow(
                 )
                 if (
                     not positive_report.empty
-                    and "usable_for_contrastive_training"
-                    in positive_report.columns
+                    and "usable_for_contrastive_training" in positive_report.columns
                 ):
                     usable = positive_report.loc[
                         positive_report["usable_for_contrastive_training"].astype(bool)
@@ -2246,7 +3721,9 @@ def run_clipn_workflow(
                         pd.to_numeric(
                             usable.get("n_profiles", pd.Series(dtype=float)),
                             errors="coerce",
-                        ).fillna(0).sum()
+                        )
+                        .fillna(0)
+                        .sum()
                     )
                     if n_repeated < 3 or n_trainable_profiles < 12:
                         warnings.append(
@@ -2255,7 +3732,12 @@ def run_clipn_workflow(
                             "contrastive learning. Use a replicate-preserving matrix."
                         )
                 run_status = pd.DataFrame(
-                    [{"backend_run": "success", "message": "CPATK-native contrastive backend completed."}]
+                    [
+                        {
+                            "backend_run": "success",
+                            "message": "CPATK-native contrastive backend completed.",
+                        }
+                    ]
                 )
             else:
                 latent_table, model, loss_table, training_summary = fit_clipn_backend(
@@ -2266,7 +3748,12 @@ def run_clipn_workflow(
                     logger=logger,
                 )
                 run_status = pd.DataFrame(
-                    [{"backend_run": "success", "message": "External CLIPn backend completed."}]
+                    [
+                        {
+                            "backend_run": "success",
+                            "message": "External CLIPn backend completed.",
+                        }
+                    ]
                 )
             if save_model_path is not None and model is not None:
                 save_model_pickle(model=model, path=save_model_path)
@@ -2274,30 +3761,38 @@ def run_clipn_workflow(
             if logger is not None:
                 logger.exception("Latent backend execution failed.")
             warnings.append(f"Latent backend execution failed: {exc}")
-            run_status = pd.DataFrame(
-                [{"backend_run": "failed", "message": str(exc)}]
-            )
+            run_status = pd.DataFrame([{"backend_run": "failed", "message": str(exc)}])
     else:
         message = str(status["message"].iloc[0])
         warnings.append(f"Latent backend unavailable: {message}")
-        run_status = pd.DataFrame(
-            [{"backend_run": "not_run", "message": message}]
-        )
+        run_status = pd.DataFrame([{"backend_run": "not_run", "message": message}])
     output_tables["clipn_run_status"] = run_status
     if training_summary.empty:
-        training_summary = pd.DataFrame.from_records([
-            {
-                "training_policy": "not_run",
-                "requested_max_epochs": int(config.epochs),
-                "early_stopping_enabled": bool(config.early_stopping),
-                "stopping_reason": str(run_status["backend_run"].iloc[0]) if "backend_run" in run_status.columns else "unknown",
-            }
-        ])
+        training_summary = pd.DataFrame.from_records(
+            [
+                {
+                    "training_policy": "not_run",
+                    "requested_max_epochs": int(config.epochs),
+                    "early_stopping_enabled": bool(config.early_stopping),
+                    "stopping_reason": str(run_status["backend_run"].iloc[0])
+                    if "backend_run" in run_status.columns
+                    else "unknown",
+                }
+            ]
+        )
     output_tables["clipn_training_summary"] = training_summary
-    training_diagnostics = diagnose_training_curve(loss_table=loss_table, backend_module=config.backend_module)
+    training_diagnostics = diagnose_training_curve(
+        loss_table=loss_table, backend_module=config.backend_module
+    )
     if not training_diagnostics.empty:
         output_tables["clipn_training_diagnostics"] = training_diagnostics
-        suspicious = training_diagnostics.loc[training_diagnostics["severity"].eq("warning"), "message"].astype(str).tolist()
+        suspicious = (
+            training_diagnostics.loc[
+                training_diagnostics["severity"].eq("warning"), "message"
+            ]
+            .astype(str)
+            .tolist()
+        )
         warnings.extend(suspicious)
     pca_fallback_used = False
     if latent_table.empty and config.allow_pca_fallback:
@@ -2308,17 +3803,22 @@ def run_clipn_workflow(
         )
         pca_fallback_used = True
         output_tables["pca_fallback_explained_variance"] = fallback_info
-        warnings.append("PCA fallback was used because CLIPn latent output was unavailable. This is not a CLIPn latent space.")
+        warnings.append(
+            "PCA fallback was used because trained latent output was unavailable. This is a diagnostic fallback, not a learned contrastive or CLIPn latent space."
+        )
     output_tables["clipn_backend_provenance"] = collect_clipn_backend_provenance(
         backend_module=config.backend_module,
-        backend_run=str(run_status["backend_run"].iloc[0]) if "backend_run" in run_status.columns else "unknown",
+        backend_run=str(run_status["backend_run"].iloc[0])
+        if "backend_run" in run_status.columns
+        else "unknown",
         pca_fallback_used=pca_fallback_used,
         loss_table=loss_table,
         training_summary=training_summary,
     )
     if (
         bool(config.run_compound_holdout_validation)
-        and str(config.backend_module).lower() in {"cpatk_contrastive", "native_contrastive"}
+        and str(config.backend_module).lower()
+        in {"cpatk_contrastive", "native_contrastive"}
         and str(run_status["backend_run"].iloc[0]) == "success"
     ):
         try:
@@ -2329,10 +3829,14 @@ def run_clipn_workflow(
                 logger=logger,
             )
             output_tables.update(holdout_tables)
-            holdout_summary = holdout_tables.get("compound_holdout_validation_summary", pd.DataFrame())
+            holdout_summary = holdout_tables.get(
+                "compound_holdout_validation_summary", pd.DataFrame()
+            )
             if not holdout_summary.empty:
                 low_internal = holdout_summary.loc[
-                    holdout_summary["metric"].eq("heldout_internal_top1_same_compound_rate")
+                    holdout_summary["metric"].eq(
+                        "heldout_internal_top1_same_compound_rate"
+                    )
                     & (pd.to_numeric(holdout_summary["value"], errors="coerce") < 0.25)
                 ]
                 high_leakage = holdout_summary.loc[
@@ -2358,23 +3862,38 @@ def run_clipn_workflow(
             if logger is not None:
                 logger.exception("Compound holdout validation failed.")
             warnings.append(f"Compound holdout validation failed: {exc}")
-            output_tables["compound_holdout_validation_summary"] = pd.DataFrame.from_records(
-                [{"repeat": 0, "metric": "compound_holdout_status", "value": np.nan, "message": str(exc)}]
+            output_tables["compound_holdout_validation_summary"] = (
+                pd.DataFrame.from_records(
+                    [
+                        {
+                            "repeat": 0,
+                            "metric": "compound_holdout_status",
+                            "value": np.nan,
+                            "message": str(exc),
+                        }
+                    ]
+                )
             )
     if not latent_table.empty:
         output_tables["clipn_latent"] = latent_table
         if not loss_table.empty:
             output_tables["clipn_training_loss"] = loss_table
-        latent_diagnostics = calculate_latent_diagnostics(latent_table=latent_table, config=config)
+        latent_diagnostics = calculate_latent_diagnostics(
+            latent_table=latent_table, config=config
+        )
         output_tables.update(latent_diagnostics)
         latent_quality = diagnose_latent_space_quality(
-            diagnostic_summary=latent_diagnostics.get("latent_diagnostic_summary", pd.DataFrame()),
+            diagnostic_summary=latent_diagnostics.get(
+                "latent_diagnostic_summary", pd.DataFrame()
+            ),
             config=config,
             backend_module=config.backend_module,
         )
         output_tables["latent_quality_warnings"] = latent_quality
         warnings.extend(
-            latent_quality.loc[latent_quality["severity"].eq("warning"), "message"].astype(str).tolist()
+            latent_quality.loc[latent_quality["severity"].eq("warning"), "message"]
+            .astype(str)
+            .tolist()
         )
         plot_paths = write_latent_plots(
             latent_table=latent_table,
@@ -2384,15 +3903,42 @@ def run_clipn_workflow(
         )
     else:
         plot_paths = []
+    namespace = latent_backend_namespace(
+        backend_module=config.backend_module,
+        pca_fallback_used=pca_fallback_used,
+    )
+    output_tables, legacy_name_map = _rename_latent_output_tables(
+        tables=output_tables,
+        namespace=namespace,
+    )
+    if not legacy_name_map.empty:
+        output_tables["legacy_output_name_map"] = legacy_name_map
+    latent_table_name = f"{namespace}_latent"
     for name, table in output_tables.items():
-        if name == "clipn_latent":
-            write_table(data_frame=table, path=output_dir / f"{name}.tsv.gz", logger=logger)
+        if name == latent_table_name:
+            write_table(
+                data_frame=table,
+                path=output_dir / f"{name}.tsv.gz",
+                logger=logger,
+            )
         else:
-            write_table(data_frame=table, path=output_dir / f"{name}.tsv", logger=logger)
-    write_excel_workbook(tables=output_tables, path=output_dir / "clipn_summary.xlsx", logger=logger)
+            write_table(
+                data_frame=table,
+                path=output_dir / f"{name}.tsv",
+                logger=logger,
+            )
+    write_excel_workbook(
+        tables=output_tables,
+        path=output_dir / f"{namespace}_summary.xlsx",
+        logger=logger,
+    )
     make_html_report(
-        title=("CPATK native contrastive report" if str(config.backend_module).lower() in {"cpatk_contrastive", "native_contrastive"} else "CPATK CLIPn adapter report"),
-        output_path=output_dir / "clipn_report.html",
+        title=(
+            "CPATK native contrastive-learning report"
+            if namespace == "contrastive_learning"
+            else "CPATK external CLIPn adapter report"
+        ),
+        output_path=output_dir / f"{namespace}_report.html",
         summary_tables=output_tables,
         plot_paths=plot_paths,
         narrative=(
@@ -2415,13 +3961,201 @@ def run_clipn_workflow(
     return output_tables
 
 
+def _create_legacy_output_links(
+    *,
+    output_dir: Path,
+    output_tables: Mapping[str, pd.DataFrame],
+    aliases: Mapping[str, pd.DataFrame],
+) -> None:
+    """Create compatibility hard links for deprecated result filenames.
+
+    Links are created only when callers explicitly use
+    :func:`run_clipn_workflow`. The normal native CLI and
+    :func:`run_latent_workflow` write only the unambiguous
+    ``contrastive_learning`` namespace.
+
+    Parameters
+    ----------
+    output_dir : Path
+        Directory containing the current workflow result files.
+    output_tables : Mapping[str, pd.DataFrame]
+        Current result tables keyed by their user-facing output names.
+    aliases : Mapping[str, pd.DataFrame]
+        Deprecated result keys mapped to the same in-memory table objects.
+
+    Returns
+    -------
+    None
+        Compatibility links are created in ``output_dir`` when their source
+        files can be identified.
+    """
+    import os
+
+    output_dir = Path(output_dir)
+    source_by_identity = {id(table): key for key, table in output_tables.items()}
+    for alias_key, table in aliases.items():
+        source_key = source_by_identity.get(id(table))
+        if not source_key or source_key == alias_key:
+            continue
+        source_suffix = ".tsv.gz" if source_key.endswith("_latent") else ".tsv"
+        alias_suffix = ".tsv.gz" if alias_key.endswith("_latent") else ".tsv"
+        source = output_dir / f"{source_key}{source_suffix}"
+        destination = output_dir / f"{alias_key}{alias_suffix}"
+        if not source.exists() or destination.exists():
+            continue
+        try:
+            os.link(source, destination)
+        except OSError:
+            try:
+                destination.symlink_to(source.name)
+            except OSError:
+                continue
+    for destination_name, source_pattern in (
+        ("clipn_report.html", "*_report.html"),
+        ("clipn_summary.xlsx", "*_summary.xlsx"),
+    ):
+        destination = output_dir / destination_name
+        if destination.exists():
+            continue
+        candidates = sorted(
+            path
+            for path in output_dir.glob(source_pattern)
+            if path.name != destination_name
+        )
+        if not candidates:
+            continue
+        source = candidates[0]
+        try:
+            os.link(source, destination)
+        except OSError:
+            try:
+                destination.symlink_to(source.name)
+            except OSError:
+                continue
+
+
+def run_clipn_workflow(*args, **kwargs):
+    """Run the legacy CLIPn-named workflow with in-memory result aliases.
+
+    This compatibility wrapper delegates all computation and file writing to
+    :func:`run_latent_workflow`. It then adds references under the historical
+    ``clipn_*`` and ``latent_*`` result keys so older Python callers continue
+    to work. Compatibility hard links are created without duplicating file contents.
+
+    Parameters
+    ----------
+    *args : object
+        Positional arguments forwarded unchanged to
+        :func:`run_latent_workflow`.
+    **kwargs : object
+        Keyword arguments forwarded unchanged to
+        :func:`run_latent_workflow`.
+
+    Returns
+    -------
+    dict[str, pd.DataFrame]
+        Workflow result tables using the current namespace plus deprecated
+        in-memory aliases for historical result keys.
+    """
+    output_tables = run_latent_workflow(*args, **kwargs)
+    aliases: dict[str, pd.DataFrame] = {}
+    namespaces = (
+        "contrastive_learning",
+        "external_clipn",
+        "latent_pca_fallback",
+    )
+    legacy_suffixes = (
+        "latent",
+        "training_loss",
+        "training_summary",
+        "backend_provenance",
+        "run_status",
+        "quality_warnings",
+        "diagnostic_summary",
+        "nearest_neighbours",
+    )
+    for key, table in output_tables.items():
+        if key.endswith("_nearest_neighbours"):
+            aliases.setdefault("nearest_neighbours", table)
+            aliases.setdefault("latent_nearest_neighbours", table)
+        matched = False
+        for namespace in namespaces:
+            prefix = f"{namespace}_"
+            if key.startswith(prefix):
+                aliases.setdefault(f"clipn_{key[len(prefix) :]}", table)
+                matched = True
+                break
+        if matched:
+            continue
+        for suffix in legacy_suffixes:
+            if key.endswith(f"_{suffix}"):
+                aliases.setdefault(f"clipn_{suffix}", table)
+                break
+    compatibility_pairs = (
+        ("contrastive_learning_quality_warnings", "latent_quality_warnings"),
+        ("external_clipn_quality_warnings", "latent_quality_warnings"),
+        ("contrastive_learning_diagnostic_summary", "latent_diagnostic_summary"),
+        ("external_clipn_diagnostic_summary", "latent_diagnostic_summary"),
+        ("contrastive_learning_nearest_neighbours", "latent_nearest_neighbours"),
+        ("external_clipn_nearest_neighbours", "latent_nearest_neighbours"),
+        ("latent_pca_fallback_nearest_neighbours", "latent_nearest_neighbours"),
+        ("contrastive_learning_nearest_neighbours", "nearest_neighbours"),
+        ("external_clipn_nearest_neighbours", "nearest_neighbours"),
+        ("latent_pca_fallback_nearest_neighbours", "nearest_neighbours"),
+        (
+            "contrastive_learning_positive_label_report",
+            "cpatk_contrastive_positive_label_report",
+        ),
+        ("contrastive_learning_split_report", "cpatk_contrastive_split_report"),
+        (
+            "contrastive_learning_backend_status",
+            "cpatk_contrastive_backend_status",
+        ),
+    )
+    for current_key, legacy_key in compatibility_pairs:
+        if current_key in output_tables:
+            aliases.setdefault(legacy_key, output_tables[current_key])
+    output_dir = kwargs.get("output_dir")
+    if output_dir is not None:
+        _create_legacy_output_links(
+            output_dir=Path(output_dir),
+            output_tables=output_tables,
+            aliases=aliases,
+        )
+    return {**output_tables, **aliases}
+
+
+check_latent_backend = check_clipn_backend
+collect_latent_backend_provenance = collect_clipn_backend_provenance
+load_latent_datasets = load_clipn_datasets
+save_latent_config = save_clipn_config
+load_latent_config = load_clipn_config
+
+
 def run_clipn_adapter(
     *,
     datasets: Mapping[str, pd.DataFrame],
-    config: ClipnAdapterConfig,
+    config: LatentAdapterConfig,
     logger: Optional[logging.Logger] = None,
 ) -> Mapping[str, pd.DataFrame]:
-    """Backward-compatible in-memory CLIPn adapter wrapper."""
+    """Backward-compatible in-memory CLIPn adapter wrapper.
+
+    Parameters
+    ----------
+    datasets : Mapping[str, pd.DataFrame]
+        Collection of dataset tables or dataset descriptors to process.
+    config : LatentAdapterConfig
+        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    Mapping[str, pd.DataFrame]
+        Mapping containing the generated results keyed by their documented
+        names.
+    """
     status = check_clipn_backend(backend_module=config.backend_module)
     try:
         aligned, feature_summary, feature_report = align_dataset_features(
@@ -2433,7 +4167,13 @@ def run_clipn_adapter(
     except Exception as exc:
         return {
             "clipn_status": pd.DataFrame(
-                [{"available": False, "backend_module": config.backend_module, "message": str(exc)}]
+                [
+                    {
+                        "available": False,
+                        "backend_module": config.backend_module,
+                        "message": str(exc),
+                    }
+                ]
             )
         }
     if not bool(status["available"].iloc[0]):
@@ -2452,13 +4192,20 @@ def run_clipn_adapter(
             config=config,
             logger=logger,
         )
-        labels, _, label_report = encode_labels_for_clipn(datasets=datasets, config=config)
-        if str(config.backend_module).lower() in {"cpatk_contrastive", "native_contrastive"}:
-            latent, _, loss_table, training_summary, extra_tables = fit_cpatk_contrastive_backend(
-                cleaned=cleaned,
-                metadata=metadata,
-                config=config,
-                logger=logger,
+        labels, _, label_report = encode_labels_for_clipn(
+            datasets=datasets, config=config
+        )
+        if str(config.backend_module).lower() in {
+            "cpatk_contrastive",
+            "native_contrastive",
+        }:
+            latent, _, loss_table, training_summary, extra_tables = (
+                fit_cpatk_contrastive_backend(
+                    cleaned=cleaned,
+                    metadata=metadata,
+                    config=config,
+                    logger=logger,
+                )
             )
         else:
             latent, _, loss_table, training_summary = fit_clipn_backend(
@@ -2485,7 +4232,9 @@ def run_clipn_adapter(
         if logger is not None:
             logger.warning("CLIPn adapter failed: %s", exc)
         failure = status.copy()
-        failure["message"] = f"Backend import succeeded but adapter execution failed: {exc}"
+        failure["message"] = (
+            f"Backend import succeeded but adapter execution failed: {exc}"
+        )
         return {
             "clipn_status": failure,
             "clipn_feature_summary": feature_summary,

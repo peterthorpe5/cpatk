@@ -71,22 +71,21 @@ BLOCKED_EXACT = {
 }
 
 
-
 def safe_spearmanr(*, x: np.ndarray, y: np.ndarray) -> tuple[float, float]:
     """Return Spearman correlation while avoiding eager SciPy imports.
 
     Parameters
     ----------
-    x:
+    x : np.ndarray
         First numeric vector.
-    y:
+    y : np.ndarray
         Second numeric vector.
 
     Returns
     -------
     tuple[float, float]
-        Spearman rho and p-value. If SciPy cannot be imported, rho is computed
-        from ranked values and the p-value is returned as NaN.
+        Spearman rho and p-value. If SciPy cannot be imported, rho is
+        computed from ranked values and the p-value is returned as NaN.
 
     Notes
     -----
@@ -114,8 +113,21 @@ def safe_spearmanr(*, x: np.ndarray, y: np.ndarray) -> tuple[float, float]:
         rho = np.corrcoef(x_rank, y_rank)[0, 1]
         return float(rho), np.nan
 
+
 def infer_compartment_from_name(*, filename: str) -> Optional[str]:
-    """Infer compartment name from a CellProfiler output filename."""
+    """Infer compartment name from a CellProfiler output filename.
+
+    Parameters
+    ----------
+    filename : str
+        Name of the file represented by the discovered path.
+
+    Returns
+    -------
+    Optional[str]
+        Resolved result, or None when no valid result is available under the
+        documented conditions.
+    """
     lower = filename.lower()
     if "nuclei" in lower:
         return "Nuclei"
@@ -137,7 +149,20 @@ def list_compartment_files(
     input_dir: Path,
     include_globs: Optional[Sequence[str]] = None,
 ) -> dict[str, list[Path]]:
-    """List likely CellProfiler files grouped by compartment."""
+    """List likely CellProfiler files grouped by compartment.
+
+    Parameters
+    ----------
+    input_dir : Path
+        Directory containing the input tables or files examined by the operation.
+    include_globs : Optional[Sequence[str]]
+        Optional glob patterns restricting which matching files are included.
+
+    Returns
+    -------
+    dict[str, list[Path]]
+        Mapping from normalised compartment names to sorted CellProfiler file paths matching the requested patterns.
+    """
     input_dir = Path(input_dir)
     patterns = list(include_globs or ["*.csv", "*.csv.gz", "*.tsv", "*.tsv.gz"])
     mapping: dict[str, list[Path]] = {}
@@ -158,9 +183,35 @@ def select_drift_features(
     max_features: int = 200,
     explicit_features: Optional[Sequence[str]] = None,
 ) -> list[str]:
-    """Select numeric object-level features for drift QC."""
+    """Select numeric object-level features for drift QC.
+
+    Parameters
+    ----------
+    data_frame : pd.DataFrame
+        Input table containing the metadata and feature values used by the
+        operation.
+    max_features : int
+        Maximum number of numeric features selected for drift testing.
+    explicit_features : Optional[Sequence[str]]
+        Explicit feature names supplied by the caller.
+
+    Returns
+    -------
+    list[str]
+        List containing the generated values in deterministic order.
+
+
+    Raises
+    ------
+    KeyError
+        If a required key or table column is missing.
+    """
     if explicit_features:
-        missing = [feature for feature in explicit_features if feature not in data_frame.columns]
+        missing = [
+            feature
+            for feature in explicit_features
+            if feature not in data_frame.columns
+        ]
         if missing:
             raise KeyError(f"Requested drift features are missing: {missing}")
         return list(explicit_features)
@@ -177,7 +228,18 @@ def select_drift_features(
 
 
 def benjamini_hochberg(*, p_values: Sequence[float]) -> np.ndarray:
-    """Benjamini-Hochberg FDR correction."""
+    """Benjamini-Hochberg FDR correction.
+
+    Parameters
+    ----------
+    p_values : Sequence[float]
+        Values used to define or configure p.
+
+    Returns
+    -------
+    np.ndarray
+        NumPy array containing the calculated values.
+    """
     p_values = np.asarray(p_values, dtype=float)
     q_values = np.full_like(p_values, np.nan, dtype=float)
     finite_mask = np.isfinite(p_values)
@@ -195,7 +257,20 @@ def benjamini_hochberg(*, p_values: Sequence[float]) -> np.ndarray:
 
 
 def cliffs_delta(*, early: np.ndarray, late: np.ndarray) -> float:
-    """Compute Cliff's delta for early versus late values."""
+    """Compute Cliff's delta for early versus late values.
+
+    Parameters
+    ----------
+    early : np.ndarray
+        Ranked neighbour list from the earlier result.
+    late : np.ndarray
+        Ranked neighbour list from the later result.
+
+    Returns
+    -------
+    float
+        Cliff's delta effect size, ranging from -1 to 1; ``NaN`` is returned when either comparison group is empty.
+    """
     early = np.asarray(early, dtype=float)
     late = np.asarray(late, dtype=float)
     early = early[np.isfinite(early)]
@@ -217,7 +292,23 @@ def per_image_median_series(
     image_col: str,
     feature: str,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Return sorted per-image feature medians."""
+    """Return sorted per-image feature medians.
+
+    Parameters
+    ----------
+    data_frame : pd.DataFrame
+        Input table containing the metadata and feature values used by the
+        operation.
+    image_col : str
+        Name of the image-identifier column.
+    feature : str
+        Name of the feature being analysed.
+
+    Returns
+    -------
+    tuple[np.ndarray, np.ndarray]
+        Tuple containing, in order, the x, and the y.
+    """
     sub = data_frame[[image_col, feature]].copy()
     sub[image_col] = pd.to_numeric(sub[image_col], errors="coerce")
     sub[feature] = pd.to_numeric(sub[feature], errors="coerce")
@@ -232,10 +323,28 @@ def per_image_median_series(
 
 
 def rolling_median(*, values: np.ndarray, window: int) -> np.ndarray:
-    """Return centred rolling median values."""
+    """Return centred rolling median values.
+
+    Parameters
+    ----------
+    values : np.ndarray
+        Input values to transform, compare, or encode.
+    window : int
+        Rank window used for local stability calculations.
+
+    Returns
+    -------
+    np.ndarray
+        NumPy array containing the calculated values.
+    """
     if values.size == 0 or window <= 1:
         return values
-    return pd.Series(values).rolling(window=window, center=True, min_periods=1).median().to_numpy()
+    return (
+        pd.Series(values)
+        .rolling(window=window, center=True, min_periods=1)
+        .median()
+        .to_numpy()
+    )
 
 
 def compute_drift_statistics(
@@ -248,9 +357,33 @@ def compute_drift_statistics(
 ) -> pd.DataFrame:
     """Compute acquisition-drift statistics for selected features.
 
-    Statistics include Spearman correlation against acquisition order using
-    per-image medians, early/late median shift, Cliff's delta and a robust slope
-    fitted to per-image medians.
+            Statistics include Spearman correlation against acquisition order using
+            per-image medians, early/late median shift, Cliff's delta and a robust slope
+            fitted to per-image medians.
+
+    Parameters
+    ----------
+    data_frame : pd.DataFrame
+        Input table containing the metadata and feature values used by the
+        operation.
+    image_col : str
+        Name of the image-identifier column.
+    feature_columns : Sequence[str]
+        Names of the numeric feature columns to include in the calculation.
+    early_fraction : float
+        Fraction of the plate treated as the early acquisition window for drift comparison.
+    min_points : int
+        Minimum required value or count for points.
+
+    Returns
+    -------
+    pd.DataFrame
+        One row per tested feature containing early-versus-late effect sizes, trend statistics, adjusted p-values, and drift flags.
+
+    Raises
+    ------
+    KeyError
+        If a required key or table column is missing.
     """
     if image_col not in data_frame.columns:
         raise KeyError(f"Missing acquisition-order column: {image_col}")
@@ -306,8 +439,12 @@ def compute_drift_statistics(
     if out.empty:
         return out
     out["spearman_q"] = benjamini_hochberg(p_values=out["spearman_p"].to_numpy())
-    out["drift_flag"] = (out["spearman_q"] <= 0.01) & (out["spearman_rho"].abs() >= 0.10)
-    return out.sort_values(["drift_flag", "spearman_q", "spearman_rho"], ascending=[False, True, False])
+    out["drift_flag"] = (out["spearman_q"] <= 0.01) & (
+        out["spearman_rho"].abs() >= 0.10
+    )
+    return out.sort_values(
+        ["drift_flag", "spearman_q", "spearman_rho"], ascending=[False, True, False]
+    )
 
 
 def per_image_summary(
@@ -316,11 +453,29 @@ def per_image_summary(
     image_col: str,
     feature_columns: Sequence[str],
 ) -> pd.DataFrame:
-    """Summarise selected features per image."""
+    """Summarise selected features per image.
+
+    Parameters
+    ----------
+    data_frame : pd.DataFrame
+        Input table containing the metadata and feature values used by the
+        operation.
+    image_col : str
+        Name of the image-identifier column.
+    feature_columns : Sequence[str]
+        Names of the numeric feature columns to include in the calculation.
+
+    Returns
+    -------
+    pd.DataFrame
+        Summary table describing selected features per image.
+    """
     cols = [image_col] + list(feature_columns)
     sub = data_frame[[col for col in cols if col in data_frame.columns]].copy()
     grouped = sub.groupby(image_col, observed=False)
-    med = grouped[list(feature_columns)].median(numeric_only=True).add_suffix("__median")
+    med = (
+        grouped[list(feature_columns)].median(numeric_only=True).add_suffix("__median")
+    )
     q1 = grouped[list(feature_columns)].quantile(0.25).add_suffix("__q1")
     q3 = grouped[list(feature_columns)].quantile(0.75).add_suffix("__q3")
     counts = grouped.size().rename("object_count")
@@ -337,7 +492,32 @@ def plot_feature_drift(
     max_points: int = 200_000,
     logger: Optional[logging.Logger] = None,
 ) -> list[Path]:
-    """Plot feature intensity/morphology against acquisition order."""
+    """Plot feature intensity/morphology against acquisition order.
+
+    Parameters
+    ----------
+    data_frame : pd.DataFrame
+        Input table containing the metadata and feature values used by the
+        operation.
+    image_col : str
+        Name of the image-identifier column.
+    feature : str
+        Name of the feature being analysed.
+    stats_row : Optional[pd.Series]
+        Single statistical-summary record used to annotate a result.
+    output_path_base : Path
+        Base output path used to derive related result filenames.
+    max_points : int
+        Maximum number of profile points drawn in each drift plot.
+    logger : Optional[logging.Logger]
+        Optional logger used to record progress, warnings, and diagnostic
+        information.
+
+    Returns
+    -------
+    list[Path]
+        List containing the generated values in deterministic order.
+    """
     sub = data_frame[[image_col, feature]].dropna().copy()
     sub[image_col] = pd.to_numeric(sub[image_col], errors="coerce")
     sub[feature] = pd.to_numeric(sub[feature], errors="coerce")
@@ -382,33 +562,35 @@ def run_drift_qc(
 
     Parameters
     ----------
-    input_dir:
+    input_dir : Path
         Folder containing CellProfiler object tables.
-    output_dir:
+    output_dir : Path
         Output folder.
-    image_col:
+    image_col : str
         Acquisition-order column, usually ``ImageNumber``.
-    include_globs:
+    include_globs : Optional[Sequence[str]]
         File patterns to scan.
-    feature_columns:
+    feature_columns : Optional[Sequence[str]]
         Optional exact feature list.
-    max_features:
+    max_features : int
         Maximum automatically selected features per compartment.
-    plot_top_n:
+    plot_top_n : int
         Number of top drifting features to plot per compartment.
-    min_points:
+    min_points : int
         Minimum non-missing points required per feature.
-    logger:
+    logger : Optional[logging.Logger]
         Optional logger.
 
     Returns
     -------
-    dict[str, pandas.DataFrame]
+    dict[str, pd.DataFrame]
         Summary tables keyed by name.
     """
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    files_by_compartment = list_compartment_files(input_dir=Path(input_dir), include_globs=include_globs)
+    files_by_compartment = list_compartment_files(
+        input_dir=Path(input_dir), include_globs=include_globs
+    )
     inventory_rows = []
     summary_tables: dict[str, pd.DataFrame] = {}
     plot_paths: list[Path] = []
@@ -426,7 +608,14 @@ def run_drift_qc(
                 continue
             frame["__source_file"] = path.name
             frames.append(frame)
-            inventory_rows.append({"compartment": compartment, "file": str(path), "rows": frame.shape[0], "columns": frame.shape[1]})
+            inventory_rows.append(
+                {
+                    "compartment": compartment,
+                    "file": str(path),
+                    "rows": frame.shape[0],
+                    "columns": frame.shape[1],
+                }
+            )
         if not frames:
             continue
         df = pd.concat(frames, axis=0, ignore_index=True, sort=False)
@@ -445,12 +634,20 @@ def run_drift_qc(
             feature_columns=features,
             min_points=min_points,
         )
-        write_table(data_frame=stats, path=comp_dir / "drift_statistics.tsv", logger=logger)
+        write_table(
+            data_frame=stats, path=comp_dir / "drift_statistics.tsv", logger=logger
+        )
         summary_tables[f"{compartment}_drift_statistics"] = stats
         if not stats.empty:
             top_features = stats.head(plot_top_n)["feature"].tolist()
-            img_summary = per_image_summary(data_frame=df, image_col=image_col, feature_columns=top_features)
-            write_table(data_frame=img_summary, path=comp_dir / "per_image_summary.tsv", logger=logger)
+            img_summary = per_image_summary(
+                data_frame=df, image_col=image_col, feature_columns=top_features
+            )
+            write_table(
+                data_frame=img_summary,
+                path=comp_dir / "per_image_summary.tsv",
+                logger=logger,
+            )
             for feature in top_features:
                 row = stats.loc[stats["feature"] == feature].iloc[0]
                 written = plot_feature_drift(
@@ -458,15 +655,25 @@ def run_drift_qc(
                     image_col=image_col,
                     feature=feature,
                     stats_row=row,
-                    output_path_base=comp_dir / "plots" / f"drift_{feature[:80].replace('/', '_')}",
+                    output_path_base=comp_dir
+                    / "plots"
+                    / f"drift_{feature[:80].replace('/', '_')}",
                     logger=logger,
                 )
                 plot_paths.extend(written)
 
     inventory = pd.DataFrame(inventory_rows)
-    write_table(data_frame=inventory, path=output_dir / "drift_input_inventory.tsv", logger=logger)
+    write_table(
+        data_frame=inventory,
+        path=output_dir / "drift_input_inventory.tsv",
+        logger=logger,
+    )
     if summary_tables:
-        write_excel_workbook(tables=summary_tables, path=output_dir / "drift_qc_summary.xlsx", logger=logger)
+        write_excel_workbook(
+            tables=summary_tables,
+            path=output_dir / "drift_qc_summary.xlsx",
+            logger=logger,
+        )
     make_html_report(
         title="CPATK acquisition-drift QC report",
         output_path=output_dir / "drift_qc_report.html",
@@ -477,6 +684,8 @@ def run_drift_qc(
             "Features are tested against ImageNumber using per-image medians, "
             "early/late shifts and robust effect-size summaries."
         ),
-        warnings=[] if summary_tables else ["No compartment drift statistics were produced."],
+        warnings=[]
+        if summary_tables
+        else ["No compartment drift statistics were produced."],
     )
     return {"input_inventory": inventory, **summary_tables}

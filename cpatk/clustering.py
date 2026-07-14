@@ -20,16 +20,16 @@ def run_kmeans(
 
     Parameters
     ----------
-    features:
+    features : pd.DataFrame
         Numeric feature matrix.
-    n_clusters:
+    n_clusters : int
         Number of clusters.
-    random_state:
+    random_state : int
         Random seed.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Cluster assignment table.
     """
     model = KMeans(n_clusters=n_clusters, random_state=random_state, n_init=10)
@@ -47,16 +47,16 @@ def run_agglomerative(
 
     Parameters
     ----------
-    features:
+    features : pd.DataFrame
         Numeric feature matrix.
-    n_clusters:
+    n_clusters : int
         Number of clusters.
-    linkage:
+    linkage : str
         Linkage strategy.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Cluster assignment table.
     """
     model = AgglomerativeClustering(n_clusters=n_clusters, linkage=linkage)
@@ -75,18 +75,18 @@ def run_dbscan(
 
     Parameters
     ----------
-    features:
+    features : pd.DataFrame
         Numeric feature matrix.
-    eps:
+    eps : float
         DBSCAN radius parameter.
-    min_samples:
+    min_samples : int
         Minimum samples per dense region.
-    metric:
+    metric : str
         Distance metric.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Cluster assignment table.
     """
     model = DBSCAN(eps=eps, min_samples=min_samples, metric=metric)
@@ -104,16 +104,16 @@ def calculate_silhouette_summary(
 
     Parameters
     ----------
-    features:
+    features : pd.DataFrame
         Numeric feature matrix.
-    clusters:
+    clusters : pd.Series
         Cluster labels.
-    metric:
+    metric : str
         Distance metric.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Single-row summary table.
     """
     labels = pd.Series(clusters).to_numpy()
@@ -143,21 +143,29 @@ def summarise_clusters(
 
     Parameters
     ----------
-    metadata:
+    metadata : pd.DataFrame
         Metadata table aligned to cluster labels.
-    clusters:
+    clusters : pd.Series
         Cluster labels.
-    group_columns:
+    group_columns : Optional[list[str]]
         Metadata columns to tabulate within clusters.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Cluster composition summary.
     """
     table = metadata.copy()
     table["cluster"] = list(clusters)
-    group_columns = [column for column in (group_columns or []) if column in table.columns]
+    group_columns = [
+        column for column in (group_columns or []) if column in table.columns
+    ]
     if not group_columns:
-        return table.groupby("cluster", dropna=False).size().reset_index(name="n_profiles")
-    return table.groupby(["cluster", *group_columns], dropna=False).size().reset_index(name="n_profiles")
+        return (
+            table.groupby("cluster", dropna=False).size().reset_index(name="n_profiles")
+        )
+    return (
+        table.groupby(["cluster", *group_columns], dropna=False)
+        .size()
+        .reset_index(name="n_profiles")
+    )

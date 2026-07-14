@@ -20,16 +20,16 @@ def run_pca(
 
     Parameters
     ----------
-    features:
+    features : pd.DataFrame
         Numeric feature matrix.
-    n_components:
+    n_components : int
         Number of PCA components.
-    random_state:
+    random_state : int
         Random seed.
 
     Returns
     -------
-    tuple[pandas.DataFrame, pandas.DataFrame]
+    tuple[pd.DataFrame, pd.DataFrame]
         PCA scores and explained variance table.
     """
     model = PCA(n_components=n_components, random_state=random_state)
@@ -58,22 +58,22 @@ def run_umap_or_pca(
 
     Parameters
     ----------
-    features:
+    features : pd.DataFrame
         Numeric feature matrix.
-    n_components:
+    n_components : int
         Number of embedding dimensions.
-    n_neighbors:
+    n_neighbors : int
         UMAP neighbourhood size.
-    min_dist:
+    min_dist : float
         UMAP minimum distance.
-    random_state:
+    random_state : int
         Random seed.
-    logger:
+    logger : Optional[logging.Logger]
         Optional logger.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         Embedding table.
     """
     if features.shape[0] <= n_neighbors:
@@ -83,7 +83,9 @@ def run_umap_or_pca(
                 features.shape[0],
                 n_neighbors,
             )
-        scores, _ = run_pca(features=features, n_components=n_components, random_state=random_state)
+        scores, _ = run_pca(
+            features=features, n_components=n_components, random_state=random_state
+        )
         values = scores.to_numpy()
         prefix = "PCA_fallback"
     else:
@@ -101,7 +103,9 @@ def run_umap_or_pca(
         except Exception as exc:  # pragma: no cover - depends on optional dependency
             if logger is not None:
                 logger.warning("UMAP unavailable, falling back to PCA: %s", exc)
-            scores, _ = run_pca(features=features, n_components=n_components, random_state=random_state)
+            scores, _ = run_pca(
+                features=features, n_components=n_components, random_state=random_state
+            )
             values = scores.to_numpy()
             prefix = "PCA_fallback"
     columns = [f"{prefix}{index + 1}" for index in range(values.shape[1])]
@@ -119,18 +123,18 @@ def run_tsne(
 
     Parameters
     ----------
-    features:
+    features : pd.DataFrame
         Numeric feature matrix.
-    n_components:
+    n_components : int
         Number of t-SNE dimensions.
-    perplexity:
+    perplexity : float
         t-SNE perplexity.
-    random_state:
+    random_state : int
         Random seed.
 
     Returns
     -------
-    pandas.DataFrame
+    pd.DataFrame
         t-SNE embedding table.
     """
     model = TSNE(
