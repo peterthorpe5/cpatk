@@ -1,0 +1,61 @@
+CPATK v0.2.37 verification report
+=================================
+
+Release purpose
+---------------
+Correct the synthetic benchmark so native contrastive scenario metrics use the
+pre-training native train/validation split, and make validation Slurm scripts
+automatically create review bundles.
+
+Static checks
+-------------
+PASS: python -m compileall -q cpatk tests
+PASS: ruff format --check cpatk tests/test_cpatk_v0_2_37.py
+PASS: ruff check cpatk tests/test_cpatk_v0_2_37.py
+PASS: pydocstyle --convention=numpy cpatk
+PASS: bash -n for all v0.2.37 Slurm scripts and collectors
+
+Unit and integration tests
+--------------------------
+Historical and current tests were run in four bounded batches because a single
+unittest-discovery process exceeded the execution wrapper after completing most
+of the suite and emitted joblib resource-tracker cleanup warnings.
+
+Batch 1: 120 tests passed
+Batch 2:  41 tests passed
+Batch 3:  56 tests passed
+Batch 4:  69 tests passed
+Total:   286 tests passed
+
+Focused current-release tests
+-----------------------------
+PASS: v0.2.36 regression suite, 13 tests
+PASS: v0.2.37 dedicated suite, 4 tests
+
+The v0.2.37 dedicated tests cover:
+- exact use of native internal validation-neighbour indices;
+- ground-truth compound retrieval and random expectation from the actual
+  native training pool;
+- defensive failure for invalid/out-of-range neighbour indices;
+- end-to-end no-biology synthetic benchmark execution;
+- top-level metric provenance equals native_internal_split;
+- post-hoc embedding split is written separately and excluded from decisions;
+- row-level native split-membership output;
+- automatic review-collector calls in synthetic, malaria and mitotox shells;
+- bash syntax validation of those production scripts.
+
+Collector smoke tests
+---------------------
+PASS: synthetic collector created a tar.gz and SHA-256 file from a representative
+      benchmark directory.
+PASS: individual malaria/mitotox collector created a tar.gz and SHA-256 file
+      from a representative result directory.
+
+Expected warnings
+-----------------
+An older QC fixture produced a pandas/scipy constant-input Spearman warning.
+This is an expected fixture condition and not a v0.2.37 failure.
+
+Outcome
+-------
+All bounded test batches and release checks passed.

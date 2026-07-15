@@ -79,6 +79,7 @@ class NativeContrastiveResult:
     training_summary: pd.DataFrame
     positive_label_report: pd.DataFrame
     split_report: pd.DataFrame
+    split_membership: pd.DataFrame
     validation_to_train_summary: pd.DataFrame
     validation_to_train_neighbours: pd.DataFrame
     backend_status: pd.DataFrame
@@ -1821,6 +1822,23 @@ def fit_native_contrastive_backend(
         split_report.insert(
             2, "n_profiles_excluded_from_training", int((~eligible_training_mask).sum())
         )
+    split_membership = metadata_aligned.copy().reset_index(drop=True)
+    split_membership.insert(0, "row_index", np.arange(labels.shape[0], dtype=int))
+    split_membership["contrastive_split"] = "excluded"
+    split_membership.loc[train_mask, "contrastive_split"] = "train"
+    split_membership.loc[val_mask, "contrastive_split"] = "validation"
+    split_membership.loc[ignored_mask, "contrastive_split"] = "ignored_control"
+    if heldout_values:
+        holdout_membership_mask = np.asarray(
+            [value in heldout_values for value in positive_strings],
+            dtype=bool,
+        )
+        split_membership.loc[holdout_membership_mask, "contrastive_split"] = (
+            "heldout_positive_value"
+        )
+    split_membership["encoded_positive_label"] = labels.astype(int)
+    split_membership["eligible_for_training"] = eligible_training_mask.astype(bool)
+
     train_indices = np.where(train_mask)[0]
     val_indices = np.where(val_mask)[0]
     if not _usable_positive_groups(labels=labels, indices=train_indices):
@@ -2117,6 +2135,7 @@ def fit_native_contrastive_backend(
         training_summary=summary,
         positive_label_report=label_report,
         split_report=split_report,
+        split_membership=split_membership,
         validation_to_train_summary=validation_to_train_summary,
         validation_to_train_neighbours=validation_to_train_neighbours,
         backend_status=get_native_contrastive_status(),

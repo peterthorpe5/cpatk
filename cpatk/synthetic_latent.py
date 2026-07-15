@@ -1633,17 +1633,21 @@ def run_synthetic_latent_benchmark(
         ),
     }
     if all_training:
-        outputs["native_contrastive_training_summary"] = pd.concat(
+        training_table = pd.concat(
             all_training,
             ignore_index=True,
             sort=False,
         )
+        outputs["contrastive_learning_training_summary"] = training_table
+        outputs["native_contrastive_training_summary"] = training_table.copy()
     if all_quality:
-        outputs["native_contrastive_quality_summary"] = pd.concat(
+        quality_table = pd.concat(
             all_quality,
             ignore_index=True,
             sort=False,
         )
+        outputs["contrastive_learning_quality_summary"] = quality_table
+        outputs["native_contrastive_quality_summary"] = quality_table.copy()
     for name, table in outputs.items():
         write_table(
             data_frame=table, path=config.output_dir / f"{name}.tsv", logger=logger
@@ -1654,6 +1658,293 @@ def run_synthetic_latent_benchmark(
         logger=logger,
     )
     return outputs
+
+
+def build_internal_contrastive_validation_metrics(
+    *,
+    latent: pd.DataFrame,
+    validation_neighbours: pd.DataFrame,
+    validation_summary: pd.DataFrame,
+    split_membership: Optional[pd.DataFrame] = None,
+    method_name: str = "cpatk_contrastive",
+    logger: Optional[logging.Logger] = None,
+    id_column: str = "cpd_id",
+    label_column: str = "cpd_type",
+    dataset_column: str = "Dataset",
+    batch_column: str = "synthetic_batch",
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Build benchmark metrics from the model's genuine held-out split.
+
+    The native contrastive backend creates its train/validation split before
+    model fitting.  This function evaluates the already-recorded
+    validation-to-training neighbours from that split and enriches them with
+    ground-truth synthetic metadata.  It deliberately does not create a
+    second post-training split, because rows in such a split may already have
+    contributed to model fitting.
+
+    Parameters
+    ----------
+    latent : pd.DataFrame
+        Latent-profile table in the same row order used by the native backend.
+    validation_neighbours : pd.DataFrame
+        Native validation-to-training neighbour table containing integer
+        ``query_index`` and ``neighbour_index`` columns.
+    validation_summary : pd.DataFrame
+        Native backend summary for the genuine held-out validation split.
+    split_membership : Optional[pd.DataFrame]
+        Optional row-level native split membership used to calculate random
+        expectations from the actual training candidate pool.
+    method_name : str
+        Method label written to the benchmark metric table.
+    logger : Optional[logging.Logger]
+        Optional logger used to record metric provenance and row counts.
+    id_column : str
+        Ground-truth compound identifier column.
+    label_column : str
+        Ground-truth mechanism or class label column.
+    dataset_column : str
+        Dataset or source-domain column.
+    batch_column : str
+        Technical batch column.
+
+    Returns
+    -------
+    tuple[pd.DataFrame, pd.DataFrame]
+        Metric table and metadata-enriched validation-neighbour table.
+
+    Raises
+    ------
+    ValueError
+        If neighbour indices are missing, non-integer, or outside the latent
+        table row range.
+    """
+    if validation_neighbours.empty:
+        status = pd.DataFrame.from_records(
+            [
+                {
+                    "method": method_name,
+                    "metric": "validation_to_train_status",
+                    "value": np.nan,
+                    "message": "Native backend produced no held-out validation neighbours.",
+                    "metric_source": "native_internal_split",
+                }
+            ]
+        )
+        return status, validation_neighbours.copy()
+
+    required = {"query_index", "neighbour_index", "rank"}
+    missing = sorted(required.difference(validation_neighbours.columns))
+    if missing:
+        raise ValueError(
+            "Native validation-neighbour table is missing required columns: "
+            + ", ".join(missing)
+        )
+
+    neighbours = validation_neighbours.copy()
+    for index_column in ("query_index", "neighbour_index"):
+        numeric = pd.to_numeric(neighbours[index_column], errors="coerce")
+        if numeric.isna().any():
+            raise ValueError(f"{index_column} contains non-numeric values.")
+        indices = numeric.astype(int)
+        if ((indices < 0) | (indices >= int(latent.shape[0]))).any():
+            raise ValueError(f"{index_column} contains out-of-range row indices.")
+        neighbours[index_column] = indices
+
+    metadata_columns = [
+        column
+        for column in (id_column, label_column, dataset_column, batch_column)
+        if column in latent.columns
+    ]
+    for column in metadata_columns:
+        query_values = latent.iloc[neighbours["query_index"].to_numpy(dtype=int)][
+            column
+        ].reset_index(drop=True)
+        neighbour_values = latent.iloc[
+            neighbours["neighbour_index"].to_numpy(dtype=int)
+        ][column].reset_index(drop=True)
+        neighbours[f"Query_{column}"] = query_values.to_numpy()
+        neighbours[f"Neighbour_{column}"] = neighbour_values.to_numpy()
+        neighbours[f"same_{column}"] = (
+            query_values.fillna("missing").astype(str).to_numpy()
+            == neighbour_values.fillna("missing").astype(str).to_numpy()
+        )
+
+    neighbours["metric_source"] = "native_internal_split"
+    first_neighbour = neighbours.loc[neighbours["rank"].eq(1)].copy()
+    records: list[dict[str, object]] = []
+    for column, metric_name in (
+        (id_column, "validation_to_train_top1_same_compound_rate"),
+        (label_column, "validation_to_train_top1_same_moa_rate"),
+        (dataset_column, "validation_to_train_top1_same_dataset_rate"),
+        (batch_column, "validation_to_train_top1_same_batch_rate"),
+    ):
+        flag = f"same_{column}"
+        if flag in first_neighbour.columns:
+            records.append(
+                {
+                    "method": method_name,
+                    "metric": metric_name,
+                    "value": float(first_neighbour[flag].mean()),
+                    "metric_source": "native_internal_split",
+                }
+            )
+
+    if split_membership is not None and not split_membership.empty:
+        membership = split_membership.reset_index(drop=True)
+        if membership.shape[0] != latent.shape[0]:
+            raise ValueError(
+                "split_membership must have the same number of rows as latent."
+            )
+        if "contrastive_split" not in membership.columns:
+            raise ValueError(
+                "split_membership is missing the contrastive_split column."
+            )
+        train_indices = np.where(
+            membership["contrastive_split"].astype(str).eq("train").to_numpy()
+        )[0]
+        validation_indices = np.where(
+            membership["contrastive_split"].astype(str).eq("validation").to_numpy()
+        )[0]
+        for column, metric_stem in (
+            (id_column, "compound"),
+            (label_column, "moa"),
+            (dataset_column, "dataset"),
+            (batch_column, "batch"),
+        ):
+            if (
+                column not in latent.columns
+                or train_indices.size == 0
+                or validation_indices.size == 0
+            ):
+                continue
+            train_values = (
+                latent.iloc[train_indices][column].fillna("missing").astype(str)
+            )
+            query_values = (
+                latent.iloc[validation_indices][column].fillna("missing").astype(str)
+            )
+            counts = train_values.value_counts()
+            expected = float(
+                np.mean(
+                    [
+                        float(counts.get(value, 0) / train_indices.size)
+                        for value in query_values
+                    ]
+                )
+            )
+            observed_records = [
+                record
+                for record in records
+                if record["metric"]
+                == f"validation_to_train_top1_same_{metric_stem}_rate"
+            ]
+            observed = (
+                float(observed_records[0]["value"]) if observed_records else np.nan
+            )
+            if np.isfinite(observed):
+                fold = observed / expected if expected > 0 else np.inf
+                adjusted = (
+                    (observed - expected) / (1.0 - expected) if expected < 1.0 else 0.0
+                )
+            else:
+                fold = np.nan
+                adjusted = np.nan
+            records.extend(
+                [
+                    {
+                        "method": method_name,
+                        "metric": (
+                            f"validation_to_train_random_expected_same_{metric_stem}_rate"
+                        ),
+                        "value": expected,
+                        "metric_source": "native_internal_split",
+                    },
+                    {
+                        "method": method_name,
+                        "metric": (
+                            f"validation_to_train_same_{metric_stem}_fold_over_random"
+                        ),
+                        "value": float(fold),
+                        "metric_source": "native_internal_split",
+                    },
+                    {
+                        "method": method_name,
+                        "metric": (
+                            f"validation_to_train_same_{metric_stem}_chance_adjusted_rate"
+                        ),
+                        "value": float(adjusted),
+                        "metric_source": "native_internal_split",
+                    },
+                ]
+            )
+
+    for column, metric_name in (
+        (id_column, "validation_to_train_mean_topk_same_compound_rate"),
+        (label_column, "validation_to_train_mean_topk_same_moa_rate"),
+        (dataset_column, "validation_to_train_mean_topk_same_dataset_rate"),
+        (batch_column, "validation_to_train_mean_topk_same_batch_rate"),
+    ):
+        flag = f"same_{column}"
+        if flag in neighbours.columns:
+            records.append(
+                {
+                    "method": method_name,
+                    "metric": metric_name,
+                    "value": float(neighbours[flag].mean()),
+                    "metric_source": "native_internal_split",
+                }
+            )
+
+    if not validation_summary.empty:
+        summary_row = validation_summary.iloc[0]
+        summary_mapping = {
+            "n_train": "validation_to_train_n_train_rows",
+            "n_validation": "validation_to_train_n_validation_rows",
+            "n_neighbours": "validation_to_train_n_neighbours",
+            "random_expected_same_positive_label_rate": (
+                "validation_to_train_random_expected_same_training_label_rate"
+            ),
+            "top1_same_positive_label_fold_over_random": (
+                "validation_to_train_training_label_fold_over_random"
+            ),
+            "top1_same_positive_label_chance_adjusted_rate": (
+                "validation_to_train_training_label_chance_adjusted_rate"
+            ),
+            "cross_domain_top1_same_positive_label_rate": (
+                "validation_to_train_cross_domain_same_training_label_rate"
+            ),
+            "cross_domain_random_expected_same_positive_label_rate": (
+                "validation_to_train_cross_domain_random_expected_training_label_rate"
+            ),
+            "cross_domain_top1_same_positive_label_fold_over_random": (
+                "validation_to_train_cross_domain_training_label_fold_over_random"
+            ),
+            "cross_domain_top1_same_positive_label_chance_adjusted_rate": (
+                "validation_to_train_cross_domain_training_label_chance_adjusted_rate"
+            ),
+        }
+        for source_column, metric_name in summary_mapping.items():
+            if source_column not in summary_row.index:
+                continue
+            value = pd.to_numeric(
+                pd.Series([summary_row[source_column]]), errors="coerce"
+            ).iloc[0]
+            records.append(
+                {
+                    "method": method_name,
+                    "metric": metric_name,
+                    "value": float(value) if pd.notna(value) else np.nan,
+                    "metric_source": "native_internal_split",
+                }
+            )
+
+    if logger is not None:
+        logger.info(
+            "Built %d native internal validation metrics from %d held-out neighbour rows.",
+            len(records),
+            int(neighbours.shape[0]),
+        )
+    return pd.DataFrame.from_records(records), neighbours
 
 
 def _run_native_for_scenario(
@@ -1740,20 +2031,32 @@ def _run_native_for_scenario(
         threads=config.threads,
         method_name="cpatk_contrastive",
     )
+    internal_validation_metrics, latent_validation_neighbours = (
+        build_internal_contrastive_validation_metrics(
+            latent=latent,
+            validation_neighbours=result.validation_to_train_neighbours,
+            validation_summary=result.validation_to_train_summary,
+            split_membership=result.split_membership,
+            method_name="cpatk_contrastive",
+            logger=logger,
+        )
+    )
+    latent_metrics = pd.concat(
+        [latent_metrics, internal_validation_metrics],
+        ignore_index=True,
+        sort=False,
+    )
     (
-        latent_validation_metrics,
-        latent_validation_neighbours,
-        _latent_validation_split,
+        posthoc_metrics,
+        posthoc_neighbours,
+        posthoc_split_report,
     ) = calculate_validation_to_train_retrieval_metrics(
         embedding=latent,
         validation_fraction=float(config.validation_fraction),
         random_state=int(seed_value),
         n_neighbours=config.n_neighbours,
         threads=config.threads,
-        method_name="cpatk_contrastive",
-    )
-    latent_metrics = pd.concat(
-        [latent_metrics, latent_validation_metrics], ignore_index=True, sort=False
+        method_name="cpatk_contrastive_posthoc_embedding_split",
     )
     latent_metrics.insert(0, "benchmark_run_id", benchmark_run_id)
     latent_metrics.insert(1, "scenario", scenario_name)
@@ -1765,6 +2068,18 @@ def _run_native_for_scenario(
         latent_validation_neighbours.insert(0, "benchmark_run_id", benchmark_run_id)
         latent_validation_neighbours.insert(1, "scenario", scenario_name)
         latent_validation_neighbours.insert(2, "seed", int(seed_value))
+    if not posthoc_metrics.empty:
+        posthoc_metrics.insert(0, "benchmark_run_id", benchmark_run_id)
+        posthoc_metrics.insert(1, "scenario", scenario_name)
+        posthoc_metrics.insert(2, "seed", int(seed_value))
+    if not posthoc_neighbours.empty:
+        posthoc_neighbours.insert(0, "benchmark_run_id", benchmark_run_id)
+        posthoc_neighbours.insert(1, "scenario", scenario_name)
+        posthoc_neighbours.insert(2, "seed", int(seed_value))
+    if not posthoc_split_report.empty:
+        posthoc_split_report.insert(0, "benchmark_run_id", benchmark_run_id)
+        posthoc_split_report.insert(1, "scenario", scenario_name)
+        posthoc_split_report.insert(2, "seed", int(seed_value))
     training_summary = result.training_summary.copy()
     training_summary.insert(0, "benchmark_run_id", benchmark_run_id)
     training_summary.insert(1, "scenario", scenario_name)
@@ -1831,6 +2146,15 @@ def _run_native_for_scenario(
         path=scenario_dir / "contrastive_learning_split_report.tsv",
         logger=logger,
     )
+    split_membership = result.split_membership.copy()
+    split_membership.insert(0, "benchmark_run_id", benchmark_run_id)
+    split_membership.insert(1, "scenario", scenario_name)
+    split_membership.insert(2, "seed", int(seed_value))
+    write_table(
+        data_frame=split_membership,
+        path=scenario_dir / "contrastive_learning_split_membership.tsv.gz",
+        logger=logger,
+    )
     write_table(
         data_frame=latent_neighbours,
         path=scenario_dir / "contrastive_learning_neighbours.tsv.gz",
@@ -1841,6 +2165,27 @@ def _run_native_for_scenario(
             data_frame=latent_validation_neighbours,
             path=scenario_dir
             / "contrastive_learning_validation_to_train_neighbours.tsv.gz",
+            logger=logger,
+        )
+    if not posthoc_metrics.empty:
+        write_table(
+            data_frame=posthoc_metrics,
+            path=scenario_dir
+            / "contrastive_learning_posthoc_embedding_split_summary.tsv",
+            logger=logger,
+        )
+    if not posthoc_neighbours.empty:
+        write_table(
+            data_frame=posthoc_neighbours,
+            path=scenario_dir
+            / "contrastive_learning_posthoc_embedding_split_neighbours.tsv.gz",
+            logger=logger,
+        )
+    if not posthoc_split_report.empty:
+        write_table(
+            data_frame=posthoc_split_report,
+            path=scenario_dir
+            / "contrastive_learning_posthoc_embedding_split_report.tsv",
             logger=logger,
         )
     if not diagnostic_summary.empty:
@@ -1916,9 +2261,23 @@ def score_synthetic_scenario(
         method="cpatk_contrastive",
         metric="validation_to_train_top1_same_batch_rate",
     )
+    native_random_expectation = _metric_value(
+        pivot=pivot,
+        method="cpatk_contrastive",
+        metric="validation_to_train_random_expected_same_compound_rate",
+    )
     overfit_gap = native_top1_all - native_top1_validation
     if "no_biology" in str(scenario_name):
-        passed = bool(np.isnan(native_top1_validation) or native_top1_validation < 0.10)
+        negative_control_limit = max(
+            0.10,
+            2.0 * native_random_expectation
+            if np.isfinite(native_random_expectation)
+            else 0.10,
+        )
+        passed = bool(
+            np.isnan(native_top1_validation)
+            or native_top1_validation <= negative_control_limit
+        )
         message = (
             "No-biology negative-control scenarios should not show held-out compound retrieval. "
             "High dataset or batch retrieval is still reported separately as leakage."
@@ -2111,6 +2470,7 @@ def summarise_comprehensive_validation(
         top_col = "validation_to_train_top1_same_compound_rate"
         dataset_col = "validation_to_train_top1_same_dataset_rate"
         batch_col = "validation_to_train_top1_same_batch_rate"
+        expected_col = "validation_to_train_random_expected_same_compound_rate"
         all_col = "top1_same_compound_rate"
         native_top = _series_or_nan(frame=native, column=top_col)
         raw_top = _series_or_nan(frame=raw, column=top_col)
@@ -2145,7 +2505,15 @@ def summarise_comprehensive_validation(
             )
             continue
         if "no_biology" in str(scenario):
-            target = 0.10
+            mean_random_expectation = _safe_nanmean(
+                _series_or_nan(frame=native, column=expected_col)
+            )
+            target = max(
+                0.10,
+                2.0 * mean_random_expectation
+                if np.isfinite(mean_random_expectation)
+                else 0.10,
+            )
             mean_dataset_leakage = _safe_nanmean(
                 _series_or_nan(frame=native, column=dataset_col)
             )

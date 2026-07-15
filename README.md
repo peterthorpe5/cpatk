@@ -2,7 +2,22 @@
 
 CPATK is a generic, extensible toolkit for Cell Painting / high-content profiling analysis. It supports defensive preprocessing, QC, classical analysis, optional native contrastive learning and external CLIPn integration, replicate and cluster stability, batch/domain-shift diagnostics, MOA classification, feature attribution and HTML/Excel reporting.
 
-Version: **0.2.36**
+Version: **0.2.37**
+
+## v0.2.37 validation-integrity and automatic-collection release
+
+CPATK v0.2.37 corrects the synthetic benchmark so native contrastive
+performance is scored from the genuine train/validation split created before
+model fitting. The previous post-training embedding split is retained only as
+an explicitly named descriptive diagnostic and is excluded from scenario
+pass/warn/fail decisions. Row-level split membership is now written for audit,
+and random expectations are calculated from the actual training candidate
+pool.
+
+The synthetic, malaria and mitotox Slurm workflows now run their matching
+review-bundle collectors automatically after a successful analysis. Set
+`AUTO_COLLECT_REVIEW_BUNDLE=0` to disable this behaviour. Collector failures
+are logged as warnings and do not invalidate an otherwise successful analysis.
 
 ## v0.2.36 production and documentation release
 

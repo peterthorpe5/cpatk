@@ -1889,6 +1889,7 @@ def fit_cpatk_contrastive_backend(
     extra_tables = {
         "contrastive_learning_positive_label_report": (result.positive_label_report),
         "contrastive_learning_split_report": result.split_report,
+        "contrastive_learning_split_membership": result.split_membership,
         "contrastive_learning_validation_to_train_summary": (
             result.validation_to_train_summary
         ),
@@ -4107,6 +4108,10 @@ def run_clipn_workflow(*args, **kwargs):
             "cpatk_contrastive_positive_label_report",
         ),
         ("contrastive_learning_split_report", "cpatk_contrastive_split_report"),
+        (
+            "contrastive_learning_split_membership",
+            "cpatk_contrastive_split_membership",
+        ),
         (
             "contrastive_learning_backend_status",
             "cpatk_contrastive_backend_status",
