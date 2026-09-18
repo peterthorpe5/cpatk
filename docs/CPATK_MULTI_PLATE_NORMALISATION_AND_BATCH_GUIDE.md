@@ -1,232 +1,213 @@
-# CPATK multi-plate normalisation and batch guide
+# CPATK multi-plate and multi-source guide
 
-Version: 0.2.11 documentation expansion
+Version: 0.2.38
 
-## Why this matters
+## Why identity comes first
 
-Real Cell Painting datasets often contain several plates. Plate effects can arise from staining, incubation, imaging date, microscope state, reagent batches, plate position, cell density, acquisition order and instrument drift. Multi-plate analysis therefore needs both normalisation and diagnostics.
+Independent CellProfiler exports commonly restart `ImageNumber`. A valid image
+key must therefore include enough context to remain unique, normally source and
+plate as well as image identity. Never concatenate object tables from
+independent exports and merge them solely on `ImageNumber`.
 
-The older project-specific workflow used per-plate DMSO robust-z normalisation with median and MAD. This remains a sensible option when each plate has suitable controls. However, drift and stronger batch effects mean it should be compared against unnormalised and batch-diagnostic outputs rather than applied blindly.
+Recommended image-level key:
 
-## What CPATK v0.2.11 currently supports
+```text
+Metadata_Profile_Source,Metadata_Plate,ImageNumber,Metadata_Well
+```
 
-CPATK currently supports:
+Use only the columns available and stable in the project, but retain at least
+one image/site identity field. Plate and well alone may not be unique when a
+well has several sites.
 
-- multi-plate metadata once each profile row has reliable `Metadata_Plate` and `Metadata_Well`;
-- per-plate DMSO/reference normalisation through `--reference_group_columns Metadata_Plate`;
-- simple batch centring by batch columns;
-- batch/domain-shift diagnostics with `cpatk-batch`;
-- replicate and stability checks with `cpatk-stability`;
-- acquisition drift QC on object-level files with `cpatk-drift-qc`.
+## Preferred production pattern
 
-## Current multi-plate limitation
+For heterogeneous sources:
 
-v0.2.11 should not yet be considered fully native for several independent CellProfiler export folders when `ImageNumber` restarts per plate/export and files are pooled into one folder.
+1. validate shared metadata;
+2. inspect each CellProfiler export;
+3. build profiles separately per export;
+4. preprocess each source separately;
+5. combine the preprocessed shared-feature matrices;
+6. run joint biological and source/batch diagnostics.
 
-The current profile builder aggregates object tables by `ImageNumber`. This is safe when `ImageNumber` is unique within the analysed export. It is risky when several independent exports reuse the same `ImageNumber` values.
+This source-wise preprocessing pattern was used for the nine-source production
+stress test. It avoids creating a very large union matrix in which missing
+compartments from one source are imputed from unrelated sources.
 
-## Recommended safe multi-plate workflow for v0.2.11
-
-### 1. Validate metadata once
+## Validate metadata
 
 ```bash
 cpatk-metadata \
   --metadata_table metadata/raw_plate_map.tsv \
-  --output_dir results/00_metadata_check \
+  --output_dir results/00_metadata \
   --plate_column Assay_Plate_Barcode \
   --well_column Destination_Well \
   --source_plate_column Source_Plate_Barcode \
   --source_well_column Source_Well \
-  --annotation_tables metadata/compound_annotations.tsv \
-  --annotation_source_plate_column Barcode \
-  --annotation_source_well_column Well \
-  --merge_keys Metadata_Source_Plate,Metadata_Source_Well \
-  --duplicate_policy error \
-  --log_level INFO
+  --duplicate_policy error
 ```
 
-### 2. Build profiles per plate/export
+The assay/destination plate and well must match the imaged material. Source or
+library wells are annotation keys and must not silently replace assay wells.
+
+## Build each export safely
 
 ```bash
 cpatk-build-profiles \
-  --input_dir raw_cellprofiler/plate_01 \
-  --output_dir results/01_profile_build/plate_01 \
-  --recursive \
-  --metadata_table results/00_metadata_check/formatted_metadata.tsv \
+  --input_dir raw_cellprofiler/source_a \
+  --output_dir results/source_a/01_profiles \
+  --metadata_table results/00_metadata/formatted_metadata.tsv \
+  --image_merge_keys Metadata_Plate,ImageNumber \
   --aggregate_statistic median \
   --duplicate_image_policy error \
-  --metadata_duplicate_policy error \
-  --log_level INFO
+  --metadata_duplicate_policy error
 ```
 
-Repeat for each plate/export.
+CPATK uses the Image table as the backbone and aggregates object compartments
+before merging. If object tables lack `Metadata_Plate`, CPATK can propagate it
+from a unique Image-table `ImageNumber` mapping. An ambiguous mapping is a hard
+error because the correct plate cannot be inferred.
 
-### 3. Combine the per-plate profile tables
+Review:
 
-At v0.2.11, review this step manually or with a small audited script. The combined table must have:
+- `profile_build_report.html`;
+- `object_key_propagation_report.tsv`;
+- `object_aggregation_report.tsv`;
+- `metadata_merge_report.tsv`;
+- the final duplicate-key audit.
 
-```text
-Metadata_Plate
-Metadata_Well
-Metadata_Compound or cpd_id
-feature columns with matching names
-one row per imaged profile or intended analysis unit
-```
-
-A native `cpatk-combine-profiles` command should be added in the next code pass.
-
-### 4. Run one joint preprocessing pass
-
-Do not preprocess each plate independently and then compare them unless that is an explicit sensitivity analysis. For the main cross-plate analysis, combine profiles first and then run one preprocessing workflow.
-
-## Baseline preprocessing without plate normalisation
-
-Run this first as a baseline:
+## Preprocess per source
 
 ```bash
 cpatk-preprocess \
-  --input_table results/01_profile_build/all_plates_merged_profiles.tsv.gz \
-  --output_dir results/02_preprocess_baseline \
-  --metadata_columns Metadata_Plate,Metadata_Well,Metadata_Compound,Metadata_MOA,Metadata_Batch,cpd_type \
-  --imputation_method median \
-  --scaling_method robust \
-  --max_feature_missing_fraction 0.2 \
-  --max_sample_missing_fraction 0.5 \
-  --max_absolute_correlation 0.95 \
-  --log_level INFO
-```
-
-Use this to see the raw scale of plate effects.
-
-## Per-plate DMSO robust-z normalisation
-
-Use this when each plate has suitable DMSO controls:
-
-```bash
-cpatk-preprocess \
-  --input_table results/01_profile_build/all_plates_merged_profiles.tsv.gz \
-  --output_dir results/02_preprocess_dmso_robust_z_by_plate \
-  --metadata_columns Metadata_Plate,Metadata_Well,Metadata_Compound,Metadata_MOA,Metadata_Batch,cpd_type \
+  --input_table results/source_a/01_profiles/merged_profiles.tsv.gz \
+  --output_dir results/source_a/02_preprocess \
+  --metadata_columns Metadata_Plate,Metadata_Well,Metadata_Compound,Metadata_Dose \
   --reference_normalisation_method robust_z \
   --reference_column Metadata_Compound \
   --reference_values DMSO \
   --reference_group_columns Metadata_Plate \
-  --imputation_method median \
-  --scaling_method robust \
-  --max_feature_missing_fraction 0.2 \
-  --max_sample_missing_fraction 0.5 \
-  --max_absolute_correlation 0.95 \
-  --log_level INFO
+  --replicate_group_columns Metadata_Compound,Metadata_Dose \
+  --batch_report_columns Metadata_Plate
 ```
 
-Interpretation:
+Run the same declared policy for every comparable source. Source-specific
+deviations should be explicit and retained in the preprocessing reports.
+
+## Combine preprocessed sources
+
+```bash
+cpatk-combine-profiles \
+  --profile_tables results/source_a/02_preprocess/preprocessed.tsv.gz,results/source_b/02_preprocess/preprocessed.tsv.gz \
+  --source_labels source_a,source_b \
+  --output_dir results/03_combined \
+  --key_columns Metadata_Profile_Source,Metadata_Plate,ImageNumber,Metadata_Well \
+  --feature_join intersection \
+  --duplicate_policy error
+```
+
+Choose feature policy deliberately:
+
+- `intersection` is the conservative default for cross-source comparison;
+- `union` preserves source-specific features but introduces structured
+  missingness and needs stronger justification.
+
+Do not treat a source-unique compartment as though it had been measured in all
+other sources.
+
+## Reference normalisation
+
+Per-plate robust-z normalisation is useful when every plate has sufficient,
+representative vehicle controls:
 
 ```text
-normalised_feature = (feature - median of DMSO controls on that plate) / MAD of DMSO controls on that plate
+normalised value = (value - control median) / control MAD
 ```
 
-This is robust to outlier controls compared with mean/standard deviation normalisation.
+CPATK applies a configurable lower bound to unstable scale estimates and audits
+clipping. Inspect control counts, zero/near-zero scales, numerical extremes and
+before/after replicate behaviour. Median centring is a useful alternative when
+control spread cannot be estimated reliably.
 
-## When DMSO robust-z is appropriate
+Avoid control-based scaling when controls are sparse, spatially biased or
+measured under different acquisition conditions.
 
-Use it when:
+## Batch correction
 
-- every plate contains enough DMSO/vehicle controls;
-- controls are distributed across the plate or otherwise representative;
-- DMSO controls are measured in the same imaging/acquisition conditions as treated wells;
-- you want an interpretable plate-level normalisation.
+CPATK supports:
 
-Avoid or treat cautiously when:
+- mean or median batch centring;
+- optional `combat_location_scale` correction;
+- before/after replicate and principal-component association diagnostics;
+- explicit protected biological columns for confounding checks.
 
-- some plates lack controls;
-- DMSO controls are in only one area of the plate;
-- DMSO wells are visibly affected by drift or edge effects;
-- there are too few controls to estimate MAD reliably;
-- all treated compounds on a plate are from one biological class.
-
-## Simple batch centring
-
-CPATK can median- or mean-centre features by batch:
+Example sensitivity analysis:
 
 ```bash
 cpatk-preprocess \
-  --input_table results/01_profile_build/all_plates_merged_profiles.tsv.gz \
-  --output_dir results/02_preprocess_batch_median_centered \
-  --metadata_columns Metadata_Plate,Metadata_Well,Metadata_Compound,Metadata_MOA,Metadata_Batch,cpd_type \
-  --batch_centering_method median_center \
-  --batch_centering_columns Metadata_Plate \
-  --imputation_method median \
-  --scaling_method robust \
-  --log_level INFO
+  --input_table results/source_a/01_profiles/merged_profiles.tsv.gz \
+  --output_dir results/source_a/02_preprocess_combat_sensitivity \
+  --metadata_columns Metadata_Plate,Metadata_Well,Metadata_Compound,Metadata_Dose \
+  --batch_correction_method combat_location_scale \
+  --batch_column Metadata_Plate \
+  --batch_protect_columns Metadata_Compound,Metadata_Dose \
+  --replicate_group_columns Metadata_Compound,Metadata_Dose \
+  --batch_report_columns Metadata_Plate
 ```
 
-This is a sensitivity analysis, not automatically the final answer.
+Do not correct a batch variable that is perfectly confounded with the biology
+of interest. A method cannot distinguish plate from compound when every
+compound occurs on only one plate.
 
-## ComBat-style correction
+## Diagnostics after combining
 
-ComBat is not implemented as a first-class CPATK method in v0.2.11. It should be added only with:
+At minimum, compare:
 
-- unit tests;
-- clear design-matrix arguments;
-- checks for confounding between batch and biology;
-- enough samples per batch;
-- before/after PCA/UMAP;
-- before/after replicate QC;
-- before/after control separation;
-- an audit table showing which features were corrected.
-
-Use ComBat only when batch and biology are not perfectly confounded. If every compound or class appears on only one plate, ComBat may remove real biology or create misleading separation.
-
-## Recommended diagnostics after each normalisation choice
-
-For each preprocessing strategy, run:
+- replicate correlations within and across sources;
+- PCA/UMAP coloured by compound, plate and source;
+- source/batch prediction and principal-component association;
+- known negative and positive controls;
+- numerical range and non-finite-value audits;
+- nearest-neighbour biological recovery versus source recovery.
 
 ```bash
 cpatk-batch \
-  --input_table results/02_preprocess_dmso_robust_z_by_plate/preprocessed.tsv.gz \
-  --output_dir results/05_batch_dmso_robust_z_by_plate \
-  --metadata_columns Metadata_Plate,Metadata_Well,Metadata_Compound,Metadata_MOA,Metadata_Batch,cpd_type \
-  --batch_column Metadata_Plate \
-  --columns_to_test Metadata_Plate,Metadata_Batch,Metadata_MOA,Metadata_Compound \
-  --log_level INFO
+  --input_table results/03_combined/combined_profiles.tsv.gz \
+  --output_dir results/04_batch \
+  --metadata_columns Metadata_Profile_Source,Metadata_Plate,Metadata_Compound \
+  --batch_column Metadata_Profile_Source \
+  --columns_to_test Metadata_Profile_Source,Metadata_Plate,Metadata_Compound
 ```
 
-and:
+Strong source prediction is not automatically a software failure, especially
+when libraries or biology differ by source. It does prevent a claim that the
+combined space is source-invariant.
 
-```bash
-cpatk-stability \
-  --input_table results/02_preprocess_dmso_robust_z_by_plate/preprocessed.tsv.gz \
-  --output_dir results/04_replicate_qc_dmso_robust_z_by_plate \
-  --metadata_columns Metadata_Plate,Metadata_Well,Metadata_Compound,Metadata_MOA,Metadata_Batch,cpd_type \
-  --replicate_group_columns Metadata_Compound,Metadata_Dose \
-  --n_neighbours 10 \
-  --n_bootstraps 100 \
-  --n_permutations 100 \
-  --log_level INFO
-```
+## Acquisition drift
 
-A normalisation method is more convincing when it reduces plate dominance while preserving or improving replicate consistency and known control behaviour.
-
-## Instrument drift
-
-Run object-level drift QC before or alongside profile building:
+Run object-level drift QC before aggregation when acquisition order is
+available:
 
 ```bash
 cpatk-drift-qc \
-  --input_dir raw_cellprofiler/plate_01 \
-  --output_dir results/00_drift_qc/plate_01 \
-  --recursive \
-  --log_level INFO
+  --input_dir raw_cellprofiler/source_a \
+  --output_dir results/source_a/00_drift_qc \
+  --image_col ImageNumber
 ```
 
-Use drift output to decide whether plate normalisation is enough or whether acquisition-order effects require additional modelling or experimental caution.
+Plate normalisation does not necessarily remove within-plate temporal or
+spatial drift.
 
-## Recommended next code pass
+## Reporting checklist
 
-The next production code pass should add:
+Record:
 
-1. native multi-plate profile building with composite keys;
-2. a `cpatk-combine-profiles` command for safely combining per-plate profile builds;
-3. explicit per-plate control QC before reference normalisation;
-4. optional ComBat-style correction with design checks;
-5. before/after batch and replicate comparison reports.
+- source and plate counts;
+- exact identity keys;
+- object rows and image profiles per source;
+- feature intersection/union policy;
+- control-normalisation method and scale floors;
+- batch-correction policy and protected columns;
+- replicate and source-association results before and after correction;
+- warnings for confounded or untestable designs;
+- `runtime_info.tsv` and the CPATK release.

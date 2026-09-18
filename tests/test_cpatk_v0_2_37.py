@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import importlib.util
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import pandas as pd
 
@@ -18,6 +20,40 @@ try:
     TORCH_AVAILABLE = True
 except Exception:  # pragma: no cover - broken optional dependency environments
     TORCH_AVAILABLE = False
+
+
+class TestOptionalTorchDependency(unittest.TestCase):
+    """Test that classical CPATK imports remain usable without PyTorch."""
+
+    def test_contrastive_module_imports_without_torch(self) -> None:
+        """Import should succeed and defer a clear error until model use."""
+        module_name = "cpatk._contrastive_without_torch_test"
+        module_path = Path(__file__).resolve().parents[1] / "cpatk" / "contrastive.py"
+        spec = importlib.util.spec_from_file_location(
+            name=module_name,
+            location=module_path,
+        )
+        self.assertIsNotNone(spec)
+        self.assertIsNotNone(spec.loader)
+        module = importlib.util.module_from_spec(spec=spec)
+        previous_module = sys.modules.get(module_name)
+        sys.modules[module_name] = module
+        try:
+            with mock.patch.dict(in_dict=sys.modules, values={"torch": None}):
+                spec.loader.exec_module(module)
+            status = module.get_native_contrastive_status()
+            self.assertFalse(bool(status.loc[0, "available"]))
+            with self.assertRaisesRegex(ImportError, "PyTorch could not be imported"):
+                module.ContrastiveEncoder(
+                    input_dim=4,
+                    latent_dim=2,
+                    hidden_dims=[8],
+                )
+        finally:
+            if previous_module is None:
+                sys.modules.pop(module_name, None)
+            else:
+                sys.modules[module_name] = previous_module
 
 
 class TestInternalSyntheticValidationMetrics(unittest.TestCase):

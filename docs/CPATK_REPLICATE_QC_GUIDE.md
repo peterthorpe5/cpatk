@@ -1,12 +1,12 @@
 # CPATK replicate QC guide
 
-Version: 0.2.11 documentation expansion
+Version: 0.2.38
 
 ## Why replicate QC matters
 
 Replicate QC is one of the strongest reality checks in Cell Painting analysis. A UMAP can look biologically meaningful even when replicate profiles are inconsistent. Conversely, subtle phenotypes may be credible if replicate profiles group consistently and controls behave as expected.
 
-Run replicate QC before interpreting clusters, nearest neighbours, MOA predictions, ML classifiers, SHAP explanations or CLIPn latent spaces.
+Run replicate QC before interpreting clusters, nearest neighbours, MOA predictions, ML classifiers, feature explanations or learned latent spaces.
 
 ## What counts as a replicate?
 
@@ -75,7 +75,7 @@ Run replicate QC for each major preprocessing choice:
 baseline preprocessing
 DMSO robust-z by plate
 batch median-centred
-future ComBat-corrected output
+ComBat-style location/scale sensitivity output
 ```
 
 A better preprocessing strategy should usually:
@@ -136,9 +136,13 @@ A stable cluster structure should also make sense in:
 - batch diagnostics;
 - biological annotation.
 
-## Replicate QC and CLIPn
+## Replicate QC and contrastive learning
 
-Before using CLIPn, check replicate QC in the preprocessed input space. After CLIPn, inspect latent-space replicate consistency and nearest-neighbour behaviour. If replicate structure is poor before CLIPn, CLIPn should be treated as exploratory at best.
+Before learned embedding, check replicate QC in the preprocessed input space.
+After native contrastive learning or an explicit external CLIPn run, inspect
+latent-space replicate consistency, held-out retrieval, chance expectation and
+nearest-neighbour behaviour. If replicate structure is poor before training,
+the learned representation should be treated as exploratory at best.
 
 ## Replicate QC and SHAP/feature attribution
 
@@ -156,14 +160,8 @@ For a manuscript or collaborator report, include:
 - whether preprocessing improved replicate consistency;
 - any groups removed or flagged because of poor reproducibility.
 
-## Future replicate QC improvements
+## Scope limits
 
-Useful future CPATK additions would be:
-
-1. replicate correlation plots by compound/MOA/control class;
-2. replicate-centroid distance summaries;
-3. replicate QC thresholds with warning labels;
-4. per-plate replicate QC comparisons;
-5. replicate-aware nearest-neighbour summaries;
-6. replicate-aware MOA validation;
-7. group-aware ML cross-validation using compound ID to prevent leakage.
+No replicate statistic is a universal pass/fail threshold. Report the grouping
+unit, exclusions, sampled-pair limit and random seed, and interpret changes
+alongside controls, numerical diagnostics and the experimental design.

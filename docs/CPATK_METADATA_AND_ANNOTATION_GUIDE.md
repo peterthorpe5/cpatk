@@ -1,6 +1,13 @@
 # CPATK metadata and annotation guide
 
-Version: 0.2.11 documentation expansion
+Version: 0.2.38
+
+For a first project, start with
+[`CPATK_NEW_DATASET_QUICKSTART.md`](CPATK_NEW_DATASET_QUICKSTART.md) and copy
+[`examples/new_dataset_metadata_template.tsv`](../examples/new_dataset_metadata_template.tsv).
+
+The template is deliberately a TSV with one header row. A populated illustration
+is provided as `examples/new_dataset_metadata_example.tsv`.
 
 ## Core idea
 
@@ -20,8 +27,7 @@ The safest input metadata should include:
 ```text
 Metadata_Plate
 Metadata_Well
-Metadata_Compound
-cpd_type
+cpd_id
 ```
 
 Recommended additional columns:
@@ -29,8 +35,11 @@ Recommended additional columns:
 ```text
 Metadata_Source_Plate
 Metadata_Source_Well
+compound_name
+Metadata_Control_Type
 Metadata_MOA
 Metadata_Dose
+Metadata_Dose_Unit
 Metadata_Batch
 Metadata_Run
 Metadata_Date
@@ -135,12 +144,13 @@ first       keep first row; use only after manual review
 Before using `formatted_metadata.tsv`, inspect:
 
 ```text
-metadata_summary.tsv
-metadata_column_report.tsv
-metadata_key_report.tsv
-annotation_merge_report.tsv
+metadata_validation_report.html
+metadata_validation_summary.tsv
+column_name_report.tsv
+metadata_key_validation.tsv
+metadata_annotation_merge_report.tsv
 formatted_metadata.tsv
-metadata.log
+metadata_validation.log
 ```
 
 Check:

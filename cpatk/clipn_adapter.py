@@ -379,11 +379,18 @@ def collect_clipn_backend_provenance(
     )
     final_loss = float("nan")
     min_loss = float("nan")
+    loss_source_column = "unavailable"
+    final_train_loss = float("nan")
+    minimum_train_loss = float("nan")
+    final_validation_loss = float("nan")
+    minimum_validation_loss = float("nan")
+    final_monitor_loss = float("nan")
+    minimum_monitor_loss = float("nan")
     if loss_table is not None and not loss_table.empty:
         loss_column = next(
             (
                 column
-                for column in ["loss", "monitor_loss", "validation_loss", "train_loss"]
+                for column in ["train_loss", "loss", "monitor_loss", "validation_loss"]
                 if column in loss_table.columns
             ),
             None,
@@ -393,6 +400,34 @@ def collect_clipn_backend_provenance(
             if not losses.empty:
                 final_loss = float(losses.iloc[-1])
                 min_loss = float(losses.min())
+                loss_source_column = str(loss_column)
+        explicit_loss_columns = {
+            "train_loss": ("final_train_loss", "minimum_train_loss"),
+            "validation_loss": (
+                "final_validation_loss",
+                "minimum_validation_loss",
+            ),
+            "monitor_loss": ("final_monitor_loss", "minimum_monitor_loss"),
+        }
+        explicit_values: dict[str, float] = {}
+        for column, output_names in explicit_loss_columns.items():
+            if column not in loss_table.columns:
+                continue
+            values = pd.to_numeric(loss_table[column], errors="coerce").dropna()
+            if values.empty:
+                continue
+            explicit_values[output_names[0]] = float(values.iloc[-1])
+            explicit_values[output_names[1]] = float(values.min())
+        final_train_loss = explicit_values.get("final_train_loss", float("nan"))
+        minimum_train_loss = explicit_values.get("minimum_train_loss", float("nan"))
+        final_validation_loss = explicit_values.get(
+            "final_validation_loss", float("nan")
+        )
+        minimum_validation_loss = explicit_values.get(
+            "minimum_validation_loss", float("nan")
+        )
+        final_monitor_loss = explicit_values.get("final_monitor_loss", float("nan"))
+        minimum_monitor_loss = explicit_values.get("minimum_monitor_loss", float("nan"))
 
     training_policy = "unknown"
     stopping_reason = "unknown"
@@ -420,6 +455,13 @@ def collect_clipn_backend_provenance(
                 "training_loss_rows": n_loss_rows,
                 "final_training_loss": final_loss,
                 "minimum_training_loss": min_loss,
+                "training_loss_source_column": loss_source_column,
+                "final_train_loss": final_train_loss,
+                "minimum_train_loss": minimum_train_loss,
+                "final_validation_loss": final_validation_loss,
+                "minimum_validation_loss": minimum_validation_loss,
+                "final_monitor_loss": final_monitor_loss,
+                "minimum_monitor_loss": minimum_monitor_loss,
                 "training_policy": training_policy,
                 "stopping_reason": stopping_reason,
                 "best_epoch": best_epoch,
@@ -2715,11 +2757,12 @@ def write_latent_plots(
             title=f"Interactive {display_name} latent embedding",
             logger=logger,
         )
-        written.append(html_path)
+        if html_path is not None:
+            written.append(html_path)
     except Exception as exc:
         if logger is not None:
             logger.warning("Interactive latent embedding failed: %s", exc)
-    return [path for path in written if Path(path).exists()]
+    return [path for path in written if path.exists()]
 
 
 def diagnose_training_curve(

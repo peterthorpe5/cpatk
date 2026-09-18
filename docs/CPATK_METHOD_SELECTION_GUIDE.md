@@ -1,6 +1,6 @@
 # CPATK method selection guide
 
-Version: 0.2.36 method-selection update
+Version: 0.2.38
 
 This guide explains when to use each major CPATK workflow and when not to use it.
 
@@ -10,7 +10,8 @@ This guide explains when to use each major CPATK workflow and when not to use it
 |---|---|---|
 | `cpatk-metadata` | Any new metadata or annotation file arrives | A replacement for understanding assay/source plate design |
 | `cpatk-inspect` | You need to inventory CellProfiler exports | Proof that files are biologically valid |
-| `cpatk-build-profiles` | You have Image/object CellProfiler outputs to merge | A safe native merger for several independent exports where `ImageNumber` restarts |
+| `cpatk-build-profiles` | You have one Image/object CellProfiler export to merge, or explicit composite keys are available | A reason to pool independent exports blindly on `ImageNumber` |
+| `cpatk-combine-profiles` | You need to combine already-built or already-preprocessed source tables | Permission to ignore duplicate keys or source-specific missing features |
 | `cpatk-preprocess` | You need QC, imputation, normalisation, scaling and feature filtering | A way to rescue poor experimental design |
 | `cpatk-layout` | You need plate-layout/row/column diagnostics | A replacement for actual replicate and control checks |
 | `cpatk-drift-qc` | You need acquisition/order drift checks on object-level files | A final biological profile analysis |
@@ -25,6 +26,7 @@ This guide explains when to use each major CPATK workflow and when not to use it
 | `cpatk-contrastive` | You have repeated biological labels and a leakage-aware validation design | Proof that a learned embedding is superior without retrieval and source-leakage checks |
 | `cpatk-clipn --backend_module clipn` | You deliberately want to compare with the separately installed published CLIPn backend | The CPATK-native contrastive method or a default integration step |
 | `cpatk-report` | You need a final report index | A statistical analysis method |
+| `cpatk-runtime-info` | You need portable Python, CPATK and dependency provenance | A complete record of scheduler resources or analysis parameters |
 
 ## Metadata validation
 
@@ -43,14 +45,21 @@ The user should explicitly identify the true assay plate/well columns when there
 Use `cpatk-build-profiles` to merge CellProfiler outputs. The core design is:
 
 1. use the Image/profile table as the backbone;
-2. aggregate each object table to ImageNumber;
-3. prefix object features by table/compartment;
-4. merge all image-level summaries;
-5. merge metadata by plate/well.
+2. attach unambiguous image-level identity fields to object tables where needed;
+3. aggregate each object table by the selected image/composite key;
+4. prefix object features by table/compartment;
+5. merge all image-level summaries;
+6. merge metadata by plate/well.
 
 This avoids unsafe Cell/Cytoplasm/Nuclei object-number joins.
 
-Do not use a single multi-plate input folder if several independent CellProfiler exports restart `ImageNumber`. Build each export separately first until native composite-key multi-plate merging is added.
+For several independent exports, the most conservative production route is to
+build each export separately and preserve `Metadata_Profile_Source`. Native
+composite keys are supported through `--image_merge_keys`, for example
+`Metadata_Plate,ImageNumber`, and CPATK can propagate missing assay keys from a
+unique Image-table mapping. If that mapping is ambiguous, the build fails.
+After source-wise profile building, use `cpatk-combine-profiles` with explicit
+keys and review its feature-presence and duplicate-key audits.
 
 ## Imputation methods
 
@@ -144,9 +153,13 @@ Do not use when:
 - the batch correction would remove the biological contrast of interest;
 - you cannot show what changed.
 
-## ComBat and stronger batch correction
+## ComBat-style location/scale correction
 
-ComBat-style empirical Bayes correction is not yet implemented as a first-class CPATK method in v0.2.11. It is a good candidate for the next code pass, but it should be added carefully with tests, clear warnings and before/after diagnostics.
+CPATK provides optional `combat_location_scale` correction through
+`cpatk-preprocess`. It is disabled by default and is best treated as a
+sensitivity analysis. The workflow checks minimum batch size and possible
+confounding with protected biological columns, then writes before/after
+replicate and principal-component association diagnostics.
 
 Use ComBat only when:
 
@@ -181,9 +194,13 @@ Replicate QC should be run for every project. It is more important than a beauti
 
 Use PCA/UMAP/distance/neighbour analysis as the main first-pass interpretation layer. These methods are transparent and help detect obvious batch effects, replicate failures or annotation errors.
 
-## CLIPn
+## Native contrastive learning and external CLIPn
 
-Use only after preprocessing and QC. CLIPn needs at least two datasets. If only one dataset exists, CPATK can split it by compound, but that should be treated as an exploratory internal contrast, not a true independent validation.
+Use either only after preprocessing and QC. The CPATK-native backend is
+`cpatk_contrastive`; `clipn` names the separately installed external backend.
+Repeated positive labels are required for supervised native training. If a
+single dataset is divided by compound to satisfy an interface, that division
+is an exploratory internal contrast, not independent cross-domain validation.
 
 ## MOA, ML and SHAP
 

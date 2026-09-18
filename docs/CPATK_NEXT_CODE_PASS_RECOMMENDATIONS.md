@@ -2,6 +2,13 @@
 
 Version: 0.2.11 documentation expansion
 
+> **Historical planning record.** Most high-priority items in this document
+> were implemented between v0.2.12 and v0.2.37, including composite-key profile
+> building, `cpatk-combine-profiles`, reference-control QC, ComBat-style
+> location/scale correction and expanded replicate/batch audits. Do not use
+> this file as the current roadmap; it is retained to preserve development
+> history.
+
 This document separates documentation-level guidance from code changes that should be made in the next production pass.
 
 ## Highest priority: native multi-plate profile building

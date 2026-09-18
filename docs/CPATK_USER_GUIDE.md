@@ -1,362 +1,271 @@
 # CPATK user guide
 
-Version: 0.2.11 documentation expansion
+Version: 0.2.38
 
 ## Purpose
 
-CPATK is intended to be a reusable Cell Painting / high-content morphology analysis toolkit. It is not just a plotting package. It is designed to make the analysis auditable from the first metadata check through to preprocessing, replicate QC, batch diagnostics, classical analysis, optional AI/CLIPn integration, MOA scoring, feature attribution and final HTML reporting.
+CPATK is a reusable Cell Painting and high-content morphology toolkit. Its
+primary aim is an auditable chain from identity and metadata checks through
+profile construction, preprocessing, replicate/batch diagnostics, analysis and
+HTML reporting.
 
-The central principle is:
+The practical rule is:
 
 ```text
-merge first, then preprocess, then analyse
+establish identity -> build per export -> preprocess defensibly -> combine deliberately -> analyse -> report
 ```
 
-For CellProfiler folders, this means Image, Cell, Nuclei, Cytoplasm and other object/compartment outputs should be assembled into one coherent profile matrix before all-zero profile removal, imputation, scaling, correlation filtering, clustering, CLIPn or supervised modelling.
+The commands are schema-flexible. Examples in this guide use conventional
+`Metadata_*` names, but projects can supply their own metadata and feature
+columns explicitly.
 
-## Recommended folder layout
-
-A practical project layout is:
+## Suggested result layout
 
 ```text
-project_root/
-  raw_cellprofiler/
-    plate_01/
-    plate_02/
-    plate_03/
-  metadata/
-    raw_plate_map.tsv
-    compound_annotations.tsv
+project/
+  inputs/
   results/
-    00_metadata_check/
-    01_profile_build/
+    00_metadata/
+    01_profiles/
     02_preprocess/
-    03_classical/
-    04_replicate_qc_and_stability/
-    05_batch/
-    06_visualisation/
-    07_neighbours/
-    08_moa/
-    09_ml/
+    03_combined/
+    04_classical/
+    05_stability/
+    06_batch/
+    07_visualisation/
+    08_neighbours/
+    09_moa/
     10_explain/
-    11_clipn/
+    11_contrastive_learning/
     12_report/
 ```
 
-The exact folder names are not required, but keeping a staged output structure makes review and debugging much easier.
+Independent sources may have their own `01_profiles` and `02_preprocess`
+folders before a joint `03_combined` matrix.
 
-## Installation
-
-From the unpacked package folder:
+## Install and verify
 
 ```bash
 python -m pip install -e .
+cpatk-runtime-info --output runtime_info.tsv
+python -m pytest -q
 ```
 
-Optional extras can be installed when needed:
+Optional extras:
 
 ```bash
-python -m pip install -e .[all]
+python -m pip install -e ".[interactive]"   # Plotly HTML
+python -m pip install -e ".[parquet]"       # Parquet
+python -m pip install -e ".[contrastive]"   # PyTorch/native contrastive
 ```
 
-For HPC or older systems, it may be safer to install optional packages separately through conda-forge. The core workflow does not require Plotly, UMAP, SHAP, PHATE or Parquet support. CPATK should fall back gracefully where optional dependencies are absent.
+The base package does not require PyTorch or Plotly.
 
-## Recommended test command
-
-Full test discovery is expected to pass with native numerical thread limits set:
-
-```bash
-env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
-  python -m unittest discover -s tests -q
-```
-
-## Stage 0: inspect input files
-
-Use this before deciding how to run the rest of the pipeline:
+## Stage 0: inventory inputs
 
 ```bash
 cpatk-inspect \
-  --input_dir raw_cellprofiler \
+  --input_dir inputs/cellprofiler \
   --output_dir results/00_inspect \
-  --recursive \
-  --log_level INFO
+  --recursive
 ```
 
-Use this when:
+Review which table is image level, which are object compartments, whether
+`ImageNumber` restarts, and which plate/well fields are actually present.
 
-- you have a folder of unknown CellProfiler outputs;
-- you are not sure which file is Image-level and which files are object-level;
-- there are several plates or several exports;
-- you want an inventory before preprocessing.
-
-Do not rely on filename assumptions alone. The inspection table should be reviewed before a publication analysis.
-
-## Stage 1: validate and format metadata
-
-Use `cpatk-metadata` to make the plate map safer before using it for CellProfiler merging.
-
-A typical messy plate-map command is:
+## Stage 1: validate metadata
 
 ```bash
 cpatk-metadata \
-  --metadata_table metadata/raw_plate_map.tsv \
-  --output_dir results/00_metadata_check \
-  --plate_column Assay_Plate_Barcode \
-  --well_column Destination_Well \
-  --source_plate_column Source_Plate_Barcode \
-  --source_well_column Source_Well \
-  --annotation_tables metadata/compound_annotations.tsv \
-  --annotation_source_plate_column Barcode \
-  --annotation_source_well_column Well \
-  --merge_keys Metadata_Source_Plate,Metadata_Source_Well \
-  --duplicate_policy error \
-  --log_level INFO
+  --metadata_table inputs/platemap.tsv \
+  --output_dir results/00_metadata \
+  --plate_column AssayPlate \
+  --well_column DestinationWell \
+  --source_plate_column SourcePlate \
+  --source_well_column SourceWell \
+  --duplicate_policy error
 ```
 
-The important output is:
+Use `formatted_metadata.tsv` downstream. Always distinguish the imaged assay
+plate/well from source-library plate/well annotations. Keep duplicate handling
+at `error` until the duplicate report has been reviewed.
 
-```text
-results/00_metadata_check/formatted_metadata.tsv
-```
-
-Use this output as the metadata input for profile building and preprocessing.
-
-When to use this:
-
-- always for a new dataset;
-- always when plate-map files come from robots, plate handlers or collaborators;
-- when wells are mixed between `A1` and `A01`;
-- when metadata includes both assay/destination wells and source/library wells;
-- when annotations need to be merged from compound library files.
-
-When not to rely on automatic inference:
-
-- when both source wells and assay wells are present;
-- when columns are called generic names such as `Well`, `Barcode`, `Plate`, `SW` or `DW`;
-- when source-plate annotations are being merged onto destination wells.
-
-In these cases, specify `--plate_column`, `--well_column`, `--source_plate_column` and `--source_well_column` explicitly.
-
-## Stage 2: build profiles from CellProfiler outputs
-
-For a single CellProfiler export where `ImageNumber` is unique within the export:
+## Stage 2: build profiles
 
 ```bash
 cpatk-build-profiles \
-  --input_dir raw_cellprofiler/plate_01 \
-  --output_dir results/01_profile_build/plate_01 \
-  --recursive \
-  --metadata_table results/00_metadata_check/formatted_metadata.tsv \
+  --input_dir inputs/cellprofiler/source_a \
+  --output_dir results/source_a/01_profiles \
+  --metadata_table results/00_metadata/formatted_metadata.tsv \
+  --image_merge_keys Metadata_Plate,ImageNumber \
   --aggregate_statistic median \
   --duplicate_image_policy error \
-  --metadata_duplicate_policy error \
-  --log_level INFO
+  --metadata_duplicate_policy error
 ```
 
-This step:
+CPATK aggregates each object compartment to the selected image key before
+joining it to the Image-table backbone. It does not join Cell, Cytoplasm and
+Nuclei rows by assuming that their object numbers are equivalent.
 
-- identifies Image/profile and object-level files;
-- aggregates object-level CellProfiler outputs to image-level profiles using median or mean;
-- prefixes features by compartment/table label;
-- merges object summaries onto the Image/profile backbone;
-- merges external metadata using canonical plate/well keys where available;
-- writes inventory and merge reports.
+For independent exports whose `ImageNumber` restarts, build each export
+separately. Composite-key building is supported, including propagation of
+plate/well keys from an unambiguous Image-table mapping, but the source-wise
+route remains easiest to audit.
 
-Use median aggregation by default. Mean aggregation is more sensitive to object-level outliers.
+## Stage 3: preprocess
 
-## Multi-plate profile building
-
-There are two different multi-plate cases.
-
-### Case A: one CellProfiler export containing all plates with globally unique ImageNumber
-
-This is the easier case. If the Image table contains reliable `Metadata_Plate` and `Metadata_Well`, and `ImageNumber` is globally unique across all plates in that export, `cpatk-build-profiles` can be run on the full folder.
-
-### Case B: several independent CellProfiler exports where ImageNumber restarts
-
-This is the risky case. Many CellProfiler workflows restart `ImageNumber` at 1 for each plate or export. If several such exports are placed in one folder, object-level tables can collide if the software merges by `ImageNumber` alone.
-
-For v0.2.11, the safest production approach is:
-
-1. run `cpatk-build-profiles` separately for each plate/export;
-2. ensure each resulting table has a reliable `Metadata_Plate` value;
-3. combine the per-plate profile tables only after profile building;
-4. run one joint `cpatk-preprocess` command on the combined profile table.
-
-A future code pass should add native composite-key multi-plate profile building, using a key such as `Metadata_Plate + ImageNumber` or an internally generated `Metadata_CPATK_Profile_ID` after plate/well have been attached from the Image table.
-
-## Stage 3: preprocess profiles
-
-A conservative first pass is:
+A conservative baseline is:
 
 ```bash
 cpatk-preprocess \
-  --input_table results/01_profile_build/merged_profiles.tsv.gz \
-  --output_dir results/02_preprocess \
-  --metadata_columns Metadata_Plate,Metadata_Well,Metadata_Compound,Metadata_MOA,Metadata_Batch,cpd_type \
+  --input_table results/source_a/01_profiles/merged_profiles.tsv.gz \
+  --output_dir results/source_a/02_preprocess_baseline \
+  --metadata_columns Metadata_Plate,Metadata_Well,Metadata_Compound,Metadata_Dose \
   --imputation_method median \
   --scaling_method robust \
-  --max_feature_missing_fraction 0.2 \
-  --max_sample_missing_fraction 0.5 \
-  --max_absolute_correlation 0.95 \
-  --log_level INFO
+  --replicate_group_columns Metadata_Compound,Metadata_Dose \
+  --batch_report_columns Metadata_Plate
 ```
 
-This is suitable when:
-
-- you want a defensible baseline;
-- you do not yet know whether plate effects are large;
-- you want all QC reports before trying stronger correction.
-
-Do not start with complex batch correction. First run the conservative baseline and inspect controls, replicate QC, PCA/UMAP and batch diagnostics.
-
-## Stage 4: plate-level DMSO/reference normalisation
-
-When each plate contains enough DMSO or vehicle controls:
+When every plate has adequate vehicle controls, compare a reference-normalised
+strategy:
 
 ```bash
 cpatk-preprocess \
-  --input_table results/01_profile_build/all_plates_merged_profiles.tsv.gz \
-  --output_dir results/02_preprocess_dmso_by_plate \
-  --metadata_columns Metadata_Plate,Metadata_Well,Metadata_Compound,Metadata_MOA,Metadata_Batch,cpd_type \
+  --input_table results/source_a/01_profiles/merged_profiles.tsv.gz \
+  --output_dir results/source_a/02_preprocess_dmso \
+  --metadata_columns Metadata_Plate,Metadata_Well,Metadata_Compound,Metadata_Dose \
   --reference_normalisation_method robust_z \
   --reference_column Metadata_Compound \
   --reference_values DMSO \
   --reference_group_columns Metadata_Plate \
-  --imputation_method median \
-  --scaling_method robust \
-  --log_level INFO
-```
-
-Use this when:
-
-- DMSO/vehicle controls are present on each plate;
-- plate-level intensity or morphology shifts are expected;
-- you need a simple, interpretable normalisation method;
-- the biological design includes comparable controls across plates.
-
-Be careful when:
-
-- some plates have too few DMSO wells;
-- DMSO wells are spatially clustered and affected by edge or drift effects;
-- the controls themselves are poor quality;
-- plate identity is confounded with treatment or compound library.
-
-## Stage 5: batch diagnostics
-
-After preprocessing, always test whether plate or batch dominates the feature space:
-
-```bash
-cpatk-batch \
-  --input_table results/02_preprocess/preprocessed.tsv.gz \
-  --output_dir results/05_batch \
-  --metadata_columns Metadata_Plate,Metadata_Well,Metadata_Compound,Metadata_MOA,Metadata_Batch,cpd_type \
-  --batch_column Metadata_Plate \
-  --columns_to_test Metadata_Plate,Metadata_Batch,Metadata_MOA,Metadata_Compound \
-  --log_level INFO
-```
-
-Use this before interpreting MOA, CLIPn, ML or SHAP.
-
-## Stage 6: replicate QC and stability
-
-Replicate QC is central for Cell Painting. Run it before trusting clusters or nearest neighbours:
-
-```bash
-cpatk-stability \
-  --input_table results/02_preprocess/preprocessed.tsv.gz \
-  --output_dir results/04_replicate_qc_and_stability \
-  --metadata_columns Metadata_Plate,Metadata_Well,Metadata_Compound,Metadata_MOA,Metadata_Batch,cpd_type \
   --replicate_group_columns Metadata_Compound,Metadata_Dose \
-  --n_neighbours 10 \
-  --n_bootstraps 100 \
-  --n_permutations 100 \
-  --k_values 2,3,4,5,6,7,8,9,10 \
-  --log_level INFO
+  --batch_report_columns Metadata_Plate
 ```
 
-Use replicate groups that represent true biological or technical replicates. Do not group unrelated wells just because they share an MOA label.
+Select a strategy by inspecting numerical stability, control behaviour,
+replicate consistency and technical association together. The strategy score
+is supporting evidence, not an automatic selector.
 
-## Stage 7: classical analysis
+## Stage 4: combine sources
+
+```bash
+cpatk-combine-profiles \
+  --profile_tables results/source_a/02_preprocess_dmso/preprocessed.tsv.gz,results/source_b/02_preprocess_dmso/preprocessed.tsv.gz \
+  --source_labels source_a,source_b \
+  --output_dir results/03_combined \
+  --key_columns Metadata_Profile_Source,Metadata_Plate,ImageNumber,Metadata_Well \
+  --feature_join intersection \
+  --duplicate_policy error
+```
+
+Use a shared feature intersection for the main heterogeneous analysis unless
+there is a specific reason to retain source-only features.
+
+## Stage 5: classical analysis
 
 ```bash
 cpatk-classical \
-  --input_table results/02_preprocess/preprocessed.tsv.gz \
-  --output_dir results/03_classical \
-  --metadata_columns Metadata_Plate,Metadata_Well,Metadata_Compound,Metadata_MOA,Metadata_Batch,cpd_type \
+  --input_table results/03_combined/combined_profiles.tsv.gz \
+  --output_dir results/04_classical \
+  --metadata_columns Metadata_Profile_Source,Metadata_Plate,Metadata_Compound,Metadata_Dose \
   --id_column Metadata_Compound \
-  --colour_column Metadata_MOA \
-  --cluster_group_columns Metadata_MOA,Metadata_Compound \
-  --distance_metric cosine \
-  --n_neighbours 15 \
-  --n_clusters 8 \
-  --log_level INFO
+  --colour_column Metadata_Compound \
+  --cluster_group_columns Metadata_Compound \
+  --threads 8
 ```
 
-Use this as the main visual and neighbour baseline. PCA, UMAP, nearest neighbours and distance tables should be reviewed before more complex models.
+Treat PCA/UMAP, clusters and nearest neighbours as exploratory structure. Read
+them alongside replicate and batch evidence.
 
-## Stage 8: visualisation
+## Stage 6: replicate and batch diagnostics
 
 ```bash
-cpatk-visualise \
-  --input_table results/02_preprocess/preprocessed.tsv.gz \
-  --output_dir results/06_visualisation \
-  --metadata_columns Metadata_Plate,Metadata_Well,Metadata_Compound,Metadata_MOA,Metadata_Batch,cpd_type \
-  --colour_column Metadata_MOA \
-  --label_column Metadata_Compound \
-  --interactive \
-  --log_level INFO
+cpatk-stability \
+  --input_table results/03_combined/combined_profiles.tsv.gz \
+  --output_dir results/05_stability \
+  --metadata_columns Metadata_Profile_Source,Metadata_Plate,Metadata_Compound,Metadata_Dose \
+  --replicate_group_columns Metadata_Compound,Metadata_Dose \
+  --n_bootstraps 100 \
+  --n_permutations 100
+
+cpatk-batch \
+  --input_table results/03_combined/combined_profiles.tsv.gz \
+  --output_dir results/06_batch \
+  --metadata_columns Metadata_Profile_Source,Metadata_Plate,Metadata_Compound,Metadata_Dose \
+  --batch_column Metadata_Profile_Source \
+  --columns_to_test Metadata_Profile_Source,Metadata_Plate,Metadata_Compound \
+  --threads 8
 ```
 
-Use both static and interactive outputs. Static plots are safer for manuscripts; interactive plots are better for exploration and reviewing individual compounds.
+If treatment is nested within batch, CPATK can flag the design problem but no
+correction can separate the two effects reliably.
 
-## Optional downstream analyses
+## Optional downstream layers
 
-Use optional downstream workflows only after metadata, preprocessing, replicate QC and batch diagnostics look credible.
+Use these only when the data and question support them:
 
-### MOA scoring
+- `cpatk-visualise`: additional static and interactive views;
+- `cpatk-neighbours`: focused query-neighbour analysis;
+- `cpatk-moa`: labelled or anchor-based mechanism-style comparisons;
+- `cpatk-ml`: supervised classification with explicit validation;
+- `cpatk-explain`: global or local feature attribution;
+- `cpatk-contrastive`: CPATK-native supervised contrastive learning;
+- `cpatk-clipn --backend_module clipn`: explicit external CLIPn comparison.
 
-Use `cpatk-moa` when you have known classes or reference compounds.
+Feature importance and neighbourhood similarity are not causal evidence.
+Single-class phenotype labels can validate execution but cannot validate
+mechanism discrimination.
 
-### ML classification
+## Native contrastive learning
 
-Use `cpatk-ml` only when there are enough labelled examples and a leakage-aware validation design is possible.
+Use a replicate-preserving matrix with repeated positive labels:
 
-### Feature attribution / SHAP
-
-Use `cpatk-explain` to explain model behaviour or query-neighbour differences. Interpret SHAP alongside direct feature statistics, not as causal proof.
-
-### Native contrastive learning
-
-Use `cpatk-contrastive` only after standard preprocessing and QC, and only when the input retains repeated biological labels. Review strict validation-to-training retrieval, chance-normalised enrichment, cross-domain retrieval and dataset/batch leakage together. Native results use the `contrastive_learning` namespace and should not be described as CLIPn.
-
-### External published CLIPn
-
-Use `cpatk-clipn --backend_module clipn` only for an explicit comparison with the separately installed published CLIPn implementation. External results use the `external_clipn` namespace. Neither latent method should be used to compensate for poor metadata, weak replicates or unresolved confounding.
-
-## What to check before publication
-
-Before a result is considered publication-ready, inspect:
-
-```text
-metadata validation report
-metadata merge report
-input table inventory
-object aggregation report
-sample_qc.tsv
-sample_qc_post_feature_filter.tsv
-feature_qc.tsv
-all_zero_row_report.tsv
-reference_normalisation_report.tsv
-batch_centering_report.tsv
-correlation_filter_report.tsv
-replicate_correlations.tsv
-replicate_summary.tsv
-batch_prediction.tsv
-pc_metadata_association.tsv
-classical nearest-neighbour tables
-PCA/UMAP plots coloured by plate, batch, compound and MOA
-final HTML report
+```bash
+cpatk-contrastive \
+  --dataset source_a=results/source_a/02_preprocess_dmso/preprocessed.tsv.gz \
+  --dataset source_b=results/source_b/02_preprocess_dmso/preprocessed.tsv.gz \
+  --output_dir results/11_contrastive_learning \
+  --id_column Metadata_Compound \
+  --native_positive_column Metadata_Compound \
+  --native_domain_column Dataset \
+  --validation_fraction 0.15 \
+  --early_stopping \
+  --run_compound_holdout_validation \
+  --threads 8
 ```
 
-A convincing biological signal should survive basic changes in preprocessing choices, should show reasonable replicate consistency, and should not be explainable purely by plate, batch, acquisition order or metadata merge failure.
+The main validation query is genuine held-out validation profiles retrieving
+from the training pool. Interpret observed retrieval beside its chance
+expectation and check whether compounds actually cross independent domains.
+
+## Final reporting
+
+Every major CPATK stage writes its own HTML report. Create a project-level
+index with:
+
+```bash
+cpatk-report \
+  --output_html results/12_report/CPATK_analysis_report.html \
+  --title "Cell Painting analysis" \
+  --auto_plot_root results \
+  --table "Preprocessing=results/source_a/02_preprocess_dmso/preprocessing_summary.tsv" \
+  --table "Batch diagnostics=results/06_batch/batch_summary.tsv"
+```
+
+Keep the report with its `report_assets` and result folders so relative links
+remain valid. Archive the full TSV/TSV.GZ tables as well as the HTML; previews
+are intentionally bounded.
+
+## Minimum handover record
+
+For each analysis retain:
+
+- CPATK version and `runtime_info.tsv`;
+- exact commands or batch script;
+- metadata, image and combined profile keys;
+- preprocessing settings and selected strategy;
+- warning/audit tables, not only successful plots;
+- random seeds, thread count and optional dependency versions;
+- the stage reports and final HTML index;
+- a clear distinction between software execution and biological validation.

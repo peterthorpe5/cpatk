@@ -19,10 +19,8 @@ echo "Temporary directory: ${SLURM_TMPDIR:-not-set}"
 command -v python
 python --version
 command -v cpatk-preprocess
-python - <<'PY'
-import cpatk
-print(f"CPATK version: {cpatk.__version__}")
-PY
+command -v cpatk-runtime-info
+cpatk-runtime-info
 
 if command -v nvidia-smi >/dev/null 2>&1; then
   nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader

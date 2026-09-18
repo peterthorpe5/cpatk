@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import os
-import tempfile
 import unittest
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -17,6 +15,13 @@ from cpatk.contrastive import NativeContrastiveConfig, fit_native_contrastive_ba
 from cpatk.distances import calculate_pairwise_distance_matrix
 from cpatk.ml import build_classifier, cross_validate_classifier
 from cpatk.threading_utils import configure_threading, normalise_thread_count
+
+try:
+    import torch  # noqa: F401
+
+    TORCH_AVAILABLE = True
+except Exception:  # pragma: no cover - broken optional dependency environments
+    TORCH_AVAILABLE = False
 
 
 class TestThreadControls(unittest.TestCase):
@@ -102,6 +107,7 @@ class TestThreadControls(unittest.TestCase):
         )
         self.assertEqual(batch_summary["status"].iloc[0], "tested")
 
+    @unittest.skipUnless(TORCH_AVAILABLE, "PyTorch is required for this test.")
     def test_native_contrastive_records_threads(self) -> None:
         """Native contrastive training should record the configured thread count."""
         cleaned = {

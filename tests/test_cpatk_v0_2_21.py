@@ -142,7 +142,14 @@ class TestClipnProvenance(unittest.TestCase):
             backend_module="clipn",
             backend_run="success",
             pca_fallback_used=False,
-            loss_table=pd.DataFrame({"epoch": [1, 2], "loss": [2.0, 1.5]}),
+            loss_table=pd.DataFrame(
+                {
+                    "epoch": [1, 2],
+                    "train_loss": [2.0, 1.5],
+                    "validation_loss": [3.0, 2.5],
+                    "monitor_loss": [3.0, 2.5],
+                }
+            ),
         )
         for column in [
             "backend_module",
@@ -152,9 +159,33 @@ class TestClipnProvenance(unittest.TestCase):
             "torch_cuda_available",
             "training_loss_rows",
             "final_training_loss",
+            "training_loss_source_column",
+            "final_validation_loss",
+            "final_monitor_loss",
         ]:
             self.assertIn(column, provenance.columns)
         self.assertEqual(int(provenance.loc[0, "training_loss_rows"]), 2)
+        self.assertEqual(
+            provenance.loc[0, "training_loss_source_column"], "train_loss"
+        )
+        self.assertAlmostEqual(float(provenance.loc[0, "final_training_loss"]), 1.5)
+        self.assertAlmostEqual(
+            float(provenance.loc[0, "minimum_training_loss"]), 1.5
+        )
+        self.assertAlmostEqual(
+            float(provenance.loc[0, "final_validation_loss"]), 2.5
+        )
+        self.assertAlmostEqual(float(provenance.loc[0, "final_monitor_loss"]), 2.5)
+
+    def test_generic_backend_loss_remains_training_loss_fallback(self) -> None:
+        """A backend exposing only loss should retain compatible provenance."""
+        provenance = collect_clipn_backend_provenance(
+            backend_module="external_backend",
+            loss_table=pd.DataFrame({"epoch": [1, 2], "loss": [4.0, 3.0]}),
+        )
+        self.assertEqual(provenance.loc[0, "training_loss_source_column"], "loss")
+        self.assertAlmostEqual(float(provenance.loc[0, "final_training_loss"]), 3.0)
+        self.assertTrue(pd.isna(provenance.loc[0, "final_validation_loss"]))
 
 
 class TestExplainSkipsBackgroundQuery(unittest.TestCase):

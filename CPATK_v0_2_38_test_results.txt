@@ -1,0 +1,80 @@
+CPATK v0.2.38 verification report
+=================================
+
+Release scope
+-------------
+Contained engineering release over the scientifically validated v0.2.37
+codebase. No new biological results are attributed to v0.2.38.
+
+Static and packaging checks
+---------------------------
+PASS: ruff format --check for package source and current release tests
+PASS: ruff check for package source and current release tests
+PASS: pydocstyle --convention=numpy cpatk
+PASS: python -m compileall -q cpatk tests
+PASS: bash -n for every tracked shell script
+PASS: GitHub Actions YAML parsed
+PASS: python -m pip check
+PASS: wheel and source distribution built in an isolated build environment
+
+Base optional-dependency test
+-----------------------------
+Environment: Python 3.12, no PyTorch, no Plotly
+Result: 282 passed, 12 skipped, 1 expected fixture warning
+
+All 12 skips were PyTorch-specific native contrastive tests. Classical and
+reporting code imported and ran without the optional dependency.
+
+Full optional-stack test
+------------------------
+Environment: Python 3.12, PyTorch 2.14.0+cpu, Plotly 7.1.0
+Result: 294 passed, 0 skipped, 1 expected fixture warning
+
+The warning came from a historical constant-input Spearman fixture and is not a
+v0.2.38 failure.
+
+Dedicated v0.2.38 tests
+-----------------------
+Result: 5 passed
+
+Coverage added for:
+- version and runtime provenance;
+- import/use behaviour without optional PyTorch;
+- latent static plotting without optional Plotly;
+- explicit train/validation/monitor loss provenance;
+- clean validation of the supplied new-dataset metadata example;
+- batch-diagnostics HTML generation.
+
+New-dataset metadata validation
+-------------------------------
+PASS: examples/new_dataset_metadata_example.tsv read successfully
+PASS: 8 formatted metadata rows written
+PASS: assay plate/well keys complete and unique
+PASS: source plate/well keys complete and unique
+PASS: metadata_validation_report.html written
+
+HTML workflow smoke validation
+------------------------------
+Input: deterministic 36-profile, 20-feature, two-plate synthetic table
+
+PASS: preprocessing_report.html written (402,374 bytes)
+PASS: classical_analysis_report.html written (210,645 bytes)
+PASS: batch_report.html written (46,742 bytes)
+PASS: final CPATK_analysis_report.html written (542,015 bytes)
+PASS: interactive PCA, embedding and distance-heatmap HTML written
+PASS: every checked local href/src target exists
+PASS: required summary, table-index and plot sections present
+
+Wheel smoke validation
+----------------------
+PASS: cpatk-0.2.38-py3-none-any.whl installed with --no-deps in a clean
+      base-style environment
+PASS: cpatk.__version__ == 0.2.38
+PASS: cpatk.contrastive imported without PyTorch
+PASS: requesting ContrastiveEncoder raised the expected clear ImportError
+PASS: cpatk-runtime-info, cpatk-preprocess, cpatk-batch and cpatk-report entry
+      points executed
+
+Outcome
+-------
+All planned v0.2.38 release checks passed.

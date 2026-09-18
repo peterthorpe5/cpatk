@@ -130,16 +130,56 @@ LATENT_PRESERVE_METADATA_COLUMNS="${LATENT_PRESERVE_METADATA_COLUMNS:-cpd_type,L
 # Optional environment setup
 ############################################
 
-if [[ -n "${CONDA_ENV_NAME:-}" ]]; then
-  if [[ -f "${HOME}/miniconda3/etc/profile.d/conda.sh" ]]; then
-    # shellcheck source=/dev/null
-    source "${HOME}/miniconda3/etc/profile.d/conda.sh"
-  elif [[ -f "${HOME}/anaconda3/etc/profile.d/conda.sh" ]]; then
-    # shellcheck source=/dev/null
-    source "${HOME}/anaconda3/etc/profile.d/conda.sh"
+activate_conda_environment() {
+  local environment_name="$1"
+  local conda_base=""
+  local conda_sh="${CPATK_CONDA_SH:-}"
+  local candidate=""
+  local -a candidates=()
+  [[ -n "${environment_name}" ]] || return 0
+
+  if [[ "$(type -t conda || true)" == "function" ]]; then
+    conda activate "${environment_name}"
+    return 0
   fi
-  conda activate "${CONDA_ENV_NAME}"
-fi
+  if [[ -n "${conda_sh}" && ! -f "${conda_sh}" ]]; then
+    echo "ERROR: CPATK_CONDA_SH is not a file: ${conda_sh}" >&2
+    return 1
+  fi
+  if [[ -z "${conda_sh}" && -n "${CONDA_EXE:-}" ]]; then
+    candidates+=("${CONDA_EXE%/bin/conda}/etc/profile.d/conda.sh")
+  fi
+  candidates+=(
+    "${HOME}/miniforge3/etc/profile.d/conda.sh"
+    "${HOME}/mambaforge/etc/profile.d/conda.sh"
+    "${HOME}/miniconda3/etc/profile.d/conda.sh"
+    "${HOME}/anaconda3/etc/profile.d/conda.sh"
+    "${HOME}/conda/etc/profile.d/conda.sh"
+  )
+  if [[ -z "${conda_sh}" ]]; then
+    for candidate in "${candidates[@]}"; do
+      if [[ -f "${candidate}" ]]; then
+        conda_sh="${candidate}"
+        break
+      fi
+    done
+  fi
+  if [[ -z "${conda_sh}" ]] && command -v conda >/dev/null 2>&1; then
+    conda_base="$(conda info --base 2>/dev/null || true)"
+    if [[ -f "${conda_base}/etc/profile.d/conda.sh" ]]; then
+      conda_sh="${conda_base}/etc/profile.d/conda.sh"
+    fi
+  fi
+  if [[ -z "${conda_sh}" ]]; then
+    echo "ERROR: conda.sh was not found. Set CPATK_CONDA_SH explicitly." >&2
+    return 1
+  fi
+  # shellcheck source=/dev/null
+  source "${conda_sh}"
+  conda activate "${environment_name}"
+}
+
+activate_conda_environment "${CONDA_ENV_NAME:-}"
 
 if [[ -n "${CONDA_PREFIX:-}" && -d "${CONDA_PREFIX}/lib" ]]; then
   export LD_LIBRARY_PATH="${CONDA_PREFIX}/lib:${LD_LIBRARY_PATH:-}"
@@ -311,7 +351,7 @@ section "Initial checks"
 for command in \
   cpatk-metadata cpatk-build-profiles cpatk-combine-profiles cpatk-preprocess cpatk-aggregate \
   cpatk-classical cpatk-visualise cpatk-stability cpatk-batch cpatk-neighbours \
-  cpatk-moa cpatk-explain cpatk-contrastive cpatk-report; do
+  cpatk-moa cpatk-explain cpatk-contrastive cpatk-report cpatk-runtime-info; do
   require_command "${command}"
 done
 
@@ -339,14 +379,6 @@ MANIFEST_WORK="${WORK_OUT_DIR}/00_inputs/cpatk_multidataset_manifest.tsv"
   echo -e "work_out_dir\t${WORK_OUT_DIR}"
   echo -e "manifest\t${MANIFEST}"
   echo -e "master_metadata\t${MASTER_METADATA}"
-  echo -e "cpatk_version\t$(python - <<'PY'
-try:
-    import cpatk
-    print(getattr(cpatk, '__version__', 'unknown'))
-except Exception as exc:
-    print(f'unknown: {exc}')
-PY
-)"
   echo -e "threads\t${THREADS}"
   echo -e "scheduler\tSlurm"
   echo -e "slurm_job_id\t${SLURM_JOB_ID:-not_set}"
@@ -381,6 +413,7 @@ fi
   echo "cuda_visible_devices=${CUDA_VISIBLE_DEVICES:-not_set}"
   command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L || true
 } > "${WORK_OUT_DIR}/runtime_environment.txt"
+cpatk-runtime-info --output "${WORK_OUT_DIR}/runtime_info.tsv" --log_level "${LOG_LEVEL}"
 
 ############################################
 # 00. Metadata validation

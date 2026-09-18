@@ -21,7 +21,7 @@ export LD_PRELOAD="${CONDA_PREFIX}/lib/libstdc++.so.6${LD_PRELOAD:+:${LD_PRELOAD
 Then test:
 
 ```bash
-python -c "import scipy, sklearn; print(scipy.__version__, sklearn.__version__)"
+cpatk-runtime-info --output runtime_info.tsv
 ```
 
 If the conda `libstdc++` does not contain `GLIBCXX_3.4.30`, reinstall the runtime
@@ -34,5 +34,5 @@ conda install -c conda-forge libstdcxx-ng libgcc-ng scipy scikit-learn
 A lighter diagnostic script is provided at:
 
 ```text
-examples/check_cpatk_cluster_environment.sh
+examples/check_cpatk_slurm_environment.sh
 ```

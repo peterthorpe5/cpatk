@@ -62,16 +62,56 @@ section() {
   printf '\n==== %s ====\n\n' "$*"
 }
 
-if [[ -n "${CONDA_ENV_NAME:-}" ]]; then
-  if [[ -f "${HOME}/miniconda3/etc/profile.d/conda.sh" ]]; then
-    # shellcheck source=/dev/null
-    source "${HOME}/miniconda3/etc/profile.d/conda.sh"
-  elif [[ -f "${HOME}/anaconda3/etc/profile.d/conda.sh" ]]; then
-    # shellcheck source=/dev/null
-    source "${HOME}/anaconda3/etc/profile.d/conda.sh"
+activate_conda_environment() {
+  local environment_name="$1"
+  local conda_base=""
+  local conda_sh="${CPATK_CONDA_SH:-}"
+  local candidate=""
+  local -a candidates=()
+  [[ -n "${environment_name}" ]] || return 0
+
+  if [[ "$(type -t conda || true)" == "function" ]]; then
+    conda activate "${environment_name}"
+    return 0
   fi
-  conda activate "${CONDA_ENV_NAME}"
-fi
+  if [[ -n "${conda_sh}" && ! -f "${conda_sh}" ]]; then
+    echo "ERROR: CPATK_CONDA_SH is not a file: ${conda_sh}" >&2
+    return 1
+  fi
+  if [[ -z "${conda_sh}" && -n "${CONDA_EXE:-}" ]]; then
+    candidates+=("${CONDA_EXE%/bin/conda}/etc/profile.d/conda.sh")
+  fi
+  candidates+=(
+    "${HOME}/miniforge3/etc/profile.d/conda.sh"
+    "${HOME}/mambaforge/etc/profile.d/conda.sh"
+    "${HOME}/miniconda3/etc/profile.d/conda.sh"
+    "${HOME}/anaconda3/etc/profile.d/conda.sh"
+    "${HOME}/conda/etc/profile.d/conda.sh"
+  )
+  if [[ -z "${conda_sh}" ]]; then
+    for candidate in "${candidates[@]}"; do
+      if [[ -f "${candidate}" ]]; then
+        conda_sh="${candidate}"
+        break
+      fi
+    done
+  fi
+  if [[ -z "${conda_sh}" ]] && command -v conda >/dev/null 2>&1; then
+    conda_base="$(conda info --base 2>/dev/null || true)"
+    if [[ -f "${conda_base}/etc/profile.d/conda.sh" ]]; then
+      conda_sh="${conda_base}/etc/profile.d/conda.sh"
+    fi
+  fi
+  if [[ -z "${conda_sh}" ]]; then
+    echo "ERROR: conda.sh was not found. Set CPATK_CONDA_SH explicitly." >&2
+    return 1
+  fi
+  # shellcheck source=/dev/null
+  source "${conda_sh}"
+  conda activate "${environment_name}"
+}
+
+activate_conda_environment "${CONDA_ENV_NAME:-}"
 
 if [[ -n "${CONDA_PREFIX:-}" && -d "${CONDA_PREFIX}/lib" ]]; then
   export LD_LIBRARY_PATH="${CONDA_PREFIX}/lib:${LD_LIBRARY_PATH:-}"
@@ -126,6 +166,7 @@ mkdir -p "${OUT_DIR}"
   printf 'n_neighbours\t%s\n' "${N_NEIGHBOURS}"
   printf 'random_state\t%s\n' "${RANDOM_STATE}"
 } > "${OUT_DIR}/run_configuration.tsv"
+cpatk-runtime-info --output "${OUT_DIR}/runtime_info.tsv" --log_level "${LOG_LEVEL}"
 
 section "Run CPATK comprehensive synthetic latent validation"
 CMD=(

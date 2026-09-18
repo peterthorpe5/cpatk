@@ -32,6 +32,9 @@ except Exception as exc:  # pragma: no cover - broken torch environments
     TORCH_IMPORT_ERROR = exc
 
 
+_ContrastiveModuleBase = nn.Module if nn is not None else object
+
+
 @dataclass
 class NativeContrastiveConfig:
     """Configuration for the CPATK-native contrastive backend."""
@@ -234,7 +237,7 @@ def get_native_contrastive_status() -> pd.DataFrame:
     )
 
 
-class ContrastiveEncoder(nn.Module):
+class ContrastiveEncoder(_ContrastiveModuleBase):
     """Simple MLP encoder for Cell Painting contrastive learning."""
 
     def __init__(
@@ -269,6 +272,7 @@ class ContrastiveEncoder(nn.Module):
         None
             None.
         """
+        require_torch_stack(purpose="native contrastive encoder construction")
         super().__init__()
         layers: list[nn.Module] = []
         previous_dim = int(input_dim)

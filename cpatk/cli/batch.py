@@ -14,6 +14,7 @@ from cpatk.features import parse_column_list, split_metadata_and_features
 from cpatk.io import read_table, write_excel_workbook, write_table
 from cpatk.logging_utils import configure_logging
 from cpatk.plotting import plot_heatmap
+from cpatk.reporting import make_html_report
 from cpatk.threading_utils import configure_threading
 
 
@@ -97,13 +98,39 @@ def main() -> None:
     matrix = centroid_distances.pivot(
         index="batch_1", columns="batch_2", values="distance"
     )
-    plot_heatmap(
+    plot_paths = plot_heatmap(
         matrix=matrix,
         output_path_base=output_dir / "batch_centroid_distance_heatmap",
         title="Batch centroid distances",
         value_label="Distance",
         logger=logger,
         n_jobs=threads,
+    )
+    make_html_report(
+        title="CPATK batch and domain diagnostics",
+        output_path=output_dir / "batch_report.html",
+        summary_tables={
+            "Batch centroid distances": centroid_distances,
+            "Cross-validated batch prediction": prediction,
+            "Principal-component metadata association": pc_association,
+        },
+        plot_paths=plot_paths,
+        narrative=(
+            "CPATK quantified separation between batch centroids, tested whether "
+            "batch labels could be predicted from morphology, and measured the "
+            "association of requested metadata columns with principal components."
+        ),
+        methods_text=(
+            "Centroid distances summarise how far batch-average feature profiles "
+            "are separated. Cross-validated batch prediction tests whether the "
+            "feature matrix retains enough technical structure to identify a "
+            "batch. Principal-component association measures each requested "
+            "metadata variable separately and is descriptive rather than causal."
+        ),
+        warnings=[
+            "High batch predictability can reflect confounding or genuine source-specific biology; interpret it with the experimental design.",
+            "A single-level batch variable is not testable, and batch correction cannot recover biology that is perfectly confounded with batch.",
+        ],
     )
     logger.info("CPATK batch diagnostics complete")
 

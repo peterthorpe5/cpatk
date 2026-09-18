@@ -1,0 +1,22 @@
+# Operating-system sidecars
+.DS_Store
+._*
+
+# Python caches and local environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Local build and coverage output
+build/
+dist/
+.coverage
+htmlcov/
+
+# Scheduler output
+slurm-*.out
+slurm-*.err

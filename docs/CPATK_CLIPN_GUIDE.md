@@ -1,6 +1,6 @@
 # CPATK external published CLIPn guide
 
-Version: 0.2.36
+Version: 0.2.38
 
 ## Scope
 
@@ -45,6 +45,16 @@ external_clipn_diagnostic_summary.tsv
 external_clipn_quality_warnings.tsv
 external_clipn_nearest_neighbours.tsv
 ```
+
+## Loss provenance
+
+External backends expose different loss-table schemas. Review
+`external_clipn_backend_provenance.tsv` rather than inferring semantics from a
+generic loss field. v0.2.38 records `training_loss_source_column` plus explicit
+train, validation and monitor loss summaries when those columns exist. Legacy
+`final_training_loss` and `minimum_training_loss` remain for compatibility; a
+generic backend `loss` column is their fallback when no explicit train-loss
+column exists.
 
 ## Interpretation
 

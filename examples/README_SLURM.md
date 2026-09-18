@@ -1,20 +1,35 @@
 # CPATK Slurm examples
 
-CPATK v0.2.35 uses Slurm for University of Dundee HPC examples. Submit the
-small environment check with:
+The repository includes validated dataset workflows and a small environment
+check. Batch shells cannot assume that an interactive shell has initialised
+conda.
+
+Submit the check from an already activated environment:
 
 ```bash
 sbatch examples/check_cpatk_slurm_environment.sh
 ```
 
-Production dataset scripts are stored at the package root:
+For production scripts, either submit from an activated shell or explicitly
+provide the conda initialisation file and environment:
 
 ```bash
-sbatch run_malaria_cpatk_v0_2_35_fast_tmp_parquet_slurm.sh
-sbatch run_mitotox_cpatk_v0_2_35_fast_tmp_parquet_slurm.sh
-sbatch run_cpatk_v0_2_35_multidataset_preprocess_first_slurm.sh
+CPATK_CONDA_SH=/path/to/conda/etc/profile.d/conda.sh \
+CONDA_ENV_NAME=cpatk \
+sbatch run_cpatk_v0_2_37_multidataset_preprocess_first_slurm.sh
 ```
 
-Use `scontrol show part` and `sacctmgr show assoc where user=$USER` before
-submission. Override partition, account or QoS on the `sbatch` command line if
-required by the current cluster association.
+The v0.2.37 filenames identify the scientific validation workflow. The v0.2.38
+maintenance release hardens their environment discovery and records
+`runtime_info.tsv`; it does not relabel historical results.
+
+Inspect the current cluster association before submission:
+
+```bash
+scontrol show part
+sacctmgr show assoc where user="$USER"
+```
+
+Override account, partition, QoS, memory, time and GPU resources for the
+current cluster. The repository defaults describe the Dundee validation runs,
+not a universal allocation.
