@@ -13,10 +13,9 @@ from cpatk.profile_combining import run_combine_profiles_workflow
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line parser.
 
-    Returns
-    -------
-    argparse.ArgumentParser
-        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    Returns:
+        Argument parser configured with the command-line options, defaults, validation rules, and
+        help text for this command.
     """
     parser = argparse.ArgumentParser(
         description=(
@@ -49,12 +48,8 @@ def build_parser() -> argparse.ArgumentParser:
             "CPATK prefers source, plate and image identity where available."
         ),
     )
-    parser.add_argument(
-        "--feature_join", default="union", choices=["union", "intersection"]
-    )
-    parser.add_argument(
-        "--duplicate_policy", default="error", choices=["error", "allow"]
-    )
+    parser.add_argument("--feature_join", default="union", choices=["union", "intersection"])
+    parser.add_argument("--duplicate_policy", default="error", choices=["error", "allow"])
     parser.add_argument(
         "--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR"]
     )
@@ -64,9 +59,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     """Run the combine-profiles command.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
     """
     args = build_parser().parse_args()
@@ -76,9 +69,7 @@ def main() -> None:
         log_file=output_dir / "combine_profiles.log", log_level=args.log_level
     )
     run_combine_profiles_workflow(
-        profile_paths=[
-            Path(path) for path in parse_column_list(value=args.profile_tables) or []
-        ],
+        profile_paths=[Path(path) for path in parse_column_list(value=args.profile_tables) or []],
         output_dir=output_dir,
         source_labels=parse_column_list(value=args.source_labels),
         key_columns=parse_column_list(value=args.key_columns),

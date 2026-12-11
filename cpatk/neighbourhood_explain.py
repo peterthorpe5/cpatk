@@ -26,7 +26,6 @@ from sklearn.linear_model import LogisticRegression
 
 from cpatk.plotting import save_current_figure, set_publication_theme
 
-
 METADATA_LIKE_RE = re.compile(
     r"""(?ix)
     (^metadata($|_)|_metadata$|^filename_|^pathname_|^url_|^md5digest_|^executiontime_|
@@ -40,14 +39,10 @@ METADATA_LIKE_RE = re.compile(
 def _normalise_id(value: object) -> str:
     """Return a stable uppercase identifier string for matching.
 
-    Parameters
-    ----------
-    value : object
-        Input value to validate, normalise, or transform.
+    Args:
+        value: Input value to validate, normalise, or transform.
 
-    Returns
-    -------
-    str
+    Returns:
         Upper-case, whitespace-normalised identifier used to match query and neighbour labels.
     """
     return str(value).strip().upper()
@@ -56,14 +51,10 @@ def _normalise_id(value: object) -> str:
 def _is_metadata_like(column: object) -> bool:
     """Return True if ``column`` looks like metadata/provenance rather than a feature.
 
-    Parameters
-    ----------
-    column : object
-        Column name used by the operation.
+    Args:
+        column: Column name used by the operation.
 
-    Returns
-    -------
-    bool
+    Returns:
         True when the requested condition is satisfied; otherwise False.
     """
     return bool(METADATA_LIKE_RE.search(str(column).strip().lower()))
@@ -72,14 +63,10 @@ def _is_metadata_like(column: object) -> bool:
 def benjamini_hochberg(*, p_values: Sequence[float]) -> np.ndarray:
     """Calculate Benjamini-Hochberg adjusted q-values.
 
-    Parameters
-    ----------
-    p_values : Sequence[float]
-        Raw p-values.
+    Args:
+        p_values: Raw p-values.
 
-    Returns
-    -------
-    np.ndarray
+    Returns:
         Adjusted q-values in the original order.
     """
     values = np.asarray(p_values, dtype=float)
@@ -104,23 +91,15 @@ def parse_query_ids(
 ) -> list[str]:
     """Parse query identifiers from inline values and/or a text/CSV/TSV file.
 
-    Parameters
-    ----------
-    query_ids : Optional[Sequence[str]]
-        Identifiers for query profiles or compounds to analyse.
-    query_file : Optional[str | Path]
-        Path of a file containing query identifiers.
+    Args:
+        query_ids: Identifiers for query profiles or compounds to analyse.
+        query_file: Path of a file containing query identifiers.
 
-    Returns
-    -------
-    list[str]
+    Returns:
         List containing the generated values in deterministic order.
 
-
-    Raises
-    ------
-    FileNotFoundError
-        If a required input file or directory does not exist.
+    Raises:
+        FileNotFoundError: If a required input file or directory does not exist.
     """
     parsed: list[str] = []
     if query_file is not None:
@@ -129,22 +108,14 @@ def parse_query_ids(
             raise FileNotFoundError(f"Query file not found: {query_path}")
         raw_lines = [
             line.strip()
-            for line in query_path.read_text(
-                encoding="utf-8-sig", errors="replace"
-            ).splitlines()
+            for line in query_path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
         ]
         raw_lines = [line for line in raw_lines if line and not line.startswith("#")]
         # Plain one-ID-per-line files are common; do not let pandas treat the
         # first identifier as a header and silently drop it.
-        if raw_lines and all(
-            ("," not in line and "\t" not in line) for line in raw_lines
-        ):
+        if raw_lines and all(("," not in line and "\t" not in line) for line in raw_lines):
             parsed.extend(
-                [
-                    line
-                    for line in raw_lines
-                    if line.lower() not in {"cpd_id", "query_id", "id"}
-                ]
+                [line for line in raw_lines if line.lower() not in {"cpd_id", "query_id", "id"}]
             )
         else:
             try:
@@ -152,9 +123,7 @@ def parse_query_ids(
                 column = (
                     "cpd_id"
                     if "cpd_id" in table.columns
-                    else (
-                        "query_id" if "query_id" in table.columns else table.columns[0]
-                    )
+                    else ("query_id" if "query_id" in table.columns else table.columns[0])
                 )
                 parsed.extend(table[column].dropna().astype(str).tolist())
             except Exception:
@@ -184,24 +153,16 @@ def audit_neighbour_selection(
 ) -> pd.DataFrame:
     """Audit why a query did or did not yield selectable neighbours.
 
-    Parameters
-    ----------
-    neighbour_table : Optional[pd.DataFrame]
-        Long-form nearest-neighbour result table.
-    query_id : str
-        Identifier of the profile or compound used as the query.
-    n_neighbours : int
-        Number of nearest neighbours to calculate or retain.
-    query_column_candidates : Sequence[str]
-        Candidate metadata columns considered for resolving query identifiers.
-    neighbour_column : str
-        Name of the column containing neighbour.
-    distance_column : str
-        Name of the column containing distance.
+    Args:
+        neighbour_table: Long-form nearest-neighbour result table.
+        query_id: Identifier of the profile or compound used as the query.
+        n_neighbours: Number of nearest neighbours to calculate or retain.
+        query_column_candidates: Candidate metadata columns considered for resolving query
+            identifiers.
+        neighbour_column: Name of the column containing neighbour.
+        distance_column: Name of the column containing distance.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Audit table describing why a query did or did not yield selectable neighbours.
     """
     records: list[dict[str, object]] = []
@@ -219,11 +180,7 @@ def audit_neighbour_selection(
             ]
         )
     query_column = next(
-        (
-            column
-            for column in query_column_candidates
-            if column in neighbour_table.columns
-        ),
+        (column for column in query_column_candidates if column in neighbour_table.columns),
         None,
     )
     if query_column is None:
@@ -263,9 +220,7 @@ def audit_neighbour_selection(
     ].copy()
     raw_ids = hits[neighbour_column].dropna().astype(str)
     unique_nonself = {
-        _normalise_id(value)
-        for value in raw_ids
-        if _normalise_id(value) != _normalise_id(query_id)
+        _normalise_id(value) for value in raw_ids if _normalise_id(value) != _normalise_id(query_id)
     }
     status = "ok"
     message = "Neighbour rows were available for selection."
@@ -305,49 +260,30 @@ def select_neighbour_ids(
 ) -> list[str]:
     """Select top-neighbour identifiers for a query from a nearest-neighbour table.
 
-    Parameters
-    ----------
-    neighbour_table : pd.DataFrame
-        Long-form nearest-neighbour result table.
-    query_id : str
-        Identifier of the profile or compound used as the query.
-    n_neighbours : int
-        Number of nearest neighbours to calculate or retain.
-    query_column_candidates : Sequence[str]
-        Candidate metadata columns considered for resolving query identifiers.
-    neighbour_column : str
-        Name of the column containing neighbour.
-    distance_column : str
-        Name of the column containing distance.
+    Args:
+        neighbour_table: Long-form nearest-neighbour result table.
+        query_id: Identifier of the profile or compound used as the query.
+        n_neighbours: Number of nearest neighbours to calculate or retain.
+        query_column_candidates: Candidate metadata columns considered for resolving query
+            identifiers.
+        neighbour_column: Name of the column containing neighbour.
+        distance_column: Name of the column containing distance.
 
-    Returns
-    -------
-    list[str]
+    Returns:
         List containing the generated values in deterministic order.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     query_column = next(
-        (
-            column
-            for column in query_column_candidates
-            if column in neighbour_table.columns
-        ),
+        (column for column in query_column_candidates if column in neighbour_table.columns),
         None,
     )
     if query_column is None:
-        raise ValueError(
-            f"Neighbour table needs one of {list(query_column_candidates)}"
-        )
+        raise ValueError(f"Neighbour table needs one of {list(query_column_candidates)}")
     if neighbour_column not in neighbour_table.columns:
-        raise ValueError(
-            f"Neighbour table is missing required column: {neighbour_column}"
-        )
+        raise ValueError(f"Neighbour table is missing required column: {neighbour_column}")
     hits = neighbour_table.loc[
         neighbour_table[query_column].map(_normalise_id) == _normalise_id(query_id)
     ].copy()
@@ -373,26 +309,21 @@ def clean_numeric_feature_matrix(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Return numeric feature matrix and an audit table for selected/excluded columns.
 
-            This mirrors the package-wide principle that provenance/QC columns should not
-            silently enter biological feature-attribution models.
+    This mirrors the package-wide principle that provenance/QC columns should not silently enter
+    biological feature-attribution models.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    explicit_feature_columns : Optional[Sequence[str]]
-        Explicit numeric feature columns to retain instead of inferring features.
+    Args:
+        features: Names of feature columns used in the calculation.
+        explicit_feature_columns: Explicit numeric feature columns to retain instead of inferring
+            features.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame]
-        Tuple containing, in order, the numeric matrix, and the data frame built from the record table.
+    Returns:
+        Tuple containing, in order, the numeric matrix, and the data frame built from the record
+        table.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if explicit_feature_columns is not None:
         candidate_columns = [
@@ -426,9 +357,7 @@ def clean_numeric_feature_matrix(
             }
         )
     if not selected:
-        raise ValueError(
-            "No usable numeric feature columns remain for neighbourhood explanation."
-        )
+        raise ValueError("No usable numeric feature columns remain for neighbourhood explanation.")
     matrix = features.loc[:, selected].apply(pd.to_numeric, errors="coerce")
     matrix = matrix.replace([np.inf, -np.inf], np.nan)
     # Local explanation should not run a new complex preprocessing pipeline; it
@@ -449,31 +378,21 @@ def make_binary_neighbourhood_dataset(
 ) -> tuple[pd.DataFrame, pd.Series, pd.DataFrame, pd.DataFrame]:
     """Build a binary query-vs-neighbour feature matrix for SHAP/explanation.
 
-    Parameters
-    ----------
-    metadata : pd.DataFrame
-        Metadata table aligned to the feature matrix rows.
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    id_column : str
-        Column containing stable profile, compound, or sample identifiers.
-    query_id : str
-        Identifier of the profile or compound used as the query.
-    neighbour_ids : Sequence[str]
-        Identifiers of selected nearest neighbours.
-    feature_columns : Optional[Sequence[str]]
-        Names of the numeric feature columns to include in the calculation.
+    Args:
+        metadata: Metadata table aligned to the feature matrix rows.
+        features: Names of feature columns used in the calculation.
+        id_column: Column containing stable profile, compound, or sample identifiers.
+        query_id: Identifier of the profile or compound used as the query.
+        neighbour_ids: Identifiers of selected nearest neighbours.
+        feature_columns: Names of the numeric feature columns to include in the calculation.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.Series, pd.DataFrame, pd.DataFrame]
-        Tuple containing, in order, the clean x, the y, the selected metadata rows, and the column audit.
+    Returns:
+        Tuple containing, in order, the clean x, the y, the selected metadata rows, and the column
+        audit.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if id_column not in metadata.columns:
         raise ValueError(f"Metadata table is missing id_column: {id_column}")
@@ -491,9 +410,7 @@ def make_binary_neighbourhood_dataset(
     )
     y = (subset_metadata[id_column].map(_normalise_id) == query_key).astype(int)
     if y.nunique() < 2:
-        raise ValueError(
-            "Neighbourhood explanation requires both query and neighbour profiles."
-        )
+        raise ValueError("Neighbourhood explanation requires both query and neighbour profiles.")
     return clean_x, y, subset_metadata, column_audit
 
 
@@ -507,42 +424,29 @@ def calculate_two_sample_feature_statistics(
 ) -> pd.DataFrame:
     """Compare two profile groups feature-by-feature.
 
-            The output includes robust effect-size metrics and FDR correction across all
-            tested features for the comparison.
+    The output includes robust effect-size metrics and FDR correction across all tested features
+    for the comparison.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    mask_a : Sequence[bool]
-        Boolean mask defining the first sample subset in the comparison.
-    mask_b : Sequence[bool]
-        Boolean mask defining the second sample subset in the comparison.
-    comparison_name : str
-        Human-readable name recorded for the subset comparison.
-    test : str
-        Test statistic or boolean test result.
+    Args:
+        features: Names of feature columns used in the calculation.
+        mask_a: Boolean mask defining the first sample subset in the comparison.
+        mask_b: Boolean mask defining the second sample subset in the comparison.
+        comparison_name: Human-readable name recorded for the subset comparison.
+        test: Test statistic or boolean test result.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Comparison table for two profile groups feature-by-feature.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if test not in {"mw", "ks"}:
         raise ValueError("test must be 'mw' or 'ks'")
     clean_x, _ = clean_numeric_feature_matrix(features=features)
     mask_a_array = np.asarray(mask_a, dtype=bool)
     mask_b_array = np.asarray(mask_b, dtype=bool)
-    if (
-        mask_a_array.shape[0] != clean_x.shape[0]
-        or mask_b_array.shape[0] != clean_x.shape[0]
-    ):
+    if mask_a_array.shape[0] != clean_x.shape[0] or mask_b_array.shape[0] != clean_x.shape[0]:
         raise ValueError("Masks must match the number of rows in features.")
     records = []
     for feature in clean_x.columns:
@@ -561,28 +465,18 @@ def calculate_two_sample_feature_statistics(
                 try:
                     try:
                         p_value = float(
-                            mannwhitneyu(
-                                a, b, alternative="two-sided", method="asymptotic"
-                            ).pvalue
+                            mannwhitneyu(a, b, alternative="two-sided", method="asymptotic").pvalue
                         )
                     except TypeError:
-                        p_value = float(
-                            mannwhitneyu(a, b, alternative="two-sided").pvalue
-                        )
+                        p_value = float(mannwhitneyu(a, b, alternative="two-sided").pvalue)
                 except Exception:
                     p_value = 1.0
             else:
                 try:
-                    p_value = float(
-                        ks_2samp(a, b, alternative="two-sided", mode="auto").pvalue
-                    )
+                    p_value = float(ks_2samp(a, b, alternative="two-sided", mode="auto").pvalue)
                 except Exception:
                     p_value = 1.0
-        diff = (
-            median_a - median_b
-            if np.isfinite(median_a) and np.isfinite(median_b)
-            else np.nan
-        )
+        diff = median_a - median_b if np.isfinite(median_a) and np.isfinite(median_b) else np.nan
         records.append(
             {
                 "comparison": comparison_name,
@@ -592,21 +486,15 @@ def calculate_two_sample_feature_statistics(
                 "median_group_a": median_a,
                 "median_group_b": median_b,
                 "median_difference_group_a_minus_group_b": diff,
-                "absolute_median_difference": abs(diff)
-                if np.isfinite(diff)
-                else np.nan,
+                "absolute_median_difference": abs(diff) if np.isfinite(diff) else np.nan,
                 "wasserstein_distance": emd,
                 "test": test,
                 "p_value": p_value,
             }
         )
     table = pd.DataFrame.from_records(records)
-    table["q_value"] = benjamini_hochberg(
-        p_values=table["p_value"].to_numpy(dtype=float)
-    )
-    table = table.sort_values(
-        ["q_value", "absolute_median_difference"], ascending=[True, False]
-    )
+    table["q_value"] = benjamini_hochberg(p_values=table["p_value"].to_numpy(dtype=float))
+    table = table.sort_values(["q_value", "absolute_median_difference"], ascending=[True, False])
     return table
 
 
@@ -622,42 +510,26 @@ def calculate_query_background_statistics(
 ) -> pd.DataFrame:
     """Compare one query compound against a background/control set.
 
-    Parameters
-    ----------
-    metadata : pd.DataFrame
-        Metadata table aligned to the feature matrix rows.
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    id_column : str
-        Column containing stable profile, compound, or sample identifiers.
-    query_id : str
-        Identifier of the profile or compound used as the query.
-    background_column : Optional[str]
-        Name of the column containing background.
-    background_values : Optional[Sequence[str]]
-        Metadata values defining the background or reference population.
-    test : str
-        Test statistic or boolean test result.
+    Args:
+        metadata: Metadata table aligned to the feature matrix rows.
+        features: Names of feature columns used in the calculation.
+        id_column: Column containing stable profile, compound, or sample identifiers.
+        query_id: Identifier of the profile or compound used as the query.
+        background_column: Name of the column containing background.
+        background_values: Metadata values defining the background or reference population.
+        test: Test statistic or boolean test result.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Comparison table for one query compound against a background/control set.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if id_column not in metadata.columns:
         raise ValueError(f"Metadata table is missing id_column: {id_column}")
     query_mask = metadata[id_column].map(_normalise_id) == _normalise_id(query_id)
-    if (
-        background_column
-        and background_column in metadata.columns
-        and background_values
-    ):
+    if background_column and background_column in metadata.columns and background_values:
         accepted = {_normalise_id(value) for value in background_values}
         background_mask = metadata[background_column].map(_normalise_id).isin(accepted)
         comparison = f"{query_id}_vs_{background_column}_{'_'.join(background_values)}"
@@ -680,25 +552,17 @@ def calculate_query_background_statistics(
 def _choose_neighbourhood_model(*, n_rows: int, random_state: int, n_jobs: int = 1):
     """Choose a simple classifier for query-vs-neighbour SHAP.
 
-    Parameters
-    ----------
-    n_rows : int
-        Number of rows used by the operation.
-    random_state : int
-        Random seed used to make sampling and model fitting reproducible.
-    n_jobs : int
-        Number of parallel worker processes or threads used by the
-        underlying estimator.
+    Args:
+        n_rows: Number of rows used by the operation.
+        random_state: Random seed used to make sampling and model fitting reproducible.
+        n_jobs: Number of parallel worker processes or threads used by the underlying estimator.
 
-    Returns
-    -------
-    object
-        Canonicalised scalar representing the output of ``RandomForestClassifier``; the concrete type depends on the supplied value.
+    Returns:
+        Canonicalised scalar representing the output of ``RandomForestClassifier``; the concrete
+        type depends on the supplied value.
     """
     if n_rows < 30:
-        return LogisticRegression(
-            max_iter=2000, random_state=random_state, class_weight="balanced"
-        )
+        return LogisticRegression(max_iter=2000, random_state=random_state, class_weight="balanced")
     return RandomForestClassifier(
         n_estimators=300,
         random_state=random_state,
@@ -712,26 +576,17 @@ def _normalise_shap_values(
 ) -> np.ndarray:
     """Normalise SHAP outputs across SHAP/model versions to samples x features.
 
-    Parameters
-    ----------
-    shap_raw : object
-        Raw SHAP output returned by the installed SHAP version.
-    n_features : int
-        Number of features used by the operation.
-    prefer_class_index : int
-        Preferred class index selected when SHAP returns class-specific values.
+    Args:
+        shap_raw: Raw SHAP output returned by the installed SHAP version.
+        n_features: Number of features used by the operation.
+        prefer_class_index: Preferred class index selected when SHAP returns class-specific values.
 
-    Returns
-    -------
-    np.ndarray
+    Returns:
         NumPy array containing the calculated values.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if isinstance(shap_raw, list):
         if len(shap_raw) > prefer_class_index:
@@ -771,56 +626,33 @@ def calculate_neighbourhood_shap(
 ) -> Mapping[str, pd.DataFrame | np.ndarray | object]:
     """Explain a query-vs-neighbour classifier using SHAP.
 
-            Returns a mapping with ``top_features``, ``low_contribution_features``,
-            ``sample_feature_shap_values``, ``status`` and the fitted ``model``.  SHAP is
-            optional; failures are captured in the status table rather than crashing a
-            complete CPATK run.
+    Returns a mapping with ``top_features``, ``low_contribution_features``,
+    ``sample_feature_shap_values``, ``status`` and the fitted ``model``. SHAP is optional; failures
+    are captured in the status table rather than crashing a complete CPATK run.
 
-    Parameters
-    ----------
-    x : pd.DataFrame
-        Numeric design matrix with samples in rows and features in columns.
-    y : pd.Series
-        Target labels or response values aligned to the design-matrix rows.
-    query_id : str
-        Identifier of the profile or compound used as the query.
-    n_top_features : int
-        Number of top features used by the operation.
-    max_background : int
-        Maximum number of background samples used for explainability.
-    max_explain : int
-        Maximum number of samples for which explanations are calculated.
-    random_state : int
-        Random seed used to make sampling and model fitting reproducible.
-    n_jobs : int
-        Number of parallel worker processes or threads used by the
-        underlying estimator.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        x: Numeric design matrix with samples in rows and features in columns.
+        y: Target labels or response values aligned to the design-matrix rows.
+        query_id: Identifier of the profile or compound used as the query.
+        n_top_features: Number of top features used by the operation.
+        max_background: Maximum number of background samples used for explainability.
+        max_explain: Maximum number of samples for which explanations are calculated.
+        random_state: Random seed used to make sampling and model fitting reproducible.
+        n_jobs: Number of parallel worker processes or threads used by the underlying estimator.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    Mapping[str, pd.DataFrame | np.ndarray | object]
-        Mapping containing the generated results keyed by their documented
-        names.
+    Returns:
+        Mapping containing the generated results keyed by their documented names.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     clean_x = x.apply(pd.to_numeric, errors="coerce").replace([np.inf, -np.inf], np.nan)
-    clean_x = (
-        clean_x.fillna(clean_x.median(axis=0, skipna=True)).fillna(0.0).astype(float)
-    )
+    clean_x = clean_x.fillna(clean_x.median(axis=0, skipna=True)).fillna(0.0).astype(float)
     clean_y = y.astype(int).reset_index(drop=True)
     if clean_y.nunique() < 2 or clean_y.value_counts().min() < 1:
-        raise ValueError(
-            "Neighbourhood SHAP requires both query and neighbour classes."
-        )
+        raise ValueError("Neighbourhood SHAP requires both query and neighbour classes.")
     model = _choose_neighbourhood_model(
         n_rows=clean_x.shape[0], random_state=random_state, n_jobs=n_jobs
     )
@@ -843,11 +675,7 @@ def calculate_neighbourhood_shap(
     # contribution calculation for very small logistic-regression problems.
     # This keeps tests and reports reliable while preserving full SHAP for
     # larger analyses.
-    if (
-        isinstance(model, LogisticRegression)
-        and clean_x.shape[0] <= 20
-        and clean_x.shape[1] <= 50
-    ):
+    if isinstance(model, LogisticRegression) and clean_x.shape[0] <= 20 and clean_x.shape[1] <= 50:
         coefficients = np.ravel(model.coef_)
         centred = explain_x - background_x.mean(axis=0)
         shap_array = centred.to_numpy(dtype=float) * coefficients.reshape(1, -1)
@@ -881,7 +709,9 @@ def calculate_neighbourhood_shap(
                     "n_features": int(clean_x.shape[1]),
                     "n_background": int(background_x.shape[0]),
                     "n_explained": int(explain_x.shape[0]),
-                    "message": "Linear contribution fallback completed for a small neighbourhood model.",
+                    "message": (
+                        "Linear contribution fallback completed for a small neighbourhood model."
+                    ),
                 }
             ]
         )
@@ -900,13 +730,9 @@ def calculate_neighbourhood_shap(
     except Exception as exc:  # pragma: no cover - optional dependency
         return {
             "top_features": pd.DataFrame(columns=["feature", "mean_absolute_shap"]),
-            "low_contribution_features": pd.DataFrame(
-                columns=["feature", "mean_absolute_shap"]
-            ),
+            "low_contribution_features": pd.DataFrame(columns=["feature", "mean_absolute_shap"]),
             "sample_feature_shap_values": pd.DataFrame(),
-            "status": pd.DataFrame.from_records(
-                [{"status": "not_available", "message": str(exc)}]
-            ),
+            "status": pd.DataFrame.from_records([{"status": "not_available", "message": str(exc)}]),
             "model": model,
             "shap_array": np.empty((0, 0)),
             "explained_x": pd.DataFrame(),
@@ -935,9 +761,7 @@ def calculate_neighbourhood_shap(
             except Exception:
                 explainer = shap.Explainer(model, background_x, algorithm="linear")
                 shap_raw = explainer(explain_x)
-        shap_array = _normalise_shap_values(
-            shap_raw=shap_raw, n_features=clean_x.shape[1]
-        )
+        shap_array = _normalise_shap_values(shap_raw=shap_raw, n_features=clean_x.shape[1])
         mean_abs = np.mean(np.abs(shap_array), axis=0)
         ranking = np.argsort(mean_abs)[::-1]
         low_ranking = np.argsort(mean_abs)
@@ -988,9 +812,7 @@ def calculate_neighbourhood_shap(
             logger.warning("Neighbourhood SHAP failed for %s: %s", query_id, exc)
         return {
             "top_features": pd.DataFrame(columns=["feature", "mean_absolute_shap"]),
-            "low_contribution_features": pd.DataFrame(
-                columns=["feature", "mean_absolute_shap"]
-            ),
+            "low_contribution_features": pd.DataFrame(columns=["feature", "mean_absolute_shap"]),
             "sample_feature_shap_values": pd.DataFrame(),
             "status": pd.DataFrame.from_records(
                 [
@@ -1017,21 +839,13 @@ def plot_signed_feature_statistics(
 ) -> list[Path]:
     """Plot top positive and negative median feature shifts.
 
-    Parameters
-    ----------
-    stats_table : pd.DataFrame
-        Table of per-feature statistical-test results.
-    output_path_base : Path
-        Base output path used to derive related result filenames.
-    top_n : int
-        Maximum number of highest-ranked results to return.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        stats_table: Table of per-feature statistical-test results.
+        output_path_base: Base output path used to derive related result filenames.
+        top_n: Maximum number of highest-ranked results to return.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         List containing the generated values in deterministic order.
     """
     required = {"feature", "median_difference_group_a_minus_group_b"}
@@ -1044,9 +858,7 @@ def plot_signed_feature_statistics(
     )
     positive = table.sort_values("effect", ascending=False).head(top_n)
     negative = table.sort_values("effect", ascending=True).head(top_n)
-    plot_table = pd.concat([negative, positive], ignore_index=True).drop_duplicates(
-        "feature"
-    )
+    plot_table = pd.concat([negative, positive], ignore_index=True).drop_duplicates("feature")
     plot_table = plot_table.sort_values("effect", ascending=True)
     plt.figure(figsize=(9, max(5, 0.22 * plot_table.shape[0])))
     plt.barh(plot_table["feature"].astype(str), plot_table["effect"].astype(float))
@@ -1069,27 +881,16 @@ def plot_shap_outputs(
 ) -> list[Path]:
     """Write SHAP bar, beeswarm, heatmap and dependence plots when SHAP is available.
 
-    Parameters
-    ----------
-    shap_array : np.ndarray
-        Two-dimensional SHAP attribution matrix.
-    explained_x : pd.DataFrame
-        Feature matrix for the samples represented by the SHAP attributions.
-    top_features : pd.DataFrame
-        Ordered feature names selected for detailed reporting.
-    output_path_base : Path
-        Base output path used to derive related result filenames.
-    max_display : int
-        Maximum number of features displayed in each generated explanation plot.
-    n_dependence : int
-        Number of dependence used by the operation.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        shap_array: Two-dimensional SHAP attribution matrix.
+        explained_x: Feature matrix for the samples represented by the SHAP attributions.
+        top_features: Ordered feature names selected for detailed reporting.
+        output_path_base: Base output path used to derive related result filenames.
+        max_display: Maximum number of features displayed in each generated explanation plot.
+        n_dependence: Number of dependence used by the operation.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         List containing the generated values in deterministic order.
     """
     written: list[Path] = []
@@ -1117,9 +918,7 @@ def plot_shap_outputs(
         )
         written.extend(
             save_current_figure(
-                output_path_base=output_path_base.with_name(
-                    output_path_base.name + "_summary_bar"
-                ),
+                output_path_base=output_path_base.with_name(output_path_base.name + "_summary_bar"),
                 logger=logger,
             )
         )
@@ -1151,9 +950,7 @@ def plot_shap_outputs(
         shap.plots.bar(explanation, max_display=max_display, show=False)
         written.extend(
             save_current_figure(
-                output_path_base=output_path_base.with_name(
-                    output_path_base.name + "_bar"
-                ),
+                output_path_base=output_path_base.with_name(output_path_base.name + "_bar"),
                 logger=logger,
             )
         )
@@ -1165,9 +962,7 @@ def plot_shap_outputs(
         shap.plots.heatmap(explanation, max_display=max_display, show=False)
         written.extend(
             save_current_figure(
-                output_path_base=output_path_base.with_name(
-                    output_path_base.name + "_heatmap"
-                ),
+                output_path_base=output_path_base.with_name(output_path_base.name + "_heatmap"),
                 logger=logger,
             )
         )
@@ -1175,14 +970,9 @@ def plot_shap_outputs(
         if logger is not None:
             logger.warning("SHAP heatmap failed: %s", exc)
     top_feature_names = (
-        top_features.get("feature", pd.Series(dtype=str))
-        .astype(str)
-        .head(n_dependence)
-        .tolist()
+        top_features.get("feature", pd.Series(dtype=str)).astype(str).head(n_dependence).tolist()
     )
-    dependence_dir = (
-        output_path_base.parent / f"{output_path_base.name}_dependence_plots"
-    )
+    dependence_dir = output_path_base.parent / f"{output_path_base.name}_dependence_plots"
     dependence_dir.mkdir(parents=True, exist_ok=True)
     for index, feature in enumerate(top_feature_names, start=1):
         if feature not in explained_x.columns:
@@ -1208,22 +998,14 @@ def group_importance_by_feature_family(
 ) -> pd.DataFrame:
     """Summarise local/global importance by broad CellProfiler feature family.
 
-    Parameters
-    ----------
-    importance_table : pd.DataFrame
-        Table containing feature-importance estimates.
-    value_column : str
-        Name of the column containing value.
+    Args:
+        importance_table: Table containing feature-importance estimates.
+        value_column: Name of the column containing value.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Summary table describing local/global importance by broad CellProfiler feature family.
     """
-    if (
-        "feature" not in importance_table.columns
-        or value_column not in importance_table.columns
-    ):
+    if "feature" not in importance_table.columns or value_column not in importance_table.columns:
         return pd.DataFrame(
             columns=[
                 "feature_family",

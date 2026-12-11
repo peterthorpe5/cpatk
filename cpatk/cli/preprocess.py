@@ -14,8 +14,8 @@ from cpatk.features import (
     parse_column_list,
 )
 from cpatk.io import read_table, write_excel_workbook, write_table
-from cpatk.merging import build_profiles_from_folder
 from cpatk.logging_utils import configure_logging
+from cpatk.merging import build_profiles_from_folder
 from cpatk.plotting import (
     plot_all_zero_row_summary,
     plot_column_role_summary,
@@ -34,13 +34,14 @@ from cpatk.reporting import default_methods_text, make_html_report
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line argument parser.
 
-    Returns
-    -------
-    argparse.ArgumentParser
-        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    Returns:
+        Argument parser configured with the command-line options, defaults, validation rules, and
+        help text for this command.
     """
     parser = argparse.ArgumentParser(
-        description="Preprocess generic Cell Painting profiles or build profiles from a folder first."
+        description=(
+            "Preprocess generic Cell Painting profiles or build profiles from a folder first."
+        )
     )
     input_group = parser.add_mutually_exclusive_group(required=True)
     input_group.add_argument(
@@ -59,12 +60,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--protected_features",
         default=None,
-        help="Comma-separated feature names to protect from ordinary feature filters when they are present, numeric and not entirely missing.",
+        help=(
+            "Comma-separated feature names to protect from ordinary feature filters when they are"
+            " present, numeric and not entirely missing."
+        ),
     )
     parser.add_argument(
         "--protected_features_file",
         default=None,
-        help="Optional text file with one feature name per line to protect from ordinary feature filters. Blank lines and lines beginning with # are ignored.",
+        help=(
+            "Optional text file with one feature name per line to protect from ordinary feature"
+            " filters. Blank lines and lines beginning with # are ignored."
+        ),
     )
     parser.add_argument("--additional_metadata_columns", default=None)
     parser.add_argument("--aggregate_by", default=None)
@@ -88,9 +95,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="When --input_dir is used, search recursively for input tables.",
     )
-    parser.add_argument(
-        "--aggregate_statistic", default="median", choices=["median", "mean"]
-    )
+    parser.add_argument("--aggregate_statistic", default="median", choices=["median", "mean"])
     parser.add_argument(
         "--duplicate_image_policy",
         default="error",
@@ -114,13 +119,19 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--trim_objects",
         action="store_true",
-        help="When --input_dir is used, optionally trim extreme object rows before object-table aggregation. Disabled by default.",
+        help=(
+            "When --input_dir is used, optionally trim extreme object rows before object-table"
+            " aggregation. Disabled by default."
+        ),
     )
     parser.add_argument(
         "--trim_keep_central_fraction",
         type=float,
         default=0.90,
-        help="When --trim_objects is used, fraction of object rows to keep within each trimming group.",
+        help=(
+            "When --trim_objects is used, fraction of object rows to keep within each trimming"
+            " group."
+        ),
     )
     parser.add_argument(
         "--trim_scope",
@@ -144,13 +155,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--trim_max_feature_missing_fraction",
         type=float,
         default=0.70,
-        help="Drop features from trimming-distance calculation within a group above this missingness fraction.",
+        help=(
+            "Drop features from trimming-distance calculation within a group above this missingness"
+            " fraction."
+        ),
     )
     parser.add_argument(
         "--trim_min_feature_fraction_per_object",
         type=float,
         default=0.25,
-        help="Minimum fraction of usable features required for an object to receive a finite trimming distance.",
+        help=(
+            "Minimum fraction of usable features required for an object to receive a finite"
+            " trimming distance."
+        ),
     )
     parser.add_argument(
         "--imputation_method",
@@ -162,7 +179,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--include_missing_indicators_in_correlation_filter",
         action="store_true",
-        help="Include missingness indicators in correlation filtering. Default: retain indicators separately.",
+        help=(
+            "Include missingness indicators in correlation filtering. Default: retain indicators"
+            " separately."
+        ),
     )
     parser.add_argument("--minimum_missing_indicator_fraction", type=float, default=0.0)
     parser.add_argument("--include_qc_numeric_features", action="store_true")
@@ -200,9 +220,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Clip robust-z/z-score values after reference normalisation; use 0 to disable.",
     )
     parser.add_argument("--numerical_warning_abs_value", type=float, default=100.0)
-    parser.add_argument(
-        "--numerical_warning_profile_norm_ratio", type=float, default=100.0
-    )
+    parser.add_argument("--numerical_warning_profile_norm_ratio", type=float, default=100.0)
     parser.add_argument(
         "--batch_centering_method",
         default="none",
@@ -223,18 +241,27 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--batch_protect_columns",
         default=None,
-        help="Comma-separated biological/protected columns for batch-confounding checks, for example Metadata_Compound,Metadata_MOA.",
+        help=(
+            "Comma-separated biological/protected columns for batch-confounding checks, for example"
+            " Metadata_Compound,Metadata_MOA."
+        ),
     )
     parser.add_argument("--batch_correction_min_batch_size", type=int, default=3)
     parser.add_argument(
         "--replicate_group_columns",
         default=None,
-        help="Comma-separated columns defining replicate groups for before/after QC, for example Metadata_Compound,Metadata_Dose.",
+        help=(
+            "Comma-separated columns defining replicate groups for before/after QC, for example"
+            " Metadata_Compound,Metadata_Dose."
+        ),
     )
     parser.add_argument(
         "--batch_report_columns",
         default=None,
-        help="Comma-separated metadata columns for before/after PC association checks, for example Metadata_Plate,Metadata_Batch.",
+        help=(
+            "Comma-separated metadata columns for before/after PC association checks, for example"
+            " Metadata_Plate,Metadata_Batch."
+        ),
     )
     parser.add_argument(
         "--replicate_excluded_group_values",
@@ -260,26 +287,38 @@ def build_parser() -> argparse.ArgumentParser:
         "--min_feature_variance",
         type=float,
         default=1e-12,
-        help="Minimum feature variance before imputation/scaling. Protected usable features can be rescued from this ordinary filter.",
+        help=(
+            "Minimum feature variance before imputation/scaling. Protected usable features can be"
+            " rescued from this ordinary filter."
+        ),
     )
     parser.add_argument("--max_absolute_correlation", type=float, default=0.95)
     parser.add_argument(
         "--correlation_method",
         default="spearman",
         choices=["pearson", "spearman", "kendall"],
-        help="Correlation method for redundant-feature filtering. Default: spearman, which is usually safer for non-normal Cell Painting features.",
+        help=(
+            "Correlation method for redundant-feature filtering. Default: spearman, which is"
+            " usually safer for non-normal Cell Painting features."
+        ),
     )
     parser.add_argument(
         "--correlation_filter_strategy",
         default="variance",
         choices=["variance", "min_redundancy", "table_order"],
-        help="Which feature to prioritise within highly correlated sets. Default: variance, retaining the highest-variance feature first.",
+        help=(
+            "Which feature to prioritise within highly correlated sets. Default: variance,"
+            " retaining the highest-variance feature first."
+        ),
     )
     parser.add_argument(
         "--max_features_for_correlation",
         type=int,
         default=5000,
-        help="Maximum feature count for full pairwise correlation filtering. Larger matrices skip this step with an audit row.",
+        help=(
+            "Maximum feature count for full pairwise correlation filtering. Larger matrices skip"
+            " this step with an audit row."
+        ),
     )
     parser.add_argument(
         "--max_zero_fraction",
@@ -290,7 +329,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--disable_all_zero_row_filter",
         action="store_true",
-        help="Disable removal of rows whose observed retained feature values are all zero. By default this filter runs after all input files have been merged and before imputation.",
+        help=(
+            "Disable removal of rows whose observed retained feature values are all zero. By"
+            " default this filter runs after all input files have been merged and before"
+            " imputation."
+        ),
     )
     parser.add_argument(
         "--all_zero_row_tolerance",
@@ -314,16 +357,11 @@ def _load_protected_features(
 ) -> List[str]:
     """Load protected feature names from comma-separated text and/or a file.
 
-    Parameters
-    ----------
-    inline_features : Optional[str]
-        Feature names supplied directly as comma-separated command-line text.
-    feature_file : Optional[str]
-        Path of a file containing one feature name per row.
+    Args:
+        inline_features: Feature names supplied directly as comma-separated command-line text.
+        feature_file: Path of a file containing one feature name per row.
 
-    Returns
-    -------
-    List[str]
+    Returns:
         Ordered list containing the transformed output.
     """
     features: List[str] = []
@@ -346,25 +384,15 @@ def _load_protected_features(
     return output
 
 
-def _write_result_tables(
-    *, result: Dict[str, pd.DataFrame], output_dir: Path, logger
-) -> None:
+def _write_result_tables(*, result: Dict[str, pd.DataFrame], output_dir: Path, logger) -> None:
     """Write preprocessing result tables.
 
-    Parameters
-    ----------
-    result : Dict[str, pd.DataFrame]
-        Result object or table produced by the preceding analysis step.
-    output_dir : Path
-        Directory where generated tables, plots, logs, and audit files are
-        written.
-    logger : object
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        result: Result object or table produced by the preceding analysis step.
+        output_dir: Directory where generated tables, plots, logs, and audit files are written.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
     """
     for name, table in result.items():
@@ -377,9 +405,7 @@ def _write_result_tables(
                 )
             except ImportError as exc:
                 if logger is not None:
-                    logger.warning(
-                        "Parquet writing unavailable; writing TSV.GZ fallback: %s", exc
-                    )
+                    logger.warning("Parquet writing unavailable; writing TSV.GZ fallback: %s", exc)
                 write_table(
                     data_frame=table,
                     path=output_dir / "preprocessed.tsv.gz",
@@ -391,13 +417,9 @@ def _write_result_tables(
                     "Writing large pairwise replicate table as compressed TSV.GZ: %s",
                     name,
                 )
-            write_table(
-                data_frame=table, path=output_dir / f"{name}.tsv.gz", logger=logger
-            )
+            write_table(data_frame=table, path=output_dir / f"{name}.tsv.gz", logger=logger)
         else:
-            write_table(
-                data_frame=table, path=output_dir / f"{name}.tsv", logger=logger
-            )
+            write_table(data_frame=table, path=output_dir / f"{name}.tsv", logger=logger)
     write_excel_workbook(
         tables=result, path=output_dir / "preprocessing_summary.xlsx", logger=logger
     )
@@ -408,20 +430,12 @@ def _make_preprocessing_plots(
 ) -> List[Path]:
     """Create preprocessing QC plots.
 
-    Parameters
-    ----------
-    result : Dict[str, pd.DataFrame]
-        Result object or table produced by the preceding analysis step.
-    output_dir : Path
-        Directory where generated tables, plots, logs, and audit files are
-        written.
-    logger : object
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        result: Result object or table produced by the preceding analysis step.
+        output_dir: Directory where generated tables, plots, logs, and audit files are written.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    List[Path]
+    Returns:
         Ordered list containing the generated plot paths.
     """
     plot_dir = output_dir / "plots"
@@ -478,8 +492,7 @@ def _make_preprocessing_plots(
         ),
         lambda: plot_correlation_filter_summary(
             correlation_report=result["correlation_filter_report"],
-            output_path_base=plot_dir
-            / "correlation_filter_removed_feature_distribution",
+            output_path_base=plot_dir / "correlation_filter_removed_feature_distribution",
             logger=logger,
         ),
     ]
@@ -512,51 +525,40 @@ def _write_html_report(
 ) -> Path:
     """Write the preprocessing HTML report.
 
-    Parameters
-    ----------
-    result : Dict[str, pd.DataFrame]
-        Result object or table produced by the preceding analysis step.
-    output_dir : Path
-        Directory where generated tables, plots, logs, and audit files are
-        written.
-    plot_paths : List[Path]
-        Paths of plots to include in the generated report.
-    logger : object
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        result: Result object or table produced by the preceding analysis step.
+        output_dir: Directory where generated tables, plots, logs, and audit files are written.
+        plot_paths: Paths of plots to include in the generated report.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    Path
+    Returns:
         Resolved filesystem path.
     """
     summary = result["preprocessing_summary"]
     summary_dict = dict(zip(summary["item"].astype(str), summary["value"].astype(str)))
     narrative = (
-        "CPATK preprocessing completed. The workflow separated metadata from numeric Cell Painting features, "
-        "standardised common metadata aliases where possible, removed features and samples failing missingness/variance QC, "
-        "imputed remaining missing values, scaled the retained feature matrix and optionally removed highly correlated features. "
-        f"Rows retained: {summary_dict.get('n_rows_passing_qc', 'NA')} of {summary_dict.get('n_rows_input', 'NA')}. "
-        f"Features retained after final filtering: {summary_dict.get('n_features_after_correlation_filter', 'NA')} "
-        f"from {summary_dict.get('n_features_input', 'NA')} detected input features."
+        "CPATK preprocessing completed. The workflow separated metadata from numeric Cell Painting"
+        " features, standardised common metadata aliases where possible, removed features and"
+        " samples failing missingness/variance QC, imputed remaining missing values, scaled the"
+        " retained feature matrix and optionally removed highly correlated features. Rows"
+        f" retained: {summary_dict.get('n_rows_passing_qc', 'NA')} of"
+        f" {summary_dict.get('n_rows_input', 'NA')}. Features retained after final filtering:"
+        f" {summary_dict.get('n_features_after_correlation_filter', 'NA')} from"
+        f" {summary_dict.get('n_features_input', 'NA')} detected input features."
     )
     warnings = []
-    if (
-        int(float(summary_dict.get("n_missing_feature_values_before_imputation", "0")))
-        > 0
-    ):
+    if int(float(summary_dict.get("n_missing_feature_values_before_imputation", "0"))) > 0:
         warnings.append(
-            "Missing feature values were present and were imputed. Review the imputation report and missingness plots before interpreting downstream analyses."
+            "Missing feature values were present and were imputed. Review the imputation report and"
+            " missingness plots before interpreting downstream analyses."
         )
     if int(float(summary_dict.get("n_all_zero_feature_rows_removed", "0"))) > 0:
         warnings.append(
-            "One or more profiles were removed because all observed retained feature values were zero. This filter is applied only after all CellProfiler tables have been merged and before imputation/correlation filtering."
+            "One or more profiles were removed because all observed retained feature values were"
+            " zero. This filter is applied only after all CellProfiler tables have been merged and"
+            " before imputation/correlation filtering."
         )
-    if (
-        result["dropped_index_column_report"]
-        .get("dropped", pd.Series(dtype=bool))
-        .any()
-    ):
+    if result["dropped_index_column_report"].get("dropped", pd.Series(dtype=bool)).any():
         warnings.append(
             "One or more likely accidental CSV index columns were dropped before preprocessing."
         )
@@ -566,21 +568,15 @@ def _write_html_report(
         output_path=report_path,
         summary_tables={
             "Preprocessing summary": result["preprocessing_summary"],
-            "Feature selection summary": result.get(
-                "feature_selection_summary", pd.DataFrame()
+            "Feature selection summary": result.get("feature_selection_summary", pd.DataFrame()),
+            "Feature selection report": (
+                result.get("feature_selection_report", pd.DataFrame()).head(5000)
             ),
-            "Feature selection report": result.get(
-                "feature_selection_report", pd.DataFrame()
-            ).head(5000),
-            "Protected feature audit": result.get(
-                "protected_feature_audit", pd.DataFrame()
+            "Protected feature audit": result.get("protected_feature_audit", pd.DataFrame()),
+            "Correlation filter report": (
+                result.get("correlation_filter_report", pd.DataFrame()).head(5000)
             ),
-            "Correlation filter report": result.get(
-                "correlation_filter_report", pd.DataFrame()
-            ).head(5000),
-            "Retained features": result.get("retained_features", pd.DataFrame()).head(
-                5000
-            ),
+            "Retained features": result.get("retained_features", pd.DataFrame()).head(5000),
             "Feature QC": result["feature_qc"],
             "Sample QC before feature QC": result.get(
                 "sample_qc_before_feature_qc", pd.DataFrame()
@@ -591,31 +587,23 @@ def _write_html_report(
             "Sample QC": result["sample_qc"],
             "All-zero row report": result.get("all_zero_row_report", pd.DataFrame()),
             "Imputation report": result["imputation_report"],
-            "Non-finite value report": result.get(
-                "nonfinite_value_report", pd.DataFrame()
-            ),
+            "Non-finite value report": result.get("nonfinite_value_report", pd.DataFrame()),
             "Metadata alias report": result["metadata_alias_report"],
             "Dropped index column report": result["dropped_index_column_report"],
             "Retained feature families": result["feature_family_summary"],
             "Column role report": result["column_role_report"],
-            "Final matrix validation": result.get(
-                "final_matrix_validation", pd.DataFrame()
-            ),
+            "Final matrix validation": result.get("final_matrix_validation", pd.DataFrame()),
             "Preprocessing decisions": result["preprocessing_decision_log"],
             "Preprocessing config": result["preprocessing_config"],
             "Reference control QC before normalisation": result.get(
                 "reference_control_qc_before_normalisation", pd.DataFrame()
             ),
-            "Reference normalisation report": result[
-                "reference_normalisation_report"
-            ].head(2000),
+            "Reference normalisation report": result["reference_normalisation_report"].head(2000),
             "Batch centering report": result["batch_centering_report"].head(2000),
-            "Batch correction report": result.get(
-                "batch_correction_report", pd.DataFrame()
-            ).head(2000),
-            "Batch confounding report": result.get(
-                "batch_confounding_report", pd.DataFrame()
+            "Batch correction report": (
+                result.get("batch_correction_report", pd.DataFrame()).head(2000)
             ),
+            "Batch confounding report": result.get("batch_confounding_report", pd.DataFrame()),
             "Before/after replicate summary": result.get(
                 "before_after_replicate_summary", pd.DataFrame()
             ),
@@ -647,17 +635,13 @@ def _write_html_report(
 def main() -> None:
     """Run the command-line entry point.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
     """
     args = build_parser().parse_args()
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    logger = configure_logging(
-        log_file=output_dir / "preprocess.log", log_level=args.log_level
-    )
+    logger = configure_logging(log_file=output_dir / "preprocess.log", log_level=args.log_level)
     if args.input_dir:
         logger.info(
             "Building profiles from input directory before preprocessing: %s",
@@ -690,18 +674,14 @@ def main() -> None:
         data_frame = read_table(path=args.input_table, logger=logger)
     metadata_columns = parse_column_list(value=args.metadata_columns)
     feature_columns = parse_column_list(value=args.feature_columns)
-    additional_metadata_columns = parse_column_list(
-        value=args.additional_metadata_columns
-    )
+    additional_metadata_columns = parse_column_list(value=args.additional_metadata_columns)
     imputation_group_columns = parse_column_list(value=args.imputation_group_columns)
     reference_values = parse_column_list(value=args.reference_values)
     reference_group_columns = parse_column_list(value=args.reference_group_columns)
     batch_centering_columns = parse_column_list(value=args.batch_centering_columns)
     batch_protect_columns = parse_column_list(value=args.batch_protect_columns)
     replicate_group_columns = parse_column_list(value=args.replicate_group_columns)
-    replicate_excluded_group_values = parse_column_list(
-        value=args.replicate_excluded_group_values
-    )
+    replicate_excluded_group_values = parse_column_list(value=args.replicate_excluded_group_values)
     batch_report_columns = parse_column_list(value=args.batch_report_columns)
     protected_features = _load_protected_features(
         inline_features=args.protected_features,
@@ -771,9 +751,7 @@ def main() -> None:
             else args.reference_normalised_value_clip
         ),
         numerical_warning_abs_value=args.numerical_warning_abs_value,
-        numerical_warning_profile_norm_ratio=(
-            args.numerical_warning_profile_norm_ratio
-        ),
+        numerical_warning_profile_norm_ratio=(args.numerical_warning_profile_norm_ratio),
         batch_centering_method=args.batch_centering_method,
         batch_centering_columns=batch_centering_columns,
         batch_correction_method=args.batch_correction_method,
@@ -793,9 +771,7 @@ def main() -> None:
     _write_result_tables(result=result, output_dir=output_dir, logger=logger)
     plot_paths: List[Path] = []
     if not args.disable_plots:
-        plot_paths = _make_preprocessing_plots(
-            result=result, output_dir=output_dir, logger=logger
-        )
+        plot_paths = _make_preprocessing_plots(result=result, output_dir=output_dir, logger=logger)
     if not args.disable_html_report:
         report_path = _write_html_report(
             result=result, output_dir=output_dir, plot_paths=plot_paths, logger=logger

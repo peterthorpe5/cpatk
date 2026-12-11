@@ -20,3 +20,8 @@ htmlcov/
 # Scheduler output
 slurm-*.out
 slurm-*.err
+
+# Local experiments and machine-readable test evidence
+runs/
+.coverage.*
+coverage.json

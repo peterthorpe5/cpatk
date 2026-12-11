@@ -17,10 +17,9 @@ from cpatk.synthetic_latent import (
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line argument parser.
 
-    Returns
-    -------
-    argparse.ArgumentParser
-        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    Returns:
+        Argument parser configured with the command-line options, defaults, validation rules, and
+        help text for this command.
     """
     parser = argparse.ArgumentParser(
         description=(
@@ -37,7 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
         default="standard",
         help=(
             "Benchmark size. quick uses the four core scenarios and one seed; "
-            "standard keeps the v0.2.30-style core scenarios; comprehensive "
+            "standard uses the core scenarios and comprehensive "
             "uses the expanded stress grid and repeated seeds."
         ),
     )
@@ -46,8 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
         default="",
         help=(
             "Optional comma-separated scenarios to run. If empty, scenarios are "
-            "chosen from --benchmark_mode. Known values: "
-            + ",".join(sorted(SCENARIO_PRESETS))
+            "chosen from --benchmark_mode. Known values: " + ",".join(sorted(SCENARIO_PRESETS))
         ),
     )
     parser.add_argument(
@@ -107,14 +105,10 @@ def build_parser() -> argparse.ArgumentParser:
 def parse_csv_strings(*, value: str) -> list[str]:
     """Parse comma-separated strings.
 
-    Parameters
-    ----------
-    value : str
-        Input value to validate, normalise, or transform.
+    Args:
+        value: Input value to validate, normalise, or transform.
 
-    Returns
-    -------
-    list[str]
+    Returns:
         List containing the generated values in deterministic order.
     """
     return [item.strip() for item in str(value or "").split(",") if item.strip()]
@@ -123,14 +117,10 @@ def parse_csv_strings(*, value: str) -> list[str]:
 def parse_csv_ints(*, value: str) -> list[int]:
     """Parse comma-separated integers.
 
-    Parameters
-    ----------
-    value : str
-        Input value to validate, normalise, or transform.
+    Args:
+        value: Input value to validate, normalise, or transform.
 
-    Returns
-    -------
-    list[int]
+    Returns:
         List containing the generated values in deterministic order.
     """
     return [int(item) for item in parse_csv_strings(value=value)]
@@ -139,9 +129,7 @@ def parse_csv_ints(*, value: str) -> list[int]:
 def main() -> None:
     """Run the command-line entry point.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
     """
     args = build_parser().parse_args()

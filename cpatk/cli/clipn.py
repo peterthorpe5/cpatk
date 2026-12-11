@@ -26,18 +26,13 @@ def parse_native_ignore_values(
 ) -> list[str]:
     """Parse labels to exclude from native contrastive supervision.
 
-    Parameters
-    ----------
-    inline_values : str | None
-        Comma-separated values supplied directly on the command line.
-    file_path : str | None
-        Path to the file containing the requested input records.
-    train_on_all : bool
-        Whether all profiles are used for fitting without a held-out validation split.
+    Args:
+        inline_values: Comma-separated values supplied directly on the command line.
+        file_path: Path to the file containing the requested input records.
+        train_on_all: Whether all profiles are used for fitting without a held-out validation
+            split.
 
-    Returns
-    -------
-    list[str]
+    Returns:
         List containing the generated values in deterministic order.
     """
     if train_on_all:
@@ -59,20 +54,15 @@ def parse_native_ignore_values(
     return parsed
 
 
-def build_parser(
-    *, default_backend: str = "cpatk_contrastive"
-) -> argparse.ArgumentParser:
+def build_parser(*, default_backend: str = "cpatk_contrastive") -> argparse.ArgumentParser:
     """Build the command-line argument parser.
 
-    Parameters
-    ----------
-    default_backend : str
-        Backend selected when the caller does not explicitly request one.
+    Args:
+        default_backend: Backend selected when the caller does not explicitly request one.
 
-    Returns
-    -------
-    argparse.ArgumentParser
-        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    Returns:
+        Argument parser configured with the command-line options, defaults, validation rules, and
+        help text for this command.
     """
     parser = argparse.ArgumentParser(
         description=(
@@ -107,7 +97,10 @@ def build_parser(
     parser.add_argument(
         "--backend_module",
         default=default_backend,
-        help="Latent backend module. cpatk_contrastive is the CPATK-native default. Use clipn only for the published external implementation.",
+        help=(
+            "Latent backend module. cpatk_contrastive is the CPATK-native default. Use clipn only"
+            " for the published external implementation."
+        ),
     )
     parser.add_argument("--model_class", default=None)
     parser.add_argument("--fit_method", default="fit")
@@ -136,7 +129,11 @@ def build_parser(
         "--clipn_early_stopping",
         dest="clipn_early_stopping",
         action="store_true",
-        help="Train in chunks and stop when reported training loss has plateaued. This monitors training loss, not validation loss, because common CLIPn backends do not expose a validation callback.",
+        help=(
+            "Train in chunks and stop when reported training loss has plateaued. This monitors"
+            " training loss, not validation loss, because common CLIPn backends do not expose a"
+            " validation callback."
+        ),
     )
     parser.add_argument(
         "--patience",
@@ -144,7 +141,10 @@ def build_parser(
         dest="clipn_patience",
         type=int,
         default=20,
-        help="Reported loss rows without improvement before stopping when --clipn_early_stopping is enabled.",
+        help=(
+            "Reported loss rows without improvement before stopping when --clipn_early_stopping is"
+            " enabled."
+        ),
     )
     parser.add_argument(
         "--min_delta",
@@ -168,12 +168,18 @@ def build_parser(
         dest="clipn_validation_fraction",
         type=float,
         default=0.15,
-        help="Validation fraction for native contrastive learning; retained as provenance for external CLIPn.",
+        help=(
+            "Validation fraction for native contrastive learning; retained as provenance for"
+            " external CLIPn."
+        ),
     )
     parser.add_argument(
         "--native_positive_column",
         default=None,
-        help="Positive-pair column for --backend_module cpatk_contrastive. Defaults to --id_column, usually cpd_id.",
+        help=(
+            "Positive-pair column for --backend_module cpatk_contrastive. Defaults to --id_column,"
+            " usually cpd_id."
+        ),
     )
     parser.add_argument(
         "--native_hidden_dims",
@@ -200,7 +206,10 @@ def build_parser(
         "--native_steps_per_epoch",
         type=int,
         default=0,
-        help="Sampled training mini-batches per epoch for cpatk_contrastive. Use 0 for automatic sizing from training rows and batch size.",
+        help=(
+            "Sampled training mini-batches per epoch for cpatk_contrastive. Use 0 for automatic"
+            " sizing from training rows and batch size."
+        ),
     )
     parser.add_argument(
         "--native_device",
@@ -216,7 +225,10 @@ def build_parser(
                 os.environ.get("THREADS", os.environ.get("NSLOTS", "1")),
             )
         ),
-        help="Thread count for supported CPU/native-library operations. GPU training still uses the selected CUDA device.",
+        help=(
+            "Thread count for supported CPU/native-library operations. GPU training still uses the"
+            " selected CUDA device."
+        ),
     )
     parser.add_argument("--native_encode_chunk_size", type=int, default=32768)
     parser.add_argument(
@@ -240,7 +252,10 @@ def build_parser(
         "--native_gaussian_noise_std",
         type=float,
         default=0.0,
-        help="Optional training-only Gaussian jitter after preprocessing. Default 0 disables augmentation.",
+        help=(
+            "Optional training-only Gaussian jitter after preprocessing. Default 0 disables"
+            " augmentation."
+        ),
     )
     parser.add_argument(
         "--disable_native_domain_aware_validation",
@@ -267,21 +282,28 @@ def build_parser(
     parser.add_argument(
         "--native_train_on_all_positive_values",
         action="store_true",
-        help="Disable the native ignore-positive-values filter and train on every repeated positive label.",
+        help=(
+            "Disable the native ignore-positive-values filter and train on every repeated positive"
+            " label."
+        ),
     )
     parser.add_argument(
         "--run_compound_holdout_validation",
         action="store_true",
         help=(
-            "Run repeated CPATK-native contrastive validation where whole compounds/positive groups "
-            "are excluded from training, then encoded and evaluated for held-out replicate cohesion. "
-            "This is stricter than ordinary row-level validation and only applies to cpatk_contrastive."
+            "Run repeated CPATK-native contrastive validation where whole compounds/positive groups"
+            " are excluded from training, then encoded and evaluated for held-out replicate"
+            " cohesion. This is stricter than ordinary row-level validation and only applies to"
+            " cpatk_contrastive."
         ),
     )
     parser.add_argument(
         "--compound_holdout_column",
         default=None,
-        help="Positive/group column to hold out. Defaults to --native_positive_column or --id_column.",
+        help=(
+            "Positive/group column to hold out. Defaults to --native_positive_column or"
+            " --id_column."
+        ),
     )
     parser.add_argument("--compound_holdout_fraction", type=float, default=0.20)
     parser.add_argument("--compound_holdout_repeats", type=int, default=5)
@@ -290,13 +312,18 @@ def build_parser(
         "--compound_holdout_min_profiles",
         type=int,
         default=4,
-        help="Minimum profiles required for a compound/group to be eligible for whole-group holdout.",
+        help=(
+            "Minimum profiles required for a compound/group to be eligible for whole-group holdout."
+        ),
     )
     parser.add_argument(
         "--compound_holdout_max_profiles_per_group",
         type=int,
         default=250,
-        help="Exclude very large groups from holdout selection so controls cannot dominate a repeat. Use 0 to disable.",
+        help=(
+            "Exclude very large groups from holdout selection so controls cannot dominate a repeat."
+            " Use 0 to disable."
+        ),
     )
     parser.add_argument(
         "--compound_holdout_excluded_values",
@@ -392,7 +419,10 @@ def build_parser(
         "--clipn_zero_epsilon",
         type=float,
         default=1e-8,
-        help="Deprecated compatibility argument retained for old scripts; CPATK does not epsilon-replace zeros.",
+        help=(
+            "Deprecated compatibility argument retained for old scripts; CPATK does not"
+            " epsilon-replace zeros."
+        ),
     )
     parser.add_argument(
         "--keep_all_zero_rows",
@@ -411,21 +441,15 @@ def build_parser(
 def parse_named_datasets(*, values: list[str]) -> dict[str, Path]:
     """Parse name=path dataset arguments.
 
-    Parameters
-    ----------
-    values : list[str]
-        Input values to transform, compare, or encode.
+    Args:
+        values: Input values to transform, compare, or encode.
 
-    Returns
-    -------
-    dict[str, Path]
+    Returns:
         Mapping from each dataset label to its input profile-table path.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     datasets = {}
     for value in values:
@@ -439,18 +463,13 @@ def parse_named_datasets(*, values: list[str]) -> dict[str, Path]:
 def _dataset_paths_from_args(args: argparse.Namespace, logger) -> dict[str, Path]:
     """Resolve dataset paths from CLI arguments.
 
-    Parameters
-    ----------
-    args : argparse.Namespace
-        Additional positional arguments forwarded to the wrapped callable.
-    logger : object
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        args: Additional positional arguments forwarded to the wrapped callable.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    dict[str, Path]
-        Resolved dataset-to-path mapping assembled from repeated CLI arguments or a dataset manifest.
+    Returns:
+        Resolved dataset-to-path mapping assembled from repeated CLI arguments or a dataset
+        manifest.
     """
     if args.datasets_csv:
         manifest = read_datasets_manifest(path=args.datasets_csv, logger=logger)
@@ -469,14 +488,10 @@ def _dataset_paths_from_args(args: argparse.Namespace, logger) -> dict[str, Path
 def parse_int_list(*, value: str) -> list[int]:
     """Parse a comma-separated integer list.
 
-    Parameters
-    ----------
-    value : str
-        Input value to validate, normalise, or transform.
+    Args:
+        value: Input value to validate, normalise, or transform.
 
-    Returns
-    -------
-    list[int]
+    Returns:
         List containing the generated values in deterministic order.
     """
     output = []
@@ -488,29 +503,19 @@ def parse_int_list(*, value: str) -> list[int]:
     return output
 
 
-def main(
-    *, default_backend: str = "cpatk_contrastive", command_name: str = "cpatk-latent"
-) -> None:
+def main(*, default_backend: str = "cpatk_contrastive", command_name: str = "cpatk-latent") -> None:
     """Run the shared latent-learning command-line entry point.
 
-    Parameters
-    ----------
-    default_backend : str
-        Backend selected when the caller does not explicitly request one.
-    command_name : str
-        Command name displayed in parser help and log messages.
+    Args:
+        default_backend: Backend selected when the caller does not explicitly request one.
+        command_name: Command name displayed in parser help and log messages.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     args = build_parser(default_backend=default_backend).parse_args()
     output_dir = Path(args.output_dir)
@@ -528,9 +533,7 @@ def main(
     logger.info("Starting CPATK latent embedding workflow via %s", command_name)
     logger.info("Arguments: %s", vars(args))
     dataset_paths = _dataset_paths_from_args(args, logger)
-    datasets, alias_report = load_latent_datasets(
-        dataset_paths=dataset_paths, logger=logger
-    )
+    datasets, alias_report = load_latent_datasets(dataset_paths=dataset_paths, logger=logger)
     split_report = None
     if len(datasets) == 1 and args.split_single_dataset_by_column:
         original_name = next(iter(datasets))
@@ -539,9 +542,7 @@ def main(
             "split_b",
         ]
         if len(split_names) != 2:
-            raise ValueError(
-                "--single_dataset_split_names must provide exactly two names."
-            )
+            raise ValueError("--single_dataset_split_names must provide exactly two names.")
         datasets, split_report = split_single_dataset_by_group(
             data_frame=datasets[original_name],
             group_column=args.split_single_dataset_by_column,
@@ -555,9 +556,7 @@ def main(
             args.split_single_dataset_by_column,
         )
     if not alias_report.empty:
-        alias_report.to_csv(
-            output_dir / "latent_metadata_alias_report.tsv", sep="\t", index=False
-        )
+        alias_report.to_csv(output_dir / "latent_metadata_alias_report.tsv", sep="\t", index=False)
     if split_report is not None:
         split_report.to_csv(
             output_dir / "latent_single_dataset_split_report.tsv", sep="\t", index=False
@@ -613,14 +612,10 @@ def main(
         native_encode_chunk_size=args.native_encode_chunk_size,
         native_learning_rate=args.native_learning_rate,
         native_domain_column=args.native_domain_column,
-        native_cross_domain_positive_fraction=(
-            args.native_cross_domain_positive_fraction
-        ),
+        native_cross_domain_positive_fraction=(args.native_cross_domain_positive_fraction),
         native_feature_dropout_fraction=args.native_feature_dropout_fraction,
         native_gaussian_noise_std=args.native_gaussian_noise_std,
-        native_domain_aware_validation=(
-            not args.disable_native_domain_aware_validation
-        ),
+        native_domain_aware_validation=(not args.disable_native_domain_aware_validation),
         run_compound_holdout_validation=args.run_compound_holdout_validation,
         native_ignore_positive_values=parse_native_ignore_values(
             inline_values=args.native_ignore_positive_values,

@@ -6,9 +6,7 @@ from cpatk.cli.clipn import main as _shared_main
 def main() -> None:
     """Run CPATK latent learning with the native backend by default.
 
-    Returns
-    -------
-    None
+    Returns:
         Results are written to the requested output directory.
     """
     _shared_main(

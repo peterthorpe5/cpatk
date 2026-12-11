@@ -36,14 +36,11 @@ from cpatk.visualisation import draw_clustered_heatmap
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line argument parser.
 
-    Returns
-    -------
-    argparse.ArgumentParser
-        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    Returns:
+        Argument parser configured with the command-line options, defaults, validation rules, and
+        help text for this command.
     """
-    parser = argparse.ArgumentParser(
-        description="Run non-AI classical Cell Painting analysis."
-    )
+    parser = argparse.ArgumentParser(description="Run non-AI classical Cell Painting analysis.")
     parser.add_argument("--input_table", required=True)
     parser.add_argument("--output_dir", required=True)
     parser.add_argument("--metadata_columns", default=None)
@@ -63,9 +60,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--pca_dominance_warning_threshold", type=float, default=0.90)
     parser.add_argument("--numerical_warning_abs_value", type=float, default=100.0)
-    parser.add_argument(
-        "--numerical_warning_profile_norm_ratio", type=float, default=100.0
-    )
+    parser.add_argument("--numerical_warning_profile_norm_ratio", type=float, default=100.0)
     parser.add_argument("--log_level", default="INFO")
     return parser
 
@@ -73,17 +68,13 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     """Run the command-line entry point.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
     """
     args = build_parser().parse_args()
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    logger = configure_logging(
-        log_file=output_dir / "classical.log", log_level=args.log_level
-    )
+    logger = configure_logging(log_file=output_dir / "classical.log", log_level=args.log_level)
     threads = configure_threading(n_threads=args.threads, logger=logger)
     data_frame = read_table(path=args.input_table, logger=logger)
     metadata, features, _, _ = split_metadata_and_features(
@@ -125,13 +116,9 @@ def main() -> None:
         clusters=kmeans["cluster"],
         group_columns=parse_column_list(value=args.cluster_group_columns),
     )
-    silhouette = calculate_silhouette_summary(
-        features=features, clusters=kmeans["cluster"]
-    )
+    silhouette = calculate_silhouette_summary(features=features, clusters=kmeans["cluster"])
 
-    write_table(
-        data_frame=pca_scores, path=output_dir / "pca_scores.tsv", logger=logger
-    )
+    write_table(data_frame=pca_scores, path=output_dir / "pca_scores.tsv", logger=logger)
     write_table(
         data_frame=pca_variance,
         path=output_dir / "pca_explained_variance.tsv",
@@ -154,20 +141,14 @@ def main() -> None:
         index=True,
         logger=logger,
     )
-    write_table(
-        data_frame=neighbours, path=output_dir / "nearest_neighbours.tsv", logger=logger
-    )
-    write_table(
-        data_frame=kmeans, path=output_dir / "kmeans_clusters.tsv", logger=logger
-    )
+    write_table(data_frame=neighbours, path=output_dir / "nearest_neighbours.tsv", logger=logger)
+    write_table(data_frame=kmeans, path=output_dir / "kmeans_clusters.tsv", logger=logger)
     write_table(
         data_frame=agglomerative,
         path=output_dir / "agglomerative_clusters.tsv",
         logger=logger,
     )
-    write_table(
-        data_frame=dbscan, path=output_dir / "dbscan_clusters.tsv", logger=logger
-    )
+    write_table(data_frame=dbscan, path=output_dir / "dbscan_clusters.tsv", logger=logger)
     write_table(
         data_frame=cluster_summary,
         path=output_dir / "cluster_summary.tsv",
@@ -237,9 +218,7 @@ def main() -> None:
     )
     if args.run_tsne:
         tsne = run_tsne(features=features)
-        write_table(
-            data_frame=tsne, path=output_dir / "tsne_embedding.tsv", logger=logger
-        )
+        write_table(data_frame=tsne, path=output_dir / "tsne_embedding.tsv", logger=logger)
         plot_embedding(
             embedding=tsne,
             metadata=metadata,
@@ -293,8 +272,7 @@ def main() -> None:
                 )
                 clustered, row_order, col_order, _ = draw_clustered_heatmap(
                     matrix=compound_distances,
-                    output_path_base=output_dir
-                    / "compound_pairwise_distance_heatmap_clustered",
+                    output_path_base=output_dir / "compound_pairwise_distance_heatmap_clustered",
                     title="Compound-level pairwise distances, hierarchically clustered",
                     cluster_rows=True,
                     cluster_columns=True,
@@ -305,21 +283,18 @@ def main() -> None:
                 )
                 write_table(
                     data_frame=clustered,
-                    path=output_dir
-                    / "compound_pairwise_distance_heatmap_clustered_matrix.tsv",
+                    path=output_dir / "compound_pairwise_distance_heatmap_clustered_matrix.tsv",
                     index=True,
                     logger=logger,
                 )
                 write_table(
                     data_frame=row_order,
-                    path=output_dir
-                    / "compound_pairwise_distance_heatmap_row_order.tsv",
+                    path=output_dir / "compound_pairwise_distance_heatmap_row_order.tsv",
                     logger=logger,
                 )
                 write_table(
                     data_frame=col_order,
-                    path=output_dir
-                    / "compound_pairwise_distance_heatmap_column_order.tsv",
+                    path=output_dir / "compound_pairwise_distance_heatmap_column_order.tsv",
                     logger=logger,
                 )
         except Exception as exc:
@@ -351,9 +326,7 @@ def main() -> None:
         ),
     ]:
         if optional_path.exists():
-            summary_tables[optional_name] = read_table(
-                path=optional_path, logger=logger
-            )
+            summary_tables[optional_name] = read_table(path=optional_path, logger=logger)
             table_paths[optional_name] = optional_path
     plot_paths = sorted(output_dir.glob("*.svg")) + sorted(output_dir.glob("*.html"))
     make_html_report(
@@ -363,20 +336,25 @@ def main() -> None:
         table_paths=table_paths,
         plot_paths=plot_paths,
         narrative=(
-            "Classical CPATK analysis generated PCA, interactive PCA/embedding output, "
-            "nearest-neighbour tables, clustering summaries and compound-level distance heatmaps. "
-            "Use this as the main non-AI sanity check before interpreting MOA, SHAP or CLIPn outputs."
+            "Classical CPATK analysis generated PCA, interactive PCA/embedding output,"
+            " nearest-neighbour tables, clustering summaries and compound-level distance heatmaps."
+            " Use this as the main non-AI sanity check before interpreting MOA, SHAP or CLIPn"
+            " outputs."
         ),
         methods_text=default_methods_text(),
         warnings=[
-            "Classical plots are descriptive QC/interpretation tools; they do not prove mechanism on their own.",
-            "Compound-level heatmaps are based on median aggregated profiles when an ID column is available.",
+            (
+                "Classical plots are descriptive QC/interpretation tools; they do not prove"
+                " mechanism on their own."
+            ),
+            (
+                "Compound-level heatmaps are based on median aggregated profiles when an ID column"
+                " is available."
+            ),
             *pca_warnings.loc[pca_warnings["severity"].eq("warning"), "message"]
             .astype(str)
             .tolist(),
-            *matrix_diagnostics.loc[
-                matrix_diagnostics["status"].eq("warning"), "message"
-            ]
+            *matrix_diagnostics.loc[matrix_diagnostics["status"].eq("warning"), "message"]
             .astype(str)
             .tolist(),
         ],

@@ -5,23 +5,19 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from cpatk.io import read_table
 from cpatk.logging_utils import configure_logging
 from cpatk.reporting import make_html_report
 from cpatk.visualisation import run_visualisation_workflow
-from cpatk.io import read_table
 
 
 def _parse_csv(value: str | None) -> list[str]:
     """Parse a comma-separated CLI value.
 
-    Parameters
-    ----------
-    value : str | None
-        Input value to validate, normalise, or transform.
+    Args:
+        value: Input value to validate, normalise, or transform.
 
-    Returns
-    -------
-    list[str]
+    Returns:
         List containing the generated values in deterministic order.
     """
     if value is None or value.strip() == "":
@@ -32,10 +28,9 @@ def _parse_csv(value: str | None) -> list[str]:
 def build_parser() -> argparse.ArgumentParser:
     """Build CLI parser.
 
-    Returns
-    -------
-    argparse.ArgumentParser
-        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    Returns:
+        Argument parser configured with the command-line options, defaults, validation rules, and
+        help text for this command.
     """
     parser = argparse.ArgumentParser(
         description="Create PCA/UMAP/heatmap/topology visualisations from CPATK tables."
@@ -48,9 +43,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--latent_prefix", default=None)
     parser.add_argument("--digit_named_latents", action="store_true")
     parser.add_argument("--aggregate_by_id", action="store_true")
-    parser.add_argument(
-        "--aggregate_method", choices=["median", "mean"], default="median"
-    )
+    parser.add_argument("--aggregate_method", choices=["median", "mean"], default="median")
     parser.add_argument("--no_pca", action="store_true")
     parser.add_argument("--no_umap", action="store_true")
     parser.add_argument("--phate", action="store_true")
@@ -64,17 +57,13 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     """Run visualisation CLI.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
     """
     args = build_parser().parse_args()
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    logger = configure_logging(
-        log_file=output_dir / "visualise.log", log_level=args.log_level
-    )
+    logger = configure_logging(log_file=output_dir / "visualise.log", log_level=args.log_level)
     run_visualisation_workflow(
         input_table=Path(args.input_table),
         output_dir=output_dir,
@@ -110,7 +99,9 @@ def main() -> None:
         output_path=output_dir / "visualisation_report.html",
         summary_tables=tables,
         plot_paths=plot_paths,
-        narrative="PCA, optional UMAP/PHATE, latent norms, heatmaps and topology plots were generated.",
+        narrative=(
+            "PCA, optional UMAP/PHATE, latent norms, heatmaps and topology plots were generated."
+        ),
     )
     logger.info("Visualisation workflow complete: %s", output_dir)
 

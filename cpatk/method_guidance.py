@@ -34,21 +34,14 @@ _REQUIRED_COLUMNS = [
 def load_ml_nn_method_guide() -> pd.DataFrame:
     """Load the bundled ML/NN method guide as a data frame.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         One row per method with plain-language interpretation guidance.
 
-
-    Raises
-    ------
-    ValueError
-        If the bundled guide is missing required columns.
+    Raises:
+        ValueError: If the bundled guide is missing required columns.
     """
     with (
-        resources.files(RESOURCE_PACKAGE)
-        .joinpath(GUIDE_TSV)
-        .open("r", encoding="utf-8") as handle
+        resources.files(RESOURCE_PACKAGE).joinpath(GUIDE_TSV).open("r", encoding="utf-8") as handle
     ):
         guide = pd.read_csv(handle, sep="\t")
     missing = [column for column in _REQUIRED_COLUMNS if column not in guide.columns]
@@ -60,10 +53,9 @@ def load_ml_nn_method_guide() -> pd.DataFrame:
 def read_ml_nn_method_guide_markdown() -> str:
     """Return the bundled ML/NN method guide markdown text.
 
-    Returns
-    -------
-    str
-        Bundled Markdown text explaining supported machine-learning and neural-network methods and their limitations.
+    Returns:
+        Bundled Markdown text explaining supported machine-learning and neural-network methods and
+        their limitations.
     """
     with (
         resources.files(RESOURCE_PACKAGE)
@@ -76,14 +68,10 @@ def read_ml_nn_method_guide_markdown() -> str:
 def export_ml_nn_method_guide(*, output_dir: Path) -> tuple[Path, Path]:
     """Write the bundled method guide to a results directory.
 
-    Parameters
-    ----------
-    output_dir : Path
-        Directory where the guide copies should be written.
+    Args:
+        output_dir: Directory where the guide copies should be written.
 
-    Returns
-    -------
-    tuple[Path, Path]
+    Returns:
         Paths to the written TSV and Markdown files.
     """
     output_dir = Path(output_dir)
@@ -99,15 +87,12 @@ def export_ml_nn_method_guide(*, output_dir: Path) -> tuple[Path, Path]:
 def ml_nn_method_guide_html(*, max_methods: Optional[int] = None) -> str:
     """Render the bundled ML/NN method guide as an HTML report section.
 
-    Parameters
-    ----------
-    max_methods : Optional[int]
-        Maximum number of method-guide entries rendered in the compact report section.
+    Args:
+        max_methods: Maximum number of method-guide entries rendered in the compact report section.
 
-    Returns
-    -------
-    str
-        HTML rendering of the bundled ML/NN method guide, truncated to the requested number of method entries.
+    Returns:
+        HTML rendering of the bundled ML/NN method guide, truncated to the requested number of
+        method entries.
     """
     guide = load_ml_nn_method_guide()
     if max_methods is not None:
@@ -126,12 +111,11 @@ def ml_nn_method_guide_html(*, max_methods: Optional[int] = None) -> str:
             "</tr>"
         )
     return (
-        "<section class='guide'><h2>ML and nearest-neighbour method guide</h2>"
-        "<p>This guide is bundled with CPATK and is included in reports to help users decide which "
-        "analysis layer is appropriate for their data. It is deliberately cautious: no single ML, "
-        "nearest-neighbour or latent-space result should override metadata, replicate QC and batch QC.</p>"
-        "<table><thead><tr>"
-        "<th>Method</th><th>Group</th><th>What it does</th><th>Best use case</th>"
-        "<th>What the results mean</th><th>When not to use</th><th>Main caveats</th>"
-        "</tr></thead><tbody>" + "".join(rows) + "</tbody></table></section>"
+        "<section class='guide'><h2>ML and nearest-neighbour method guide</h2><p>This guide is"
+        " bundled with CPATK and is included in reports to help users decide which analysis layer"
+        " is appropriate for their data. It is deliberately cautious: no single ML,"
+        " nearest-neighbour or latent-space result should override metadata, replicate QC and batch"
+        " QC.</p><table><thead><tr><th>Method</th><th>Group</th><th>What it does</th><th>Best use"
+        " case</th><th>What the results mean</th><th>When not to use</th><th>Main"
+        " caveats</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table></section>"
     )

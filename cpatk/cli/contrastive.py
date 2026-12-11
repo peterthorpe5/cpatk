@@ -6,12 +6,10 @@ from cpatk.cli.clipn import main as _shared_main
 def main() -> None:
     """Run the CPATK-native contrastive-learning workflow.
 
-    The command selects ``cpatk_contrastive`` as the backend and writes
-    results using the ``contrastive_learning`` namespace.
+    The command selects ``cpatk_contrastive`` as the backend and writes results using the
+    ``contrastive_learning`` namespace.
 
-    Returns
-    -------
-    None
+    Returns:
         Results are written to the requested output directory.
     """
     _shared_main(

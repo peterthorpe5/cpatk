@@ -25,16 +25,16 @@ from cpatk.metadata import (
     normalise_column_names,
     standardise_metadata_aliases,
 )
-from cpatk.reproducibility import (
-    calculate_replicate_correlations,
-    calculate_replicate_group_audit,
-    summarise_replicate_correlations,
-)
 from cpatk.qc import (
     calculate_feature_qc,
     calculate_sample_qc,
     flag_samples_by_qc,
     select_features_by_qc,
+)
+from cpatk.reproducibility import (
+    calculate_replicate_correlations,
+    calculate_replicate_group_audit,
+    summarise_replicate_correlations,
 )
 
 
@@ -51,36 +51,28 @@ def validate_preprocessing_parameters(
 ) -> None:
     """Validate preprocessing thresholds before expensive work begins.
 
-    Parameters
-    ----------
-    max_feature_missing_fraction : float
-        Maximum missing-value fraction permitted for a feature before removal.
-    max_sample_missing_fraction : float
-        Maximum missing-value fraction permitted for a profile before removal.
-    max_absolute_correlation : float
-        Absolute correlation threshold above which one feature from a redundant pair is removed.
-    min_unique_values : int
-        Minimum number of distinct non-missing values required to retain a feature.
-    correlation_method : str
-        Correlation coefficient used to identify redundant features.
-    correlation_filter_strategy : str
-        Strategy used to choose which feature is removed from each highly correlated pair.
-    max_zero_fraction : float
-        Maximum zero-value fraction permitted for a feature before removal.
-    all_zero_row_tolerance : float
-        Numerical tolerance used when identifying effectively all-zero rows.
+    Args:
+        max_feature_missing_fraction: Maximum missing-value fraction permitted for a feature before
+            removal.
+        max_sample_missing_fraction: Maximum missing-value fraction permitted for a profile before
+            removal.
+        max_absolute_correlation: Absolute correlation threshold above which one feature from a
+            redundant pair is removed.
+        min_unique_values: Minimum number of distinct non-missing values required to retain a
+            feature.
+        correlation_method: Correlation coefficient used to identify redundant features.
+        correlation_filter_strategy: Strategy used to choose which feature is removed from each
+            highly correlated pair.
+        max_zero_fraction: Maximum zero-value fraction permitted for a feature before removal.
+        all_zero_row_tolerance: Numerical tolerance used when identifying effectively all-zero
+            rows.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if not 0 <= max_feature_missing_fraction <= 1:
         raise ValueError("max_feature_missing_fraction must be between 0 and 1.")
@@ -118,26 +110,19 @@ def replace_nonfinite_with_nan(
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Replace unsafe non-finite or implausibly huge feature values with NaN.
 
-            CellProfiler tables can occasionally contain infinite values after ratios or
-            malformed numeric values such as ``#DIV/0!``. Legacy project scripts also
-            treated extremely large finite values as unsafe, because they usually reflect
-            calculation or export artefacts rather than interpretable morphology. CPATK
-            therefore converts ``inf``, ``-inf`` and finite values whose absolute value
-            exceeds ``max_abs_finite_value`` to missing values before QC and imputation.
+    CellProfiler tables can occasionally contain infinite values after ratios or malformed numeric
+    values such as ``#DIV/0!``. Legacy project scripts also treated extremely large finite values
+    as unsafe, because they usually reflect calculation or export artefacts rather than
+    interpretable morphology. CPATK therefore converts ``inf``, ``-inf`` and finite values whose
+    absolute value exceeds ``max_abs_finite_value`` to missing values before QC and imputation.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
-    max_abs_finite_value : float
-        Largest allowed absolute finite value before a value is treated as invalid.
+    Args:
+        features: Names of feature columns used in the calculation.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
+        max_abs_finite_value: Largest allowed absolute finite value before a value is treated as
+            invalid.
 
-    Returns
-    -------
-    Tuple[pd.DataFrame, pd.DataFrame]
+    Returns:
         Tuple containing, in order, the transformed output, and the audit report.
     """
     output = features.copy()
@@ -183,39 +168,27 @@ def calculate_all_zero_row_report(
 ) -> pd.DataFrame:
     """Identify rows with no non-zero observed feature values.
 
-            This QC step is intentionally applied after all CellProfiler output tables
-            have been merged into a single feature matrix and after feature columns have
-            been selected.  A row is flagged when it has at least one observed feature
-            value and every observed feature value is zero, or within ``tolerance`` of
-            zero.  Missing values do not count as non-zero evidence; rows that are
-            entirely missing are handled separately by the sample/profile missingness
-            filter.
+    This QC step is intentionally applied after all CellProfiler output tables have been merged
+    into a single feature matrix and after feature columns have been selected. A row is flagged
+    when it has at least one observed feature value and every observed feature value is zero, or
+    within ``tolerance`` of zero. Missing values do not count as non-zero evidence; rows that are
+    entirely missing are handled separately by the sample/profile missingness filter.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Numeric feature matrix after feature-level QC selection.
-    metadata : Optional[pd.DataFrame]
-        Optional metadata table aligned to ``features``. A small set of
-        useful metadata columns is copied into the report for auditability.
-    tolerance : float
-        Absolute tolerance used when deciding whether a value is zero.
-    metadata_preview_columns : Optional[Sequence[str]]
-        Optional metadata columns to include in the report. If omitted,
-        common metadata identifiers such as plate, well, compound and batch
-        are used when available.
+    Args:
+        features: Numeric feature matrix after feature-level QC selection.
+        metadata: Optional metadata table aligned to ``features``. A small set of useful metadata
+            columns is copied into the report for auditability.
+        tolerance: Absolute tolerance used when deciding whether a value is zero.
+        metadata_preview_columns: Optional metadata columns to include in the report. If omitted,
+            common metadata identifiers such as plate, well, compound and batch are used when
+            available.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         One row per input profile with zero-row counts and flags.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if tolerance < 0:
         raise ValueError("tolerance must be non-negative.")
@@ -263,26 +236,18 @@ def add_missingness_indicators(
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Create binary missingness-indicator features.
 
-            Missingness indicators can be useful when missingness itself carries
-            information, but they should not be added blindly to extremely sparse data.
-            The number of indicators is therefore capped and every added indicator is
-            reported.
+    Missingness indicators can be useful when missingness itself carries information, but they
+    should not be added blindly to extremely sparse data. The number of indicators is therefore
+    capped and every added indicator is reported.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    max_indicators : int
-        Maximum number of missingness-indicator features to create.
-    minimum_missing_fraction : float
-        Minimum missing-value fraction required before an indicator feature is created.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        features: Names of feature columns used in the calculation.
+        max_indicators: Maximum number of missingness-indicator features to create.
+        minimum_missing_fraction: Minimum missing-value fraction required before an indicator
+            feature is created.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    Tuple[pd.DataFrame, pd.DataFrame]
+    Returns:
         Tuple containing, in order, the indicators, and the data frame built from the record table.
     """
     records = []
@@ -292,9 +257,7 @@ def add_missingness_indicators(
     eligible = eligible.head(max_indicators)
     for feature, missing_fraction in eligible.items():
         indicator_name = f"MissingIndicator__{feature}"
-        indicator_columns.append(
-            features[feature].isna().astype(int).rename(indicator_name)
-        )
+        indicator_columns.append(features[feature].isna().astype(int).rename(indicator_name))
         records.append(
             {
                 "source_feature": feature,
@@ -312,23 +275,15 @@ def add_missingness_indicators(
     return indicators, pd.DataFrame.from_records(records)
 
 
-def summarise_imputation(
-    *, before: pd.DataFrame, after: pd.DataFrame, method: str
-) -> pd.DataFrame:
+def summarise_imputation(*, before: pd.DataFrame, after: pd.DataFrame, method: str) -> pd.DataFrame:
     """Summarise missingness before and after imputation.
 
-    Parameters
-    ----------
-    before : pd.DataFrame
-        Values or table measured before the transformation.
-    after : pd.DataFrame
-        Values or table measured after the transformation.
-    method : str
-        Name of the algorithm or transformation to apply.
+    Args:
+        before: Values or table measured before the transformation.
+        after: Values or table measured after the transformation.
+        method: Name of the algorithm or transformation to apply.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Summary table describing missingness before and after imputation.
     """
     records = []
@@ -345,21 +300,29 @@ def summarise_imputation(
                 "n_missing_before": int(before_values.isna().sum()),
                 "missing_fraction_before": float(before_values.isna().mean()),
                 "n_missing_after": int(after_values.isna().sum()),
-                "missing_fraction_after": float(after_values.isna().mean())
-                if len(after_values)
-                else np.nan,
-                "median_before": float(before_values.median(skipna=True))
-                if before_values.notna().any()
-                else np.nan,
-                "median_after": float(after_values.median(skipna=True))
-                if after_values.notna().any()
-                else np.nan,
-                "sd_before": float(before_values.std(skipna=True))
-                if before_values.notna().sum() > 1
-                else np.nan,
-                "sd_after": float(after_values.std(skipna=True))
-                if after_values.notna().sum() > 1
-                else np.nan,
+                "missing_fraction_after": (
+                    float(after_values.isna().mean()) if len(after_values) else np.nan
+                ),
+                "median_before": (
+                    float(before_values.median(skipna=True))
+                    if before_values.notna().any()
+                    else np.nan
+                ),
+                "median_after": (
+                    float(after_values.median(skipna=True))
+                    if after_values.notna().any()
+                    else np.nan
+                ),
+                "sd_before": (
+                    float(before_values.std(skipna=True))
+                    if before_values.notna().sum() > 1
+                    else np.nan
+                ),
+                "sd_after": (
+                    float(after_values.std(skipna=True))
+                    if after_values.notna().sum() > 1
+                    else np.nan
+                ),
             }
         )
     return pd.DataFrame.from_records(records)
@@ -374,29 +337,18 @@ def _groupwise_fill(
 ) -> pd.DataFrame:
     """Fill missing values using group-wise summary statistics.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    metadata : pd.DataFrame
-        Metadata table aligned to the feature matrix rows.
-    group_columns : Sequence[str]
-        Metadata columns that jointly define aggregation or comparison
-        groups.
-    statistic : str
-        Aggregation statistic to apply; supported values are validated by
-        the function.
+    Args:
+        features: Names of feature columns used in the calculation.
+        metadata: Metadata table aligned to the feature matrix rows.
+        group_columns: Metadata columns that jointly define aggregation or comparison groups.
+        statistic: Aggregation statistic to apply; supported values are validated by the function.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Table after filling missing values using group-wise summary statistics.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     valid_groups = [column for column in group_columns if column in metadata.columns]
     if not valid_groups:
@@ -414,9 +366,7 @@ def _groupwise_fill(
             group_values = values.groupby(grouped_metadata).transform("mean")
             global_value = values.mean(skipna=True)
         else:
-            raise ValueError(
-                f"Unsupported group-wise imputation statistic: {statistic}"
-            )
+            raise ValueError(f"Unsupported group-wise imputation statistic: {statistic}")
         output[feature] = values.fillna(group_values).fillna(global_value).fillna(0)
     return output
 
@@ -429,35 +379,24 @@ def _simple_numeric_impute(
 ) -> pd.DataFrame:
     """Impute a numeric matrix with a vectorised pandas operation.
 
-            ``sklearn.impute.SimpleImputer`` is reliable for small and medium matrices,
-            but in very large Cell Painting stress tests the conversion through a dense
-            NumPy array gives poor progress visibility and can be unexpectedly slow on
-            network filesystems.  CPATK therefore uses this explicitly vectorised
-            pandas implementation for median, mean and zero imputation.  It preserves
-            the input index and column order, coerces feature values to numeric, and
-            fills features that are entirely missing with zero as a final safe fallback.
+    ``sklearn.impute.SimpleImputer`` is reliable for small and medium matrices, but in very large
+    Cell Painting stress tests the conversion through a dense NumPy array gives poor progress
+    visibility and can be unexpectedly slow on network filesystems. CPATK therefore uses this
+    explicitly vectorised pandas implementation for median, mean and zero imputation. It preserves
+    the input index and column order, coerces feature values to numeric, and fills features that
+    are entirely missing with zero as a final safe fallback.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    statistic : str
-        Aggregation statistic to apply; supported values are validated by
-        the function.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        features: Names of feature columns used in the calculation.
+        statistic: Aggregation statistic to apply; supported values are validated by the function.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Imputed feature matrix for a numeric matrix with a vectorised pandas operation.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if statistic not in {"median", "mean", "zero"}:
         raise ValueError(f"Unsupported simple imputation statistic: {statistic}")
@@ -480,7 +419,8 @@ def _simple_numeric_impute(
         n_all_missing = int(fill_values.isna().sum())
         if n_all_missing and logger is not None:
             logger.warning(
-                "%s feature columns were entirely missing before imputation; filling those columns with zero.",
+                "%s feature columns were entirely missing before imputation; filling those columns"
+                " with zero.",
                 n_all_missing,
             )
         output = numeric.fillna(fill_values.fillna(0.0))
@@ -505,42 +445,27 @@ def impute_features(
 ) -> pd.DataFrame:
     """Impute missing values in a feature matrix.
 
-            Median imputation is the safest default for Cell Painting profiles because
-            it is robust and does not borrow morphology across treatments.  Since
-            v0.2.34, ordinary median/mean/zero imputation uses a vectorised pandas path
-            with explicit progress logging.  This avoids the poorly observable dense
-            ``SimpleImputer`` path that was too slow for the 117k-row multi-dataset
-            stress test.  KNN imputation remains available for smaller exploratory
-            analyses but should be interpreted cautiously because it can smooth real
-            perturbation or batch structure.
+    Median imputation is the safest default for Cell Painting profiles because it is robust and
+    does not borrow morphology across treatments. Ordinary median/mean/zero
+    imputation uses a vectorised pandas path with explicit progress logging. This avoids the poorly
+    observable dense ``SimpleImputer`` path that was too slow for the 117k-row multi-dataset stress
+    test. KNN imputation remains available for smaller exploratory analyses but should be
+    interpreted cautiously because it can smooth real perturbation or batch structure.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    method : str
-        Name of the algorithm or transformation to apply.
-    n_neighbors : int
-        Number of neighbors used by the operation.
-    metadata : Optional[pd.DataFrame]
-        Metadata table aligned to the feature matrix rows.
-    group_columns : Optional[Sequence[str]]
-        Metadata columns that jointly define aggregation or comparison
-        groups.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        features: Names of feature columns used in the calculation.
+        method: Name of the algorithm or transformation to apply.
+        n_neighbors: Number of neighbors used by the operation.
+        metadata: Metadata table aligned to the feature matrix rows.
+        group_columns: Metadata columns that jointly define aggregation or comparison groups.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Imputed feature matrix for missing values in a feature matrix.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     method = method.lower()
     if logger is not None:
@@ -570,7 +495,8 @@ def impute_features(
         if features.shape[0] < 2:
             if logger is not None:
                 logger.warning(
-                    "KNN imputation requested for fewer than two rows; using fast median imputation instead."
+                    "KNN imputation requested for fewer than two rows; using fast median imputation"
+                    " instead."
                 )
             return _simple_numeric_impute(
                 features=features,
@@ -601,28 +527,19 @@ def winsorise_features(
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Optionally clip extreme feature values to empirical quantiles.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    lower_quantile : Optional[float]
-        Lower quantile used for winsorisation or robust range estimation.
-    upper_quantile : Optional[float]
-        Upper quantile used for winsorisation or robust range estimation.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        features: Names of feature columns used in the calculation.
+        lower_quantile: Lower quantile used for winsorisation or robust range estimation.
+        upper_quantile: Upper quantile used for winsorisation or robust range estimation.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    Tuple[pd.DataFrame, pd.DataFrame]
-        Tuple containing, in order, the transformed output, and the data frame built from the record table.
+    Returns:
+        Tuple containing, in order, the transformed output, and the data frame built from the
+        record table.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if lower_quantile is None and upper_quantile is None:
         return features.copy(), pd.DataFrame(
@@ -631,9 +548,7 @@ def winsorise_features(
     lower_quantile = 0.0 if lower_quantile is None else float(lower_quantile)
     upper_quantile = 1.0 if upper_quantile is None else float(upper_quantile)
     if not 0 <= lower_quantile < upper_quantile <= 1:
-        raise ValueError(
-            "Winsorisation quantiles must satisfy 0 <= lower < upper <= 1."
-        )
+        raise ValueError("Winsorisation quantiles must satisfy 0 <= lower < upper <= 1.")
     output = features.copy()
     records = []
     for feature in output.columns:
@@ -677,67 +592,46 @@ def normalise_features_to_reference(
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Normalise profiles to control/reference profiles defensively.
 
-            Reference scale estimates can be nearly zero when controls show little
-            variation. CPATK therefore compares each reference scale with both an
-            absolute floor and a fraction of the corresponding full-group dispersion.
-            The effective scale can be clipped to that floor, replaced by one, or
-            treated as an error. Optional clipping of resulting z-like values prevents
-            a handful of unstable features from dominating PCA and distance analyses.
+    Reference scale estimates can be nearly zero when controls show little variation. CPATK
+    therefore compares each reference scale with both an absolute floor and a fraction of the
+    corresponding full-group dispersion. The effective scale can be clipped to that floor, replaced
+    by one, or treated as an error. Optional clipping of resulting z-like values prevents a handful
+    of unstable features from dominating PCA and distance analyses.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    metadata : pd.DataFrame
-        Metadata table aligned to the feature matrix rows.
-    reference_column : Optional[str]
-        Name of the column containing reference.
-    reference_values : Optional[Sequence[str]]
-        Metadata values identifying the reference or control profiles.
-    group_columns : Optional[Sequence[str]]
-        Metadata columns that jointly define aggregation or comparison
-        groups.
-    method : str
-        Name of the algorithm or transformation to apply.
-    min_reference_profiles : int
-        Minimum number of reference profiles required within a normalisation group.
-    minimum_scale_absolute : float
-        Absolute lower bound applied to a reference dispersion estimate.
-    minimum_scale_fraction : float
-        Minimum reference scale expressed as a fraction of the global non-zero scale.
-    scale_floor_policy : str
-        Action taken when a reference scale is below the configured numerical floor.
-    normalised_value_clip : Optional[float]
-        Absolute clipping limit applied after reference normalisation.
-    epsilon : float
-        Small positive constant used to prevent unstable division or logarithms.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        features: Names of feature columns used in the calculation.
+        metadata: Metadata table aligned to the feature matrix rows.
+        reference_column: Name of the column containing reference.
+        reference_values: Metadata values identifying the reference or control profiles.
+        group_columns: Metadata columns that jointly define aggregation or comparison groups.
+        method: Name of the algorithm or transformation to apply.
+        min_reference_profiles: Minimum number of reference profiles required within a
+            normalisation group.
+        minimum_scale_absolute: Absolute lower bound applied to a reference dispersion estimate.
+        minimum_scale_fraction: Minimum reference scale expressed as a fraction of the global
+            non-zero scale.
+        scale_floor_policy: Action taken when a reference scale is below the configured numerical
+            floor.
+        normalised_value_clip: Absolute clipping limit applied after reference normalisation.
+        epsilon: Small positive constant used to prevent unstable division or logarithms.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    Tuple[pd.DataFrame, pd.DataFrame]
-        Tuple containing, in order, the transformed output, and the data frame built from the record table.
+    Returns:
+        Tuple containing, in order, the transformed output, and the data frame built from the
+        record table.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     method = str(method).lower()
     scale_floor_policy = str(scale_floor_policy).lower()
     if method == "none":
         return features.copy(), pd.DataFrame(columns=["group", "feature", "status"])
     if reference_column is None or reference_column not in metadata.columns:
-        raise ValueError(
-            "Reference normalisation requires a valid reference_column in metadata."
-        )
+        raise ValueError("Reference normalisation requires a valid reference_column in metadata.")
     if not reference_values:
-        raise ValueError(
-            "Reference normalisation requires at least one reference value."
-        )
+        raise ValueError("Reference normalisation requires at least one reference value.")
     if min_reference_profiles < 1:
         raise ValueError("min_reference_profiles must be at least 1.")
     if minimum_scale_absolute < 0:
@@ -749,9 +643,7 @@ def normalise_features_to_reference(
     if normalised_value_clip is not None and float(normalised_value_clip) <= 0:
         raise ValueError("normalised_value_clip must be positive when supplied.")
 
-    valid_groups = [
-        column for column in (group_columns or []) if column in metadata.columns
-    ]
+    valid_groups = [column for column in (group_columns or []) if column in metadata.columns]
     output = features.copy()
     records: list[dict[str, object]] = []
     ref_value_set = {str(value) for value in reference_values}
@@ -769,7 +661,8 @@ def normalise_features_to_reference(
         if n_reference < min_reference_profiles:
             if logger is not None:
                 logger.warning(
-                    "Skipping reference normalisation for group %s because only %s reference profiles were found",
+                    "Skipping reference normalisation for group %s because only %s reference"
+                    " profiles were found",
                     group_name,
                     n_reference,
                 )
@@ -803,9 +696,7 @@ def normalise_features_to_reference(
                 reference_scale = ref_numeric.std(skipna=True)
                 group_scale = group_numeric.std(skipna=True)
             else:
-                raise ValueError(
-                    f"Unsupported reference normalisation method: {method}"
-                )
+                raise ValueError(f"Unsupported reference normalisation method: {method}")
 
             raw_scale = float(reference_scale) if pd.notna(reference_scale) else 0.0
             group_scale_value = float(group_scale) if pd.notna(group_scale) else 0.0
@@ -870,17 +761,12 @@ def normalise_features_to_reference(
         n_small = 0
         n_clipped = 0
         if not report.empty:
-            n_small = int(
-                report["status"].astype(str).str.contains("small_scale").sum()
-            )
+            n_small = int(report["status"].astype(str).str.contains("small_scale").sum())
             for column in ("n_values_clipped_low", "n_values_clipped_high"):
                 if column in report.columns:
-                    n_clipped += int(
-                        pd.to_numeric(report[column], errors="coerce").fillna(0).sum()
-                    )
+                    n_clipped += int(pd.to_numeric(report[column], errors="coerce").fillna(0).sum())
         logger.info(
-            "Reference normalisation method=%s complete; "
-            "small_scale_features=%s clipped_values=%s",
+            "Reference normalisation method=%s complete; small_scale_features=%s clipped_values=%s",
             method,
             n_small,
             n_clipped,
@@ -898,48 +784,34 @@ def batch_center_features(
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Optionally centre features within batch groups.
 
-            This is a simple diagnostic/engineering correction, not a replacement for a
-            fully blocked design.  It is disabled by default.
+    This is a simple diagnostic/engineering correction, not a replacement for a fully blocked
+    design. It is disabled by default.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    metadata : pd.DataFrame
-        Metadata table aligned to the feature matrix rows.
-    batch_columns : Optional[Sequence[str]]
-        Columns whose combined values identify technical batches.
-    method : str
-        Name of the algorithm or transformation to apply.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        features: Names of feature columns used in the calculation.
+        metadata: Metadata table aligned to the feature matrix rows.
+        batch_columns: Columns whose combined values identify technical batches.
+        method: Name of the algorithm or transformation to apply.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    Tuple[pd.DataFrame, pd.DataFrame]
-        Tuple containing, in order, the transformed output, and the data frame built from the record table.
+    Returns:
+        Tuple containing, in order, the transformed output, and the data frame built from the
+        record table.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     method = method.lower()
     if method == "none" or not batch_columns:
         return features.copy(), pd.DataFrame(columns=["group", "feature", "status"])
     valid_groups = [column for column in batch_columns if column in metadata.columns]
     if not valid_groups:
-        raise ValueError(
-            "Batch centering requested but no valid batch columns were supplied."
-        )
+        raise ValueError("Batch centering requested but no valid batch columns were supplied.")
     output = features.copy()
     group_series = metadata.loc[:, valid_groups].astype(str).agg("|".join, axis=1)
     records = []
-    for group_name, row_index in group_series.groupby(
-        group_series, dropna=False
-    ).groups.items():
+    for group_name, row_index in group_series.groupby(group_series, dropna=False).groups.items():
         row_index = list(row_index)
         group_features = output.loc[row_index, :]
         for feature in output.columns:
@@ -977,36 +849,22 @@ def calculate_reference_control_qc(
 ) -> pd.DataFrame:
     """Summarise reference/control profiles before normalisation.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Feature matrix before reference normalisation.
-    metadata : pd.DataFrame
-        Metadata aligned to ``features``.
-    reference_column : Optional[str]
-        Metadata column identifying controls, for example
-        ``Metadata_Compound``.
-    reference_values : Optional[Sequence[str]]
-        Values treated as reference controls, for example ``DMSO``.
-    group_columns : Optional[Sequence[str]]
-        Optional grouping columns, usually ``Metadata_Plate`` for per-plate
-        normalisation.
-    method : str
-        Requested reference normalisation method.
-    epsilon : float
-        Small value below which a robust scale is considered zero.
+    Args:
+        features: Feature matrix before reference normalisation.
+        metadata: Metadata aligned to ``features``.
+        reference_column: Metadata column identifying controls, for example ``Metadata_Compound``.
+        reference_values: Values treated as reference controls, for example ``DMSO``.
+        group_columns: Optional grouping columns, usually ``Metadata_Plate`` for per-plate
+            normalisation.
+        method: Requested reference normalisation method.
+        epsilon: Small value below which a robust scale is considered zero.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Per-group control-count and scale-quality report.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     columns = [
         "group",
@@ -1044,26 +902,18 @@ def calculate_reference_control_qc(
             ]
         )
     if reference_column not in metadata.columns:
-        raise ValueError(
-            f"Reference column is missing from metadata: {reference_column}"
-        )
-    valid_groups = [
-        column for column in (group_columns or []) if column in metadata.columns
-    ]
+        raise ValueError(f"Reference column is missing from metadata: {reference_column}")
+    valid_groups = [column for column in (group_columns or []) if column in metadata.columns]
     aligned_metadata = metadata.reset_index(drop=True)
     aligned_features = features.reset_index(drop=True)
     reference_set = {str(value) for value in reference_values}
     if valid_groups:
-        group_series = (
-            aligned_metadata.loc[:, valid_groups].astype(str).agg("|".join, axis=1)
-        )
+        group_series = aligned_metadata.loc[:, valid_groups].astype(str).agg("|".join, axis=1)
     else:
         group_series = pd.Series(["__all__"] * aligned_metadata.shape[0])
     records = []
     ref_mask_all = aligned_metadata[reference_column].astype(str).isin(reference_set)
-    for group_name, row_index in group_series.groupby(
-        group_series, dropna=False
-    ).groups.items():
+    for group_name, row_index in group_series.groupby(group_series, dropna=False).groups.items():
         rows = list(row_index)
         group_ref = ref_mask_all.iloc[rows].to_numpy(dtype=bool)
         n_ref = int(group_ref.sum())
@@ -1116,22 +966,17 @@ def assess_batch_confounding(
 ) -> pd.DataFrame:
     """Assess whether biological labels are confounded with batch.
 
-            The report is deliberately conservative. It flags cases where a protected
-            label appears in only one batch, or where each batch contains only one value
-            for a protected label. Such designs make batch correction hard to interpret.
+    The report is deliberately conservative. It flags cases where a protected label appears in only
+    one batch, or where each batch contains only one value for a protected label. Such designs make
+    batch correction hard to interpret.
 
-    Parameters
-    ----------
-    metadata : pd.DataFrame
-        Metadata table aligned to the feature matrix rows.
-    batch_column : Optional[str]
-        Metadata column identifying batches or technical domains.
-    protected_columns : Optional[Sequence[str]]
-        Biological metadata columns protected from removal during batch correction.
+    Args:
+        metadata: Metadata table aligned to the feature matrix rows.
+        batch_column: Metadata column identifying batches or technical domains.
+        protected_columns: Biological metadata columns protected from removal during batch
+            correction.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Diagnostic table assessing whether biological labels are confounded with batch.
     """
     columns = [
@@ -1155,7 +1000,10 @@ def assess_batch_confounding(
                     "n_labels": 0,
                     "n_labels_observed_in_one_batch": 0,
                     "n_batches_with_one_label": 0,
-                    "interpretation": "Batch correction was not assessed for confounding because no valid batch column was supplied.",
+                    "interpretation": (
+                        "Batch correction was not assessed for confounding because no valid batch"
+                        " column was supplied."
+                    ),
                 }
             ]
         )
@@ -1177,20 +1025,18 @@ def assess_batch_confounding(
                     "n_labels": 0,
                     "n_labels_observed_in_one_batch": 0,
                     "n_batches_with_one_label": 0,
-                    "interpretation": "No biological/protected columns were supplied for confounding assessment.",
+                    "interpretation": (
+                        "No biological/protected columns were supplied for confounding assessment."
+                    ),
                 }
             ]
         )
     records = []
     for column in protected:
         labels = metadata[column].astype(str)
-        batches_per_label = labels_batch.groupby(labels, dropna=False).nunique(
-            dropna=False
-        )
+        batches_per_label = labels_batch.groupby(labels, dropna=False).nunique(dropna=False)
         labels_in_one_batch = int((batches_per_label <= 1).sum())
-        labels_per_batch = labels.groupby(labels_batch, dropna=False).nunique(
-            dropna=False
-        )
+        labels_per_batch = labels.groupby(labels_batch, dropna=False).nunique(dropna=False)
         batches_with_one_label = int((labels_per_batch <= 1).sum())
         if (
             labels_in_one_batch == int(labels.nunique(dropna=False))
@@ -1211,8 +1057,8 @@ def assess_batch_confounding(
                 "n_labels_observed_in_one_batch": labels_in_one_batch,
                 "n_batches_with_one_label": batches_with_one_label,
                 "interpretation": (
-                    "High-risk confounding means batch correction may remove biology or fail to remove batch. "
-                    "Prefer balanced designs and inspect before/after QC."
+                    "High-risk confounding means batch correction may remove biology or fail to"
+                    " remove batch. Prefer balanced designs and inspect before/after QC."
                 ),
             }
         )
@@ -1232,41 +1078,28 @@ def combat_style_location_scale_correction(
 ) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Apply optional ComBat-style location/scale batch correction.
 
-            This is an auditable location/scale harmonisation inspired by the practical
-            goal of ComBat: adjust feature distributions across batches while retaining
-            a global feature scale. It is not an empirical-Bayes implementation and the
-            report names it clearly as ``combat_location_scale``.
+    This is an auditable location/scale harmonisation inspired by the practical goal of ComBat:
+    adjust feature distributions across batches while retaining a global feature scale. It is not
+    an empirical-Bayes implementation and the report names it clearly as ``combat_location_scale``.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    metadata : pd.DataFrame
-        Metadata table aligned to the feature matrix rows.
-    batch_column : Optional[str]
-        Metadata column identifying batches or technical domains.
-    protected_columns : Optional[Sequence[str]]
-        Biological metadata columns protected from removal during batch correction.
-    method : str
-        Name of the algorithm or transformation to apply.
-    min_batch_size : int
-        Minimum number of profiles required for a batch-correction group.
-    epsilon : float
-        Small positive constant used to prevent unstable division or logarithms.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        features: Names of feature columns used in the calculation.
+        metadata: Metadata table aligned to the feature matrix rows.
+        batch_column: Metadata column identifying batches or technical domains.
+        protected_columns: Biological metadata columns protected from removal during batch
+            correction.
+        method: Name of the algorithm or transformation to apply.
+        min_batch_size: Minimum number of profiles required for a batch-correction group.
+        epsilon: Small positive constant used to prevent unstable division or logarithms.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]
-        Tuple containing, in order, the transformed output, the data frame built from the record table, and the confounding.
+    Returns:
+        Tuple containing, in order, the transformed output, the data frame built from the record
+        table, and the confounding.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     method = method.lower()
     empty_report = pd.DataFrame(columns=["batch", "feature", "status", "method"])
@@ -1278,13 +1111,9 @@ def combat_style_location_scale_correction(
     if method == "none":
         return features.copy(), empty_report, confounding
     if method != "combat_location_scale":
-        raise ValueError(
-            "batch_correction_method must be none or combat_location_scale."
-        )
+        raise ValueError("batch_correction_method must be none or combat_location_scale.")
     if batch_column is None or batch_column not in metadata.columns:
-        raise ValueError(
-            "combat_location_scale correction requires a valid batch_column."
-        )
+        raise ValueError("combat_location_scale correction requires a valid batch_column.")
     if min_batch_size < 2:
         raise ValueError("min_batch_size must be at least 2 for batch correction.")
     output = features.copy()
@@ -1306,12 +1135,16 @@ def combat_style_location_scale_correction(
                         "n_batch_profiles": int(len(rows)),
                         "batch_centre": float("nan"),
                         "batch_scale": float("nan"),
-                        "global_centre": float(global_centre[feature])
-                        if pd.notna(global_centre[feature])
-                        else float("nan"),
-                        "global_scale": float(global_scale[feature])
-                        if pd.notna(global_scale[feature])
-                        else float("nan"),
+                        "global_centre": (
+                            float(global_centre[feature])
+                            if pd.notna(global_centre[feature])
+                            else float("nan")
+                        ),
+                        "global_scale": (
+                            float(global_scale[feature])
+                            if pd.notna(global_scale[feature])
+                            else float("nan")
+                        ),
                     }
                 )
             continue
@@ -1324,9 +1157,9 @@ def combat_style_location_scale_correction(
             if pd.isna(scale) or abs(float(scale)) <= epsilon:
                 scale = 1.0
                 status = "ok_scale_replaced_by_one"
-            adjusted = (
-                (block[feature] - batch_centre[feature]) / float(scale)
-            ) * global_scale[feature] + global_centre[feature]
+            adjusted = ((block[feature] - batch_centre[feature]) / float(scale)) * global_scale[
+                feature
+            ] + global_centre[feature]
             output.loc[rows, feature] = adjusted.to_numpy()
             records.append(
                 {
@@ -1335,22 +1168,26 @@ def combat_style_location_scale_correction(
                     "status": status,
                     "method": method,
                     "n_batch_profiles": int(len(rows)),
-                    "batch_centre": float(batch_centre[feature])
-                    if pd.notna(batch_centre[feature])
-                    else float("nan"),
+                    "batch_centre": (
+                        float(batch_centre[feature])
+                        if pd.notna(batch_centre[feature])
+                        else float("nan")
+                    ),
                     "batch_scale": float(scale),
-                    "global_centre": float(global_centre[feature])
-                    if pd.notna(global_centre[feature])
-                    else float("nan"),
-                    "global_scale": float(global_scale[feature])
-                    if pd.notna(global_scale[feature])
-                    else float("nan"),
+                    "global_centre": (
+                        float(global_centre[feature])
+                        if pd.notna(global_centre[feature])
+                        else float("nan")
+                    ),
+                    "global_scale": (
+                        float(global_scale[feature])
+                        if pd.notna(global_scale[feature])
+                        else float("nan")
+                    ),
                 }
             )
     if logger is not None:
-        logger.info(
-            "ComBat-style location/scale batch correction method=%s complete", method
-        )
+        logger.info("ComBat-style location/scale batch correction method=%s complete", method)
     return output, pd.DataFrame.from_records(records), confounding
 
 
@@ -1367,36 +1204,21 @@ def _summarise_stage_replicates(
 ) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Calculate capped replicate-pair, summary and group-audit tables.
 
-    Parameters
-    ----------
-    stage : str
-        Workflow stage represented by the diagnostic record.
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    metadata : pd.DataFrame
-        Metadata table aligned to the feature matrix rows.
-    replicate_group_columns : Optional[Sequence[str]]
-        Columns whose combined values identify biological replicate groups.
-    excluded_group_values : Optional[Sequence[str]]
-        Group values excluded from the calculation.
-    max_pairs_per_group : Optional[int]
-        Maximum number of pairwise comparisons retained for each group.
-    random_state : int
-        Random seed used to make sampling and model fitting reproducible.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        stage: Workflow stage represented by the diagnostic record.
+        features: Names of feature columns used in the calculation.
+        metadata: Metadata table aligned to the feature matrix rows.
+        replicate_group_columns: Columns whose combined values identify biological replicate
+            groups.
+        excluded_group_values: Group values excluded from the calculation.
+        max_pairs_per_group: Maximum number of pairwise comparisons retained for each group.
+        random_state: Random seed used to make sampling and model fitting reproducible.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]
+    Returns:
         Tuple containing, in order, the pairs, the summary table, and the audit table.
     """
-    valid = [
-        column
-        for column in (replicate_group_columns or [])
-        if column in metadata.columns
-    ]
+    valid = [column for column in (replicate_group_columns or []) if column in metadata.columns]
     if not valid:
         empty_pairs = pd.DataFrame(columns=["stage", "replicate_group", "correlation"])
         empty_summary = pd.DataFrame.from_records(
@@ -1444,25 +1266,17 @@ def _summarise_stage_batch_association(
 ) -> pd.DataFrame:
     """Summarise simple PC1/PC2 association with batch/report columns.
 
-    Parameters
-    ----------
-    stage : str
-        Workflow stage represented by the diagnostic record.
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    metadata : pd.DataFrame
-        Metadata table aligned to the feature matrix rows.
-    batch_report_columns : Optional[Sequence[str]]
-        Metadata columns tested for residual association with the processed feature space.
+    Args:
+        stage: Workflow stage represented by the diagnostic record.
+        features: Names of feature columns used in the calculation.
+        metadata: Metadata table aligned to the feature matrix rows.
+        batch_report_columns: Metadata columns tested for residual association with the processed
+            feature space.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Summary table describing simple PC1/PC2 association with batch/report columns.
     """
-    valid = [
-        column for column in (batch_report_columns or []) if column in metadata.columns
-    ]
+    valid = [column for column in (batch_report_columns or []) if column in metadata.columns]
     if not valid:
         return pd.DataFrame.from_records(
             [
@@ -1520,8 +1334,7 @@ def _summarise_stage_batch_association(
             for _, row_index in labels.groupby(labels, dropna=False).groups.items():
                 group_values = component[list(row_index)]
                 between_ss += (
-                    len(group_values)
-                    * (float(np.nanmean(group_values)) - grand_mean) ** 2
+                    len(group_values) * (float(np.nanmean(group_values)) - grand_mean) ** 2
                 )
             records.append(
                 {
@@ -1529,9 +1342,7 @@ def _summarise_stage_batch_association(
                     "metadata_column": column,
                     "component": f"PC{component_index + 1}",
                     "status": "tested",
-                    "eta_squared": float(between_ss / total_ss)
-                    if total_ss > 0
-                    else float("nan"),
+                    "eta_squared": float(between_ss / total_ss) if total_ss > 0 else float("nan"),
                     "n_groups": n_groups,
                     "n_profiles": int(features.shape[0]),
                 }
@@ -1554,34 +1365,26 @@ def make_before_after_qc_reports(
 ) -> Dict[str, pd.DataFrame]:
     """Create scalable before/after replicate and batch-association reports.
 
-    Parameters
-    ----------
-    before_features : pd.DataFrame
-        Feature names present before the filtering or transformation step.
-    after_features : pd.DataFrame
-        Feature names retained after the filtering or transformation step.
-    metadata : pd.DataFrame
-        Metadata table aligned to the feature matrix rows.
-    replicate_group_columns : Optional[Sequence[str]]
-        Columns whose combined values identify biological replicate groups.
-    batch_report_columns : Optional[Sequence[str]]
-        Metadata columns tested for residual association with the processed feature space.
-    batch_correction_applied : bool
-        Whether a batch-correction transformation was actually performed.
-    replicate_excluded_group_values : Optional[Sequence[str]]
-        Replicate-group values excluded from replicate-quality calculations.
-    replicate_max_pairs_per_group : Optional[int]
-        Maximum number of replicate pairs evaluated within each group.
-    replicate_random_state : int
-        Random seed used when replicate pairs must be sampled.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        before_features: Feature names present before the filtering or transformation step.
+        after_features: Feature names retained after the filtering or transformation step.
+        metadata: Metadata table aligned to the feature matrix rows.
+        replicate_group_columns: Columns whose combined values identify biological replicate
+            groups.
+        batch_report_columns: Metadata columns tested for residual association with the processed
+            feature space.
+        batch_correction_applied: Whether a batch-correction transformation was actually performed.
+        replicate_excluded_group_values: Replicate-group values excluded from replicate-quality
+            calculations.
+        replicate_max_pairs_per_group: Maximum number of replicate pairs evaluated within each
+            group.
+        replicate_random_state: Random seed used when replicate pairs must be sampled.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    Dict[str, pd.DataFrame]
-        Mapping of named outputs with keys including ``before_after_replicate_correlations``, ``before_after_replicate_summary``, ``replicate_group_audit``, ``before_after_batch_pc_association``.
+    Returns:
+        Mapping of named outputs with keys including ``before_after_replicate_correlations``,
+        ``before_after_replicate_summary``, ``replicate_group_audit``,
+        ``before_after_batch_pc_association``.
     """
     rep_pairs: list[pd.DataFrame] = []
     rep_summaries: list[pd.DataFrame] = []
@@ -1650,12 +1453,8 @@ def make_before_after_qc_reports(
         batch_summaries.append(not_applicable.copy())
 
     return {
-        "before_after_replicate_correlations": pd.concat(
-            rep_pairs, ignore_index=True, sort=False
-        ),
-        "before_after_replicate_summary": pd.concat(
-            rep_summaries, ignore_index=True, sort=False
-        ),
+        "before_after_replicate_correlations": pd.concat(rep_pairs, ignore_index=True, sort=False),
+        "before_after_replicate_summary": pd.concat(rep_summaries, ignore_index=True, sort=False),
         "replicate_group_audit": pd.concat(rep_audits, ignore_index=True, sort=False),
         "before_after_batch_pc_association": pd.concat(
             batch_summaries, ignore_index=True, sort=False
@@ -1671,26 +1470,17 @@ def scale_features(
 ) -> pd.DataFrame:
     """Scale a feature matrix.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    method : str
-        Name of the algorithm or transformation to apply.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        features: Names of feature columns used in the calculation.
+        method: Name of the algorithm or transformation to apply.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Scaled feature matrix for a feature matrix.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     method = method.lower()
     if logger is not None:
@@ -1715,14 +1505,10 @@ def normalise_protected_feature_names(
 ) -> List[str]:
     """Return de-duplicated protected feature names, preserving input order.
 
-    Parameters
-    ----------
-    protected_features : Optional[Sequence[str]]
-        Feature names protected from optional filtering steps.
+    Args:
+        protected_features: Feature names protected from optional filtering steps.
 
-    Returns
-    -------
-    List[str]
+    Returns:
         Ordered list containing the transformed output.
     """
     seen = set()
@@ -1747,37 +1533,24 @@ def build_protected_feature_audit(
 ) -> pd.DataFrame:
     """Audit requested protected features against input and final matrices.
 
-            Protected features are spared from ordinary feature-selection filters when
-            they are present and numeric, but they are not rescued if they are absent,
-            non-numeric or entirely missing.
+    Protected features are spared from ordinary feature-selection filters when they are present and
+    numeric, but they are not rescued if they are absent, non-numeric or entirely missing.
 
-    Parameters
-    ----------
-    requested_features : Optional[Sequence[str]]
-        Feature names explicitly requested by the caller.
-    all_feature_columns : Sequence[str]
-        Complete set of feature names present before optional filtering.
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    feature_qc : Optional[pd.DataFrame]
-        Feature-level quality-control table used to guide filtering.
-    final_features : Optional[Sequence[str]]
-        Feature names retained in the final analysis matrix.
+    Args:
+        requested_features: Feature names explicitly requested by the caller.
+        all_feature_columns: Complete set of feature names present before optional filtering.
+        features: Names of feature columns used in the calculation.
+        feature_qc: Feature-level quality-control table used to guide filtering.
+        final_features: Feature names retained in the final analysis matrix.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Audit table describing requested protected features against input and final matrices.
     """
     requested = normalise_protected_feature_names(protected_features=requested_features)
     all_feature_set = set(map(str, all_feature_columns))
     final_set = set(map(str, final_features or []))
     qc_by_feature = {}
-    if (
-        feature_qc is not None
-        and not feature_qc.empty
-        and "feature" in feature_qc.columns
-    ):
+    if feature_qc is not None and not feature_qc.empty and "feature" in feature_qc.columns:
         qc_by_feature = {str(row["feature"]): row for _, row in feature_qc.iterrows()}
     records = []
     for feature in requested:
@@ -1822,14 +1595,16 @@ def build_protected_feature_audit(
                 "missing_fraction": missing_fraction,
                 "protected_from_feature_qc_filters": bool(numeric and not all_missing),
                 "protected_from_correlation_filter": bool(numeric and not all_missing),
-                "feature_qc_pass_without_protection": bool(
-                    qc_row.get(
-                        "feature_qc_pass_without_protection",
-                        qc_row.get("feature_qc_pass", False),
+                "feature_qc_pass_without_protection": (
+                    bool(
+                        qc_row.get(
+                            "feature_qc_pass_without_protection",
+                            qc_row.get("feature_qc_pass", False),
+                        )
                     )
-                )
-                if qc_row is not None
-                else False,
+                    if qc_row is not None
+                    else False
+                ),
                 "final_status": final_status,
                 "reason": reason,
             }
@@ -1846,32 +1621,21 @@ def build_feature_selection_report(
 ) -> pd.DataFrame:
     """Summarise why each feature was retained or removed.
 
-    Parameters
-    ----------
-    feature_qc : pd.DataFrame
-        Feature-level quality-control table used to guide filtering.
-    correlation_report : pd.DataFrame
-        Audit or report table describing correlation.
-    retained_features : Sequence[str]
-        Feature names retained after the current filtering step.
-    protected_features : Optional[Sequence[str]]
-        Feature names protected from optional filtering steps.
+    Args:
+        feature_qc: Feature-level quality-control table used to guide filtering.
+        correlation_report: Audit or report table describing correlation.
+        retained_features: Feature names retained after the current filtering step.
+        protected_features: Feature names protected from optional filtering steps.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Summary table describing why each feature was retained or removed.
     """
     retained_set = set(map(str, retained_features))
-    protected_set = set(
-        normalise_protected_feature_names(protected_features=protected_features)
-    )
+    protected_set = set(normalise_protected_feature_names(protected_features=protected_features))
     corr_removed = {}
     if correlation_report is not None and not correlation_report.empty:
         removed_rows = correlation_report.loc[
-            correlation_report.get("status", pd.Series(dtype=str))
-            .astype(str)
-            .eq("removed")
+            correlation_report.get("status", pd.Series(dtype=str)).astype(str).eq("removed")
         ]
         for _, row in removed_rows.iterrows():
             corr_removed[str(row.get("removed_feature", ""))] = row
@@ -1881,15 +1645,9 @@ def build_feature_selection_report(
         is_protected = feature in protected_set
         status = "retained" if feature in retained_set else "removed"
         reason = (
-            "retained in final feature matrix"
-            if status == "retained"
-            else "removed by feature QC"
+            "retained in final feature matrix" if status == "retained" else "removed by feature QC"
         )
-        if (
-            status == "retained"
-            and is_protected
-            and bool(row.get("rescued_by_protection", False))
-        ):
+        if status == "retained" and is_protected and bool(row.get("rescued_by_protection", False)):
             reason = "retained because requested protected feature was usable"
         corr_row = corr_removed.get(feature)
         if corr_row is not None:
@@ -1920,20 +1678,18 @@ def build_feature_selection_report(
                 "pass_unique_values": row.get("pass_unique_values", np.nan),
                 "pass_zero_fraction": row.get("pass_zero_fraction", np.nan),
                 "feature_qc_pass": row.get("feature_qc_pass", np.nan),
-                "correlated_with_retained_feature": corr_row.get("retained_feature", "")
-                if corr_row is not None
-                else "",
-                "correlation": corr_row.get("correlation", np.nan)
-                if corr_row is not None
-                else np.nan,
-                "correlation_method": corr_row.get("correlation_method", "")
-                if corr_row is not None
-                else "",
-                "correlation_filter_strategy": corr_row.get(
-                    "correlation_filter_strategy", ""
-                )
-                if corr_row is not None
-                else "",
+                "correlated_with_retained_feature": (
+                    corr_row.get("retained_feature", "") if corr_row is not None else ""
+                ),
+                "correlation": (
+                    corr_row.get("correlation", np.nan) if corr_row is not None else np.nan
+                ),
+                "correlation_method": (
+                    corr_row.get("correlation_method", "") if corr_row is not None else ""
+                ),
+                "correlation_filter_strategy": (
+                    corr_row.get("correlation_filter_strategy", "") if corr_row is not None else ""
+                ),
             }
         )
     report = pd.DataFrame.from_records(records)
@@ -1956,65 +1712,45 @@ def _rank_features_for_correlation_filter(
 ) -> List[str]:
     """Rank features by the priority with which they should be retained.
 
-            The default ``variance`` strategy keeps the highest-variance feature first
-            within a set of mutually redundant features.  This mirrors the legacy Cell
-            Painting scripts and is appropriate after the global variance filter has
-            removed uninformative near-constant features.
+    The default ``variance`` strategy keeps the highest-variance feature first within a set of
+    mutually redundant features. This mirrors the legacy Cell Painting scripts and is appropriate
+    after the global variance filter has removed uninformative near-constant features.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    correlation : pd.DataFrame
-        Correlation coefficient or correlation matrix used by the calculation.
-    variances : pd.Series
-        Per-feature variance estimates.
-    strategy : str
-        Name or configuration of the analysis strategy being evaluated.
-    protected_features : Optional[Sequence[str]]
-        Feature names protected from optional filtering steps.
+    Args:
+        features: Names of feature columns used in the calculation.
+        correlation: Correlation coefficient or correlation matrix used by the calculation.
+        variances: Per-feature variance estimates.
+        strategy: Name or configuration of the analysis strategy being evaluated.
+        protected_features: Feature names protected from optional filtering steps.
 
-    Returns
-    -------
-    List[str]
-        Feature names ordered from highest to lowest retention priority, with protected features listed first.
+    Returns:
+        Feature names ordered from highest to lowest retention priority, with protected features
+        listed first.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     strategy = strategy.lower()
     columns = list(features.columns)
     protected = [
         feature
-        for feature in normalise_protected_feature_names(
-            protected_features=protected_features
-        )
+        for feature in normalise_protected_feature_names(protected_features=protected_features)
         if feature in columns
     ]
     protected_set = set(protected)
-    unprotected_columns = [
-        feature for feature in columns if feature not in protected_set
-    ]
+    unprotected_columns = [feature for feature in columns if feature not in protected_set]
     if strategy == "table_order":
         return protected + unprotected_columns
     if strategy == "min_redundancy":
-        mean_abs_correlation = correlation.loc[
-            unprotected_columns, unprotected_columns
-        ].copy()
+        mean_abs_correlation = correlation.loc[unprotected_columns, unprotected_columns].copy()
         if not mean_abs_correlation.empty:
             np.fill_diagonal(mean_abs_correlation.values, 0.0)
         score = mean_abs_correlation.mean(axis=0).fillna(0.0)
-        return protected + list(
-            score.sort_values(ascending=True, kind="mergesort").index
-        )
+        return protected + list(score.sort_values(ascending=True, kind="mergesort").index)
     if strategy == "variance":
         ranked_unprotected = list(
-            variances.loc[unprotected_columns]
-            .sort_values(ascending=False, kind="mergesort")
-            .index
+            variances.loc[unprotected_columns].sort_values(ascending=False, kind="mergesort").index
         )
         return protected + ranked_unprotected
     raise ValueError(f"Unsupported correlation_filter_strategy: {strategy}")
@@ -2032,42 +1768,31 @@ def remove_correlated_features(
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Remove redundant highly correlated features.
 
-            A full all-vs-all absolute correlation matrix is calculated when the feature
-            count is below ``max_features_for_correlation``.  Features are then visited
-            in a configurable priority order.  The default is Spearman correlation with
-            variance-prioritised retention: the highest-variance feature in a redundant
-            group is kept and later highly correlated features are removed.  Spearman is
-            the default because Cell Painting features are commonly non-normal and often
-            monotonic rather than strictly linearly related.
+    A full all-vs-all absolute correlation matrix is calculated when the feature count is below
+    ``max_features_for_correlation``. Features are then visited in a configurable priority order.
+    The default is Spearman correlation with variance-prioritised retention: the highest-variance
+    feature in a redundant group is kept and later highly correlated features are removed. Spearman
+    is the default because Cell Painting features are commonly non-normal and often monotonic
+    rather than strictly linearly related.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    max_absolute_correlation : float
-        Absolute correlation threshold above which one feature from a redundant pair is removed.
-    max_features_for_correlation : int
-        Maximum number of features included in correlation filtering.
-    correlation_method : str
-        Correlation coefficient used to identify redundant features.
-    correlation_filter_strategy : str
-        Strategy used to choose which feature is removed from each highly correlated pair.
-    protected_features : Optional[Sequence[str]]
-        Feature names protected from optional filtering steps.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        features: Names of feature columns used in the calculation.
+        max_absolute_correlation: Absolute correlation threshold above which one feature from a
+            redundant pair is removed.
+        max_features_for_correlation: Maximum number of features included in correlation filtering.
+        correlation_method: Correlation coefficient used to identify redundant features.
+        correlation_filter_strategy: Strategy used to choose which feature is removed from each
+            highly correlated pair.
+        protected_features: Feature names protected from optional filtering steps.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    Tuple[pd.DataFrame, pd.DataFrame]
-        Tuple containing, in order, the output of ``copy``, and the data frame built from the record table.
+    Returns:
+        Tuple containing, in order, the output of ``copy``, and the data frame built from the
+        record table.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     report_columns = [
         "status",
@@ -2084,21 +1809,19 @@ def remove_correlated_features(
     strategy = correlation_filter_strategy.lower()
     valid_methods = {"pearson", "spearman", "kendall"}
     if method not in valid_methods:
-        raise ValueError(
-            "correlation_method must be one of: kendall, pearson, spearman."
-        )
+        raise ValueError("correlation_method must be one of: kendall, pearson, spearman.")
     valid_strategies = {"variance", "min_redundancy", "table_order"}
     if strategy not in valid_strategies:
         raise ValueError(
-            "correlation_filter_strategy must be one of: "
-            "min_redundancy, table_order, variance."
+            "correlation_filter_strategy must be one of: min_redundancy, table_order, variance."
         )
     if features.shape[1] <= 1:
         return features.copy(), pd.DataFrame(columns=report_columns)
     if features.shape[1] > max_features_for_correlation:
         if logger is not None:
             logger.warning(
-                "Skipping full correlation filtering for %s features because this exceeds max_features_for_correlation=%s.",
+                "Skipping full correlation filtering for %s features because this exceeds"
+                " max_features_for_correlation=%s.",
                 features.shape[1],
                 max_features_for_correlation,
             )
@@ -2120,9 +1843,7 @@ def remove_correlated_features(
     numeric_features = features.select_dtypes(include=[np.number])
     if numeric_features.shape[1] != features.shape[1] and logger is not None:
         ignored = sorted(set(features.columns) - set(numeric_features.columns))
-        logger.warning(
-            "Ignoring non-numeric columns in correlation filter: %s", ignored[:10]
-        )
+        logger.warning("Ignoring non-numeric columns in correlation filter: %s", ignored[:10])
     if numeric_features.shape[1] <= 1:
         return numeric_features.copy(), pd.DataFrame(columns=report_columns)
 
@@ -2131,9 +1852,7 @@ def remove_correlated_features(
     missing = numeric_features.isna().mean(axis=0)
     protected = [
         feature
-        for feature in normalise_protected_feature_names(
-            protected_features=protected_features
-        )
+        for feature in normalise_protected_feature_names(protected_features=protected_features)
         if feature in numeric_features.columns
     ]
     protected_set = set(protected)
@@ -2196,12 +1915,8 @@ def remove_correlated_features(
             method,
             strategy,
         )
-    retained_columns = [
-        column for column in numeric_features.columns if column in set(retained)
-    ]
-    return numeric_features.loc[:, retained_columns].copy(), pd.DataFrame.from_records(
-        records
-    )
+    retained_columns = [column for column in numeric_features.columns if column in set(retained)]
+    return numeric_features.loc[:, retained_columns].copy(), pd.DataFrame.from_records(records)
 
 
 def validate_final_feature_matrix(
@@ -2211,24 +1926,15 @@ def validate_final_feature_matrix(
 ) -> pd.DataFrame:
     """Validate that a downstream feature matrix is finite and non-empty.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Numeric feature matrix to validate.
-    context : str
-        Human-readable label used in error messages.
+    Args:
+        features: Numeric feature matrix to validate.
+        context: Human-readable label used in error messages.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         One-row validation report.
 
-
-    Raises
-    ------
-    ValueError
-        If the matrix has no rows, no columns, missing values or non-finite
-        values.
+    Raises:
+        ValueError: If the matrix has no rows, no columns, missing values or non-finite values.
     """
     if features.shape[0] == 0:
         raise ValueError(f"{context} has no rows after preprocessing.")
@@ -2271,72 +1977,46 @@ def aggregate_profiles(
 ) -> pd.DataFrame:
     """Aggregate object-level measurements to profile-level summaries.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table containing the metadata and feature values used by the
-        operation.
-    group_columns : Sequence[str]
-        Metadata columns that jointly define aggregation or comparison
-        groups.
-    feature_columns : Sequence[str]
-        Names of the numeric feature columns to include in the calculation.
-    statistic : str
-        Aggregation statistic to apply; supported values are validated by
-        the function.
+    Args:
+        data_frame: Input table containing the metadata and feature values used by the operation.
+        group_columns: Metadata columns that jointly define aggregation or comparison groups.
+        feature_columns: Names of the numeric feature columns to include in the calculation.
+        statistic: Aggregation statistic to apply; supported values are validated by the function.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Aggregated profile table for object-level measurements to profile-level summaries.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     valid_groups = [column for column in group_columns if column in data_frame.columns]
-    valid_features = [
-        column for column in feature_columns if column in data_frame.columns
-    ]
+    valid_features = [column for column in feature_columns if column in data_frame.columns]
     if not valid_groups:
         raise ValueError("At least one valid group column is required.")
     if not valid_features:
         raise ValueError("At least one valid feature column is required.")
     if statistic == "median":
         aggregated = (
-            data_frame.groupby(valid_groups, dropna=False)[valid_features]
-            .median()
-            .reset_index()
+            data_frame.groupby(valid_groups, dropna=False)[valid_features].median().reset_index()
         )
     elif statistic == "mean":
         aggregated = (
-            data_frame.groupby(valid_groups, dropna=False)[valid_features]
-            .mean()
-            .reset_index()
+            data_frame.groupby(valid_groups, dropna=False)[valid_features].mean().reset_index()
         )
     else:
         raise ValueError(f"Unsupported aggregation statistic: {statistic}")
-    counts = (
-        data_frame.groupby(valid_groups, dropna=False)
-        .size()
-        .reset_index(name="n_objects")
-    )
+    counts = data_frame.groupby(valid_groups, dropna=False).size().reset_index(name="n_objects")
     return counts.merge(right=aggregated, on=valid_groups, how="left")
 
 
 def summarise_feature_families(*, feature_names: Sequence[str]) -> pd.DataFrame:
     """Summarise retained features by broad CellProfiler-style family.
 
-    Parameters
-    ----------
-    feature_names : Sequence[str]
-        Ordered names corresponding to the feature matrix columns.
+    Args:
+        feature_names: Ordered names corresponding to the feature matrix columns.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Summary table describing retained features by broad CellProfiler-style family.
     """
     records = []
@@ -2381,32 +2061,19 @@ def summarise_feature_families(*, feature_names: Sequence[str]) -> pd.DataFrame:
     table = pd.DataFrame.from_records(records)
     if table.empty:
         return pd.DataFrame(columns=["feature_family", "n_features"])
-    return (
-        table.groupby("feature_family", dropna=False)
-        .size()
-        .reset_index(name="n_features")
-    )
+    return table.groupby("feature_family", dropna=False).size().reset_index(name="n_features")
 
 
-def _decision_log(
-    records: List[dict], step: str, message: str, **kwargs: object
-) -> None:
+def _decision_log(records: List[dict], step: str, message: str, **kwargs: object) -> None:
     """Append a standard preprocessing decision record.
 
-    Parameters
-    ----------
-    records : List[dict]
-        Record dictionaries used to construct an output table.
-    step : str
-        Name or ordinal position of the workflow step.
-    message : str
-        Human-readable diagnostic or status message.
-    **kwargs : object
-        Additional keyword arguments forwarded to the wrapped callable.
+    Args:
+        records: Record dictionaries used to construct an output table.
+        step: Name or ordinal position of the workflow step.
+        message: Human-readable diagnostic or status message.
+        **kwargs: Additional keyword arguments forwarded to the wrapped callable.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
     """
     record = {"step": step, "message": message}
@@ -2470,124 +2137,96 @@ def preprocess_profiles(
 ) -> Dict[str, pd.DataFrame]:
     """Run a defensive generic Cell Painting preprocessing workflow.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table containing the metadata and feature values used by the
-        operation.
-    metadata_columns : Optional[Sequence[str]]
-        Names of metadata columns that must be retained and excluded from
-        numeric feature calculations.
-    feature_columns : Optional[Sequence[str]]
-        Names of the numeric feature columns to include in the calculation.
-    additional_metadata_columns : Optional[Sequence[str]]
-        Additional columns to force into the metadata role during feature inference.
-    max_feature_missing_fraction : float
-        Maximum missing-value fraction permitted for a feature before removal.
-    max_sample_missing_fraction : float
-        Maximum missing-value fraction permitted for a profile before removal.
-    min_feature_variance : float
-        Minimum variance required to retain a feature.
-    min_unique_values : int
-        Minimum number of distinct non-missing values required to retain a feature.
-    max_zero_fraction : float
-        Maximum zero-value fraction permitted for a feature before removal.
-    remove_all_zero_rows : bool
-        Whether profiles containing only zero-valued features are removed.
-    all_zero_row_tolerance : float
-        Numerical tolerance used when identifying effectively all-zero rows.
-    remove_correlated : bool
-        Whether highly correlated redundant features are removed.
-    max_absolute_correlation : float
-        Absolute correlation threshold above which one feature from a redundant pair is removed.
-    max_features_for_correlation : int
-        Maximum number of features included in correlation filtering.
-    correlation_method : str
-        Correlation coefficient used to identify redundant features.
-    correlation_filter_strategy : str
-        Strategy used to choose which feature is removed from each highly correlated pair.
-    protected_features : Optional[Sequence[str]]
-        Feature names protected from optional filtering steps.
-    imputation_method : str
-        Imputation strategy applied to missing numeric feature values.
-    imputation_group_columns : Optional[Sequence[str]]
-        Columns defining groups within which imputation statistics are estimated.
-    add_missing_indicators : bool
-        Whether binary missingness-indicator features are created.
-    include_missing_indicators_in_correlation_filter : bool
-        Whether binary missingness indicators participate in correlation-based feature removal.
-    max_missing_indicators : int
-        Maximum number of missingness-indicator features to create.
-    minimum_missing_indicator_fraction : float
-        Minimum missing-value fraction required before creating a missingness indicator.
-    scaling_method : str
-        Feature-scaling transformation applied after imputation and normalisation.
-    standardise_metadata : bool
-        Whether metadata column names and values are standardised.
-    drop_unnamed_indexes : bool
-        Whether unnamed index-like columns are removed during input loading.
-    include_qc_numeric_features : bool
-        Whether numeric QC and provenance columns may be included as analysis features.
-    winsorise_lower_quantile : Optional[float]
-        Lower quantile used to cap extreme feature values.
-    winsorise_upper_quantile : Optional[float]
-        Upper quantile used to cap extreme feature values.
-    reference_normalisation_method : str
-        Reference-control normalisation strategy applied within the configured groups.
-    reference_column : Optional[str]
-        Name of the column containing reference.
-    reference_values : Optional[Sequence[str]]
-        Metadata values identifying the reference or control profiles.
-    reference_group_columns : Optional[Sequence[str]]
-        Columns defining the strata within which reference-control statistics are estimated.
-    reference_minimum_scale_absolute : float
-        Absolute lower bound applied to reference-group dispersion estimates.
-    reference_minimum_scale_fraction : float
-        Minimum reference scale expressed as a fraction of the global non-zero reference scale.
-    reference_scale_floor_policy : str
-        Action taken when a reference-control scale is below the configured numerical floor.
-    reference_normalised_value_clip : Optional[float]
-        Absolute clipping limit applied after reference-group normalisation.
-    numerical_warning_abs_value : float
-        Absolute feature-value threshold used to trigger a numerical warning.
-    numerical_warning_profile_norm_ratio : float
-        Profile-norm ratio threshold used to trigger a numerical warning.
-    batch_centering_method : str
-        Summary statistic used to centre features within each technical batch.
-    batch_centering_columns : Optional[Sequence[str]]
-        Columns defining the technical groups centred independently.
-    batch_correction_method : str
-        Batch-correction algorithm applied after reference normalisation.
-    batch_column : Optional[str]
-        Metadata column identifying batches or technical domains.
-    batch_protect_columns : Optional[Sequence[str]]
-        Biological covariates protected while estimating batch-correction effects.
-    batch_correction_min_batch_size : int
-        Minimum profiles required in a batch before batch correction is attempted.
-    replicate_group_columns : Optional[Sequence[str]]
-        Columns whose combined values identify biological replicate groups.
-    replicate_excluded_group_values : Optional[Sequence[str]]
-        Replicate-group values excluded from replicate-quality calculations.
-    replicate_max_pairs_per_group : Optional[int]
-        Maximum number of replicate pairs evaluated within each group.
-    replicate_random_state : int
-        Random seed used when replicate pairs must be sampled.
-    batch_report_columns : Optional[Sequence[str]]
-        Metadata columns tested for residual association with the processed feature space.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        data_frame: Input table containing the metadata and feature values used by the operation.
+        metadata_columns: Names of metadata columns that must be retained and excluded from numeric
+            feature calculations.
+        feature_columns: Names of the numeric feature columns to include in the calculation.
+        additional_metadata_columns: Additional columns to force into the metadata role during
+            feature inference.
+        max_feature_missing_fraction: Maximum missing-value fraction permitted for a feature before
+            removal.
+        max_sample_missing_fraction: Maximum missing-value fraction permitted for a profile before
+            removal.
+        min_feature_variance: Minimum variance required to retain a feature.
+        min_unique_values: Minimum number of distinct non-missing values required to retain a
+            feature.
+        max_zero_fraction: Maximum zero-value fraction permitted for a feature before removal.
+        remove_all_zero_rows: Whether profiles containing only zero-valued features are removed.
+        all_zero_row_tolerance: Numerical tolerance used when identifying effectively all-zero
+            rows.
+        remove_correlated: Whether highly correlated redundant features are removed.
+        max_absolute_correlation: Absolute correlation threshold above which one feature from a
+            redundant pair is removed.
+        max_features_for_correlation: Maximum number of features included in correlation filtering.
+        correlation_method: Correlation coefficient used to identify redundant features.
+        correlation_filter_strategy: Strategy used to choose which feature is removed from each
+            highly correlated pair.
+        protected_features: Feature names protected from optional filtering steps.
+        imputation_method: Imputation strategy applied to missing numeric feature values.
+        imputation_group_columns: Columns defining groups within which imputation statistics are
+            estimated.
+        add_missing_indicators: Whether binary missingness-indicator features are created.
+        include_missing_indicators_in_correlation_filter: Whether binary missingness indicators
+            participate in correlation-based feature removal.
+        max_missing_indicators: Maximum number of missingness-indicator features to create.
+        minimum_missing_indicator_fraction: Minimum missing-value fraction required before creating
+            a missingness indicator.
+        scaling_method: Feature-scaling transformation applied after imputation and normalisation.
+        standardise_metadata: Whether metadata column names and values are standardised.
+        drop_unnamed_indexes: Whether unnamed index-like columns are removed during input loading.
+        include_qc_numeric_features: Whether numeric QC and provenance columns may be included as
+            analysis features.
+        winsorise_lower_quantile: Lower quantile used to cap extreme feature values.
+        winsorise_upper_quantile: Upper quantile used to cap extreme feature values.
+        reference_normalisation_method: Reference-control normalisation strategy applied within the
+            configured groups.
+        reference_column: Name of the column containing reference.
+        reference_values: Metadata values identifying the reference or control profiles.
+        reference_group_columns: Columns defining the strata within which reference-control
+            statistics are estimated.
+        reference_minimum_scale_absolute: Absolute lower bound applied to reference-group
+            dispersion estimates.
+        reference_minimum_scale_fraction: Minimum reference scale expressed as a fraction of the
+            global non-zero reference scale.
+        reference_scale_floor_policy: Action taken when a reference-control scale is below the
+            configured numerical floor.
+        reference_normalised_value_clip: Absolute clipping limit applied after reference-group
+            normalisation.
+        numerical_warning_abs_value: Absolute feature-value threshold used to trigger a numerical
+            warning.
+        numerical_warning_profile_norm_ratio: Profile-norm ratio threshold used to trigger a
+            numerical warning.
+        batch_centering_method: Summary statistic used to centre features within each technical
+            batch.
+        batch_centering_columns: Columns defining the technical groups centred independently.
+        batch_correction_method: Batch-correction algorithm applied after reference normalisation.
+        batch_column: Metadata column identifying batches or technical domains.
+        batch_protect_columns: Biological covariates protected while estimating batch-correction
+            effects.
+        batch_correction_min_batch_size: Minimum profiles required in a batch before batch
+            correction is attempted.
+        replicate_group_columns: Columns whose combined values identify biological replicate
+            groups.
+        replicate_excluded_group_values: Replicate-group values excluded from replicate-quality
+            calculations.
+        replicate_max_pairs_per_group: Maximum number of replicate pairs evaluated within each
+            group.
+        replicate_random_state: Random seed used when replicate pairs must be sampled.
+        batch_report_columns: Metadata columns tested for residual association with the processed
+            feature space.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    Dict[str, pd.DataFrame]
-        Mapping of named outputs with keys including ``preprocessed``, ``imputed_unscaled_features_with_metadata``, ``feature_qc``, ``sample_qc_before_feature_qc``, ``sample_qc_after_feature_qc``, ``sample_qc``, ``all_zero_row_report``, ``imputation_report``, ``missingness_indicator_report``, ``metadata_alias_report``, and additional workflow-specific outputs.
+    Returns:
+        Mapping of named outputs with keys including ``preprocessed``,
+        ``imputed_unscaled_features_with_metadata``, ``feature_qc``,
+        ``sample_qc_before_feature_qc``, ``sample_qc_after_feature_qc``, ``sample_qc``,
+        ``all_zero_row_report``, ``imputation_report``, ``missingness_indicator_report``,
+        ``metadata_alias_report``, and additional workflow-specific outputs.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     validate_preprocessing_parameters(
         max_feature_missing_fraction=max_feature_missing_fraction,
@@ -2673,8 +2312,9 @@ def preprocess_profiles(
     )
     if features.shape[1] == 0:
         raise ValueError(
-            "No feature columns were detected. Supply --feature_columns explicitly, "
-            "or review whether the input table is metadata-only or already reduced to non-CellProfiler measurements."
+            "No feature columns were detected. Supply --feature_columns explicitly, or review"
+            " whether the input table is metadata-only or already reduced to non-CellProfiler"
+            " measurements."
         )
 
     sample_qc_before_feature_qc = calculate_sample_qc(
@@ -2688,21 +2328,21 @@ def preprocess_profiles(
         n_rows=int(sample_qc_before_feature_qc.shape[0]),
     )
 
-    features, nonfinite_report = replace_nonfinite_with_nan(
-        features=features, logger=logger
-    )
+    features, nonfinite_report = replace_nonfinite_with_nan(features=features, logger=logger)
     _decision_log(
         decisions,
         "nonfinite_values",
         "Converted positive/negative infinity to missing values before QC",
-        n_values_replaced=int(
-            nonfinite_report.get(
-                "n_total_values_replaced",
-                nonfinite_report.get("n_nonfinite_replaced", pd.Series(dtype=int)),
-            ).sum()
-        )
-        if not nonfinite_report.empty
-        else 0,
+        n_values_replaced=(
+            int(
+                nonfinite_report.get(
+                    "n_total_values_replaced",
+                    nonfinite_report.get("n_nonfinite_replaced", pd.Series(dtype=int)),
+                ).sum()
+            )
+            if not nonfinite_report.empty
+            else 0
+        ),
     )
 
     protected_feature_names = normalise_protected_feature_names(
@@ -2729,26 +2369,24 @@ def preprocess_profiles(
     )
     feature_qc["rescued_by_protection"] = False
     protected_to_rescue = [
-        feature
-        for feature in available_protected_features
-        if feature not in selected_features
+        feature for feature in available_protected_features if feature not in selected_features
     ]
     if protected_to_rescue:
         selected_features = list(dict.fromkeys(selected_features + protected_to_rescue))
-        feature_qc.loc[
-            feature_qc["feature"].isin(protected_to_rescue), "feature_qc_pass"
-        ] = True
-        feature_qc.loc[
-            feature_qc["feature"].isin(protected_to_rescue), "rescued_by_protection"
-        ] = True
+        feature_qc.loc[feature_qc["feature"].isin(protected_to_rescue), "feature_qc_pass"] = True
+        feature_qc.loc[feature_qc["feature"].isin(protected_to_rescue), "rescued_by_protection"] = (
+            True
+        )
     if not selected_features:
         raise ValueError(
-            "No features passed preprocessing QC. Review metadata/feature columns or relax thresholds."
+            "No features passed preprocessing QC. Review metadata/feature columns or relax"
+            " thresholds."
         )
     _decision_log(
         decisions,
         "feature_qc",
-        "Applied feature missingness/variance/uniqueness filters, rescuing requested protected features when usable",
+        "Applied feature missingness/variance/uniqueness filters, rescuing requested protected"
+        " features when usable",
         n_retained=len(selected_features),
         n_input=len(feature_names),
         n_protected_requested=len(protected_feature_names),
@@ -2763,30 +2401,28 @@ def preprocess_profiles(
         tolerance=all_zero_row_tolerance,
     )
     if remove_all_zero_rows:
-        keep_non_zero_rows = ~all_zero_row_report["all_zero_feature_row"].to_numpy(
-            dtype=bool
-        )
+        keep_non_zero_rows = ~all_zero_row_report["all_zero_feature_row"].to_numpy(dtype=bool)
         all_zero_row_report.loc[
             all_zero_row_report["all_zero_feature_row"],
             "removed_by_all_zero_row_filter",
         ] = True
         n_all_zero_removed = int((~keep_non_zero_rows).sum())
-        metadata_for_sample_qc = metadata.loc[keep_non_zero_rows, :].reset_index(
+        metadata_for_sample_qc = metadata.loc[keep_non_zero_rows, :].reset_index(drop=True)
+        selected_for_sample_qc = selected_for_sample_qc.loc[keep_non_zero_rows, :].reset_index(
             drop=True
         )
-        selected_for_sample_qc = selected_for_sample_qc.loc[
-            keep_non_zero_rows, :
-        ].reset_index(drop=True)
         _decision_log(
             decisions,
             "all_zero_row_filter",
-            "Removed profiles whose observed retained feature values were all zero after merged-table feature QC",
+            "Removed profiles whose observed retained feature values were all zero after"
+            " merged-table feature QC",
             n_removed=n_all_zero_removed,
             tolerance=all_zero_row_tolerance,
         )
         if logger is not None and n_all_zero_removed:
             logger.warning(
-                "Removed %s all-zero feature rows after merged profile construction and before imputation",
+                "Removed %s all-zero feature rows after merged profile construction and before"
+                " imputation",
                 n_all_zero_removed,
             )
     else:
@@ -2806,12 +2442,8 @@ def preprocess_profiles(
         sample_qc=sample_qc, max_missing_fraction=max_sample_missing_fraction
     )
     passed_rows = sample_qc["sample_qc_pass"].to_numpy(dtype=bool)
-    selected_metadata = metadata_for_sample_qc.loc[passed_rows, :].reset_index(
-        drop=True
-    )
-    selected_feature_matrix = selected_for_sample_qc.loc[passed_rows, :].reset_index(
-        drop=True
-    )
+    selected_metadata = metadata_for_sample_qc.loc[passed_rows, :].reset_index(drop=True)
+    selected_feature_matrix = selected_for_sample_qc.loc[passed_rows, :].reset_index(drop=True)
     _decision_log(
         decisions,
         "sample_qc",
@@ -2842,20 +2474,18 @@ def preprocess_profiles(
         group_columns=reference_group_columns,
         method=reference_normalisation_method,
     )
-    normalised_for_imputation, reference_normalisation_report = (
-        normalise_features_to_reference(
-            features=winsorised,
-            metadata=selected_metadata,
-            reference_column=reference_column,
-            reference_values=reference_values,
-            group_columns=reference_group_columns,
-            method=reference_normalisation_method,
-            minimum_scale_absolute=reference_minimum_scale_absolute,
-            minimum_scale_fraction=reference_minimum_scale_fraction,
-            scale_floor_policy=reference_scale_floor_policy,
-            normalised_value_clip=reference_normalised_value_clip,
-            logger=logger,
-        )
+    normalised_for_imputation, reference_normalisation_report = normalise_features_to_reference(
+        features=winsorised,
+        metadata=selected_metadata,
+        reference_column=reference_column,
+        reference_values=reference_values,
+        group_columns=reference_group_columns,
+        method=reference_normalisation_method,
+        minimum_scale_absolute=reference_minimum_scale_absolute,
+        minimum_scale_fraction=reference_minimum_scale_fraction,
+        scale_floor_policy=reference_scale_floor_policy,
+        normalised_value_clip=reference_normalised_value_clip,
+        logger=logger,
     )
     reference_normalisation_diagnostics = summarise_matrix_extremes(
         features=normalised_for_imputation,
@@ -2868,7 +2498,8 @@ def preprocess_profiles(
         _decision_log(
             decisions,
             "reference_normalisation",
-            "Normalised features to reference/control profiles before imputation so control statistics are not biased by imputed values",
+            "Normalised features to reference/control profiles before imputation so control"
+            " statistics are not biased by imputed values",
             method=reference_normalisation_method,
         )
 
@@ -2882,9 +2513,7 @@ def preprocess_profiles(
         if add_missing_indicators
         else (
             pd.DataFrame(index=normalised_for_imputation.index),
-            pd.DataFrame(
-                columns=["source_feature", "indicator_feature", "missing_fraction"]
-            ),
+            pd.DataFrame(columns=["source_feature", "indicator_feature", "missing_fraction"]),
         )
     )
     if not indicator_report.empty:
@@ -2942,7 +2571,8 @@ def preprocess_profiles(
         _decision_log(
             decisions,
             "batch_correction",
-            "Applied optional ComBat-style location/scale batch correction after imputation and before final scaling",
+            "Applied optional ComBat-style location/scale batch correction after imputation and"
+            " before final scaling",
             method=batch_correction_method,
             batch_column=str(batch_column),
         )
@@ -3047,9 +2677,11 @@ def preprocess_profiles(
         {
             "feature": final_features.columns.tolist(),
             "feature_role": [
-                "missingness_indicator"
-                if str(feature).startswith("MissingIndicator__")
-                else "biological_feature"
+                (
+                    "missingness_indicator"
+                    if str(feature).startswith("MissingIndicator__")
+                    else "biological_feature"
+                )
                 for feature in final_features.columns
             ],
         }
@@ -3085,34 +2717,35 @@ def preprocess_profiles(
             {
                 "stage": "protected_features_retained",
                 "n_features": int(
-                    sum(
-                        feature in final_features.columns
-                        for feature in protected_feature_names
-                    )
+                    sum(feature in final_features.columns for feature in protected_feature_names)
                 ),
             },
             {
                 "stage": "removed_by_feature_qc",
-                "n_features": int(
-                    (
-                        feature_selection_report["selection_reason"]
-                        .astype(str)
-                        .str.startswith("removed by feature QC")
-                    ).sum()
-                )
-                if not feature_selection_report.empty
-                else 0,
+                "n_features": (
+                    int(
+                        (
+                            feature_selection_report["selection_reason"]
+                            .astype(str)
+                            .str.startswith("removed by feature QC")
+                        ).sum()
+                    )
+                    if not feature_selection_report.empty
+                    else 0
+                ),
             },
             {
                 "stage": "removed_by_correlation_filter",
-                "n_features": int(
-                    (
-                        feature_selection_report["selection_reason"]
-                        == "removed by correlation filter"
-                    ).sum()
-                )
-                if not feature_selection_report.empty
-                else 0,
+                "n_features": (
+                    int(
+                        (
+                            feature_selection_report["selection_reason"]
+                            == "removed by correlation filter"
+                        ).sum()
+                    )
+                    if not feature_selection_report.empty
+                    else 0
+                ),
             },
         ]
     )
@@ -3213,16 +2846,16 @@ def preprocess_profiles(
             {"item": "n_features_after_qc", "value": int(len(selected_features))},
             {
                 "item": "n_nonfinite_or_extreme_feature_values_replaced",
-                "value": int(
-                    nonfinite_report.get(
-                        "n_total_values_replaced",
+                "value": (
+                    int(
                         nonfinite_report.get(
-                            "n_nonfinite_replaced", pd.Series(dtype=int)
-                        ),
-                    ).sum()
-                )
-                if not nonfinite_report.empty
-                else 0,
+                            "n_total_values_replaced",
+                            nonfinite_report.get("n_nonfinite_replaced", pd.Series(dtype=int)),
+                        ).sum()
+                    )
+                    if not nonfinite_report.empty
+                    else 0
+                ),
             },
             {
                 "item": "n_all_zero_feature_rows_flagged",
@@ -3230,9 +2863,7 @@ def preprocess_profiles(
             },
             {
                 "item": "n_all_zero_feature_rows_removed",
-                "value": int(
-                    all_zero_row_report["removed_by_all_zero_row_filter"].sum()
-                ),
+                "value": int(all_zero_row_report["removed_by_all_zero_row_filter"].sum()),
             },
             {
                 "item": "n_missing_feature_values_before_imputation",
@@ -3253,10 +2884,7 @@ def preprocess_profiles(
             {
                 "item": "n_correlated_features_removed",
                 "value": int(
-                    (
-                        correlation_report.get("status", pd.Series(dtype=str))
-                        == "removed"
-                    ).sum()
+                    (correlation_report.get("status", pd.Series(dtype=str)) == "removed").sum()
                 ),
             },
             {
@@ -3270,19 +2898,13 @@ def preprocess_profiles(
             {
                 "item": "n_protected_features_retained",
                 "value": int(
-                    sum(
-                        feature in final_features.columns
-                        for feature in protected_feature_names
-                    )
+                    sum(feature in final_features.columns for feature in protected_feature_names)
                 ),
             },
             {
                 "item": "n_excluded_numeric_qc_or_provenance_columns",
                 "value": int(
-                    (
-                        column_role_report["role"]
-                        == "excluded_numeric_qc_or_provenance"
-                    ).sum()
+                    (column_role_report["role"] == "excluded_numeric_qc_or_provenance").sum()
                 ),
             },
             {"item": "imputation_method", "value": imputation_method},
@@ -3366,13 +2988,9 @@ def preprocess_profiles(
         "before_after_replicate_correlations": before_after_qc[
             "before_after_replicate_correlations"
         ],
-        "before_after_replicate_summary": before_after_qc[
-            "before_after_replicate_summary"
-        ],
+        "before_after_replicate_summary": before_after_qc["before_after_replicate_summary"],
         "replicate_group_audit": before_after_qc["replicate_group_audit"],
-        "before_after_batch_pc_association": before_after_qc[
-            "before_after_batch_pc_association"
-        ],
+        "before_after_batch_pc_association": before_after_qc["before_after_batch_pc_association"],
         "correlation_filter_report": correlation_report,
         "final_matrix_validation": final_matrix_validation,
         "retained_features": retained_features,

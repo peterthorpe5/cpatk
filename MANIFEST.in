@@ -1,20 +1,9 @@
-include LICENSE
-include README.md
-include CPATK_v0_2_38_PRODUCTION_RELEASE_NOTES.md
-include CPATK_v0_2_38_INSTALL_AND_SYNC.md
-include CPATK_v0_2_38_SLURM_QUICKSTART.md
-include CPATK_v0_2_38_test_results.txt
-include run_cpatk_v0_2_37_comprehensive_synthetic_latent_validation_slurm.sh
-include run_cpatk_v0_2_37_multidataset_preprocess_first_slurm.sh
-include run_malaria_cpatk_v0_2_37_fast_tmp_parquet_slurm.sh
-include run_mitotox_cpatk_v0_2_37_fast_tmp_parquet_slurm.sh
-
+include README.md LICENSE START_HERE.sh
 recursive-include docs *.md
-recursive-include examples *.md *.sh *.tsv
-recursive-include cpatk/resources *.md *.tsv
+recursive-include examples *.tsv *.json *.md *.sh
+recursive-include dundee *.sh
+recursive-include scripts *.py
+recursive-include cpatk/resources *.md *.tsv *.css *.html *.js
 recursive-include tests *.py
-
-global-exclude .DS_Store
-global-exclude ._*
-global-exclude *.py[cod]
-global-exclude __pycache__
+recursive-include validation *.tsv *.tsv.gz
+global-exclude .DS_Store ._* *.py[cod]

@@ -17,8 +17,8 @@ import numpy as np
 import pandas as pd
 
 try:
-    from scipy.spatial.distance import pdist, squareform
     from scipy.cluster.hierarchy import dendrogram, fcluster, leaves_list, linkage
+    from scipy.spatial.distance import pdist, squareform
 
     SCIPY_IMPORT_ERROR = None
 except Exception as exc:  # pragma: no cover - exercised in broken HPC environments
@@ -50,22 +50,14 @@ except Exception as exc:  # pragma: no cover - exercised in broken HPC environme
 def require_scipy_stack(*, purpose: str) -> None:
     """Raise a clear error when SciPy clustering/distance helpers are unavailable.
 
-    Parameters
-    ----------
-    purpose : str
-        Human-readable description used to provide a clear dependency or
-        validation error.
+    Args:
+        purpose: Human-readable description used to provide a clear dependency or validation error.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
 
-
-    Raises
-    ------
-    ImportError
-        If a required optional dependency is unavailable.
+    Raises:
+        ImportError: If a required optional dependency is unavailable.
     """
     if SCIPY_IMPORT_ERROR is not None:
         raise ImportError(
@@ -78,22 +70,14 @@ def require_scipy_stack(*, purpose: str) -> None:
 def require_sklearn_stack(*, purpose: str) -> None:
     """Raise a clear error when scikit-learn helpers are unavailable.
 
-    Parameters
-    ----------
-    purpose : str
-        Human-readable description used to provide a clear dependency or
-        validation error.
+    Args:
+        purpose: Human-readable description used to provide a clear dependency or validation error.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
 
-
-    Raises
-    ------
-    ImportError
-        If a required optional dependency is unavailable.
+    Raises:
+        ImportError: If a required optional dependency is unavailable.
     """
     if SKLEARN_IMPORT_ERROR is not None:
         raise ImportError(
@@ -116,33 +100,23 @@ def simple_kmeans_labels(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Cluster rows with a small deterministic NumPy K-means implementation.
 
-            This avoids relying on optional threaded K-means backends inside test and
-            HPC environments while keeping behaviour deterministic and auditable. Rows
-            are treated as L2-normalised embeddings, so cosine assignment is used.
+    This avoids relying on optional threaded K-means backends inside test and HPC environments
+    while keeping behaviour deterministic and auditable. Rows are treated as L2-normalised
+    embeddings, so cosine assignment is used.
 
-    Parameters
-    ----------
-    values : np.ndarray
-        Input values to transform, compare, or encode.
-    n_clusters : int
-        Number of clusters used by the operation.
-    random_state : int
-        Random seed used to make sampling and model fitting reproducible.
-    max_iter : int
-        Maximum number of centroid-update iterations before deterministic K-means stops.
-    tol : float
-        Numerical tolerance used for equality or convergence checks.
+    Args:
+        values: Input values to transform, compare, or encode.
+        n_clusters: Number of clusters used by the operation.
+        random_state: Random seed used to make sampling and model fitting reproducible.
+        max_iter: Maximum number of centroid-update iterations before deterministic K-means stops.
+        tol: Numerical tolerance used for equality or convergence checks.
 
-    Returns
-    -------
-    tuple[np.ndarray, np.ndarray]
+    Returns:
         Tuple containing, in order, the labels, and the centres.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     x = np.asarray(values, dtype=float)
     if x.ndim != 2:
@@ -178,24 +152,16 @@ def simple_kmeans_labels(
 def l2_normalise_matrix(*, values: np.ndarray, eps: float = 1e-12) -> np.ndarray:
     """Return a row-wise L2-normalised copy of a numeric matrix.
 
-    Parameters
-    ----------
-    values : np.ndarray
-        Input values to transform, compare, or encode.
-    eps : float
-        Small positive constant used to prevent unstable numerical operations.
+    Args:
+        values: Input values to transform, compare, or encode.
+        eps: Small positive constant used to prevent unstable numerical operations.
 
-    Returns
-    -------
-    np.ndarray
+    Returns:
         NumPy array containing the calculated values.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     x = np.asarray(values, dtype=float)
     if x.ndim != 2:
@@ -208,15 +174,12 @@ def l2_normalise_matrix(*, values: np.ndarray, eps: float = 1e-12) -> np.ndarray
 def _mode_or_first(series: pd.Series) -> object:
     """Return the modal non-null value from a Series, or NA if unavailable.
 
-    Parameters
-    ----------
-    series : pd.Series
-        Pandas Series containing the values to transform or summarise.
+    Args:
+        series: Pandas Series containing the values to transform or summarise.
 
-    Returns
-    -------
-    object
-        Canonicalised scalar representing the iloc; the concrete type depends on the supplied value.
+    Returns:
+        Canonicalised scalar representing the iloc; the concrete type depends on the supplied
+        value.
     """
     clean = series.dropna()
     if clean.empty:
@@ -237,32 +200,20 @@ def aggregate_profiles(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Aggregate replicate rows to one vector per identifier.
 
-    Parameters
-    ----------
-    table : pd.DataFrame
-        Input table containing identifiers, metadata and numeric features.
-    id_column : str
-        Column used to define replicate groups, usually ``cpd_id``.
-    feature_columns : Sequence[str]
-        Numeric columns to aggregate.
-    metadata_columns : Optional[Sequence[str]]
-        Optional metadata columns to carry forward as modal values.
-    method : str
-        ``median`` or ``mean``.
+    Args:
+        table: Input table containing identifiers, metadata and numeric features.
+        id_column: Column used to define replicate groups, usually ``cpd_id``.
+        feature_columns: Numeric columns to aggregate.
+        metadata_columns: Optional metadata columns to carry forward as modal values.
+        method: ``median`` or ``mean``.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame]
+    Returns:
         Aggregated feature table and an aggregation summary.
 
-
-    Raises
-    ------
-    KeyError
-        If a required key or table column is missing.
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        KeyError: If a required key or table column is missing.
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if id_column not in table.columns:
         raise KeyError(f"Identifier column is missing: {id_column}")
@@ -310,26 +261,18 @@ def prepare_embedding_matrix(
 ) -> tuple[pd.DataFrame, np.ndarray, list[str], pd.DataFrame]:
     """Build an aggregated embedding table and aligned numeric matrix.
 
-    Parameters
-    ----------
-    table : pd.DataFrame
-        Input table used by the operation.
-    id_column : str
-        Column containing stable profile, compound, or sample identifiers.
-    feature_columns : Sequence[str]
-        Names of the numeric feature columns to include in the calculation.
-    metadata_columns : Optional[Sequence[str]]
-        Names of metadata columns that must be retained and excluded from
-        numeric feature calculations.
-    aggregate_method : str
-        Summary statistic used to aggregate replicate profiles.
-    normalise : bool
-        Whether vectors are normalised before distance calculation.
+    Args:
+        table: Input table used by the operation.
+        id_column: Column containing stable profile, compound, or sample identifiers.
+        feature_columns: Names of the numeric feature columns to include in the calculation.
+        metadata_columns: Names of metadata columns that must be retained and excluded from numeric
+            feature calculations.
+        aggregate_method: Summary statistic used to aggregate replicate profiles.
+        normalise: Whether vectors are normalised before distance calculation.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, np.ndarray, list[str], pd.DataFrame]
-        Tuple containing, in order, the aggregated profile table, the x values, the feature column names, and the summary table.
+    Returns:
+        Tuple containing, in order, the aggregated profile table, the x values, the feature column
+        names, and the summary table.
     """
     aggregated, summary = aggregate_profiles(
         table=table,
@@ -338,9 +281,7 @@ def prepare_embedding_matrix(
         metadata_columns=metadata_columns,
         method=aggregate_method,
     )
-    feature_columns = [
-        column for column in feature_columns if column in aggregated.columns
-    ]
+    feature_columns = [column for column in feature_columns if column in aggregated.columns]
     x = aggregated.loc[:, feature_columns].apply(pd.to_numeric, errors="coerce")
     if x.isna().any().any():
         medians = x.median(axis=0, skipna=True)
@@ -361,18 +302,12 @@ def choose_k_by_silhouette(
 ) -> tuple[int, pd.DataFrame]:
     """Choose a K-means cluster number using cosine silhouette score.
 
-    Parameters
-    ----------
-    values : np.ndarray
-        Input values to transform, compare, or encode.
-    k_values : Sequence[int]
-        Candidate neighbourhood or cluster sizes to evaluate.
-    random_state : int
-        Random seed used to make sampling and model fitting reproducible.
+    Args:
+        values: Input values to transform, compare, or encode.
+        k_values: Candidate neighbourhood or cluster sizes to evaluate.
+        random_state: Random seed used to make sampling and model fitting reproducible.
 
-    Returns
-    -------
-    tuple[int, pd.DataFrame]
+    Returns:
         Tuple containing, in order, the best, and the table.
     """
     x = np.asarray(values, dtype=float)
@@ -383,9 +318,7 @@ def choose_k_by_silhouette(
             rows.append({"k": k, "silhouette": np.nan, "status": "skipped_invalid_k"})
             continue
         try:
-            labels, _ = simple_kmeans_labels(
-                values=x, n_clusters=k, random_state=random_state
-            )
+            labels, _ = simple_kmeans_labels(values=x, n_clusters=k, random_state=random_state)
             require_sklearn_stack(purpose="silhouette-based K selection")
             score = silhouette_score(x, labels, metric="cosine")
             rows.append({"k": k, "silhouette": float(score), "status": "tested"})
@@ -396,9 +329,7 @@ def choose_k_by_silhouette(
     if tested.empty:
         fallback = max(2, min(int(np.sqrt(max(n, 2))), n - 1))
         return fallback, table
-    best = int(
-        tested.sort_values(["silhouette", "k"], ascending=[False, True]).iloc[0]["k"]
-    )
+    best = int(tested.sort_values(["silhouette", "k"], ascending=[False, True]).iloc[0]["k"])
     return best, table
 
 
@@ -412,36 +343,25 @@ def bootstrap_kmeans_stability(
 ) -> tuple[int, pd.DataFrame]:
     """Evaluate K-means stability using bootstrap ARI and silhouette metrics.
 
-            A final K-means model is fitted on the full matrix for each candidate k.
-            Bootstrap models are fitted to subsampled rows, and unobserved rows are
-            assigned to their nearest bootstrap centroid by cosine similarity.  Stability
-            is the mean adjusted Rand index between the full-data labels and the
-            bootstrap-extended labels.  This is more defensible than relying on a single
-            visually pleasing UMAP.
+    A final K-means model is fitted on the full matrix for each candidate k. Bootstrap models are
+    fitted to subsampled rows, and unobserved rows are assigned to their nearest bootstrap centroid
+    by cosine similarity. Stability is the mean adjusted Rand index between the full-data labels
+    and the bootstrap-extended labels. This is more defensible than relying on a single visually
+    pleasing UMAP.
 
-    Parameters
-    ----------
-    values : np.ndarray
-        Input values to transform, compare, or encode.
-    k_values : Sequence[int]
-        Candidate neighbourhood or cluster sizes to evaluate.
-    n_bootstraps : int
-        Number of bootstraps used by the operation.
-    subsample_fraction : float
-        Fraction of profiles sampled in each bootstrap clustering iteration.
-    random_state : int
-        Random seed used to make sampling and model fitting reproducible.
+    Args:
+        values: Input values to transform, compare, or encode.
+        k_values: Candidate neighbourhood or cluster sizes to evaluate.
+        n_bootstraps: Number of bootstraps used by the operation.
+        subsample_fraction: Fraction of profiles sampled in each bootstrap clustering iteration.
+        random_state: Random seed used to make sampling and model fitting reproducible.
 
-    Returns
-    -------
-    tuple[int, pd.DataFrame]
+    Returns:
         Tuple containing, in order, the best, and the table.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     x = np.asarray(values, dtype=float)
     if x.ndim != 2:
@@ -468,9 +388,7 @@ def bootstrap_kmeans_stability(
                 }
             )
             continue
-        full_labels, _ = simple_kmeans_labels(
-            values=x, n_clusters=k, random_state=random_state
-        )
+        full_labels, _ = simple_kmeans_labels(values=x, n_clusters=k, random_state=random_state)
         try:
             require_sklearn_stack(purpose="bootstrap K-means stability")
             full_silhouette = silhouette_score(x, full_labels, metric="cosine")
@@ -500,15 +418,11 @@ def bootstrap_kmeans_stability(
         rows.append(
             {
                 "k": k,
-                "mean_bootstrap_ari": float(np.mean(ari_values))
-                if ari_values
-                else np.nan,
-                "sd_bootstrap_ari": float(np.std(ari_values, ddof=1))
-                if len(ari_values) > 1
-                else 0.0,
-                "mean_bootstrap_silhouette": float(np.mean(sil_values))
-                if sil_values
-                else np.nan,
+                "mean_bootstrap_ari": float(np.mean(ari_values)) if ari_values else np.nan,
+                "sd_bootstrap_ari": (
+                    float(np.std(ari_values, ddof=1)) if len(ari_values) > 1 else 0.0
+                ),
+                "mean_bootstrap_silhouette": float(np.mean(sil_values)) if sil_values else np.nan,
                 "full_silhouette": float(full_silhouette),
                 "n_successful_bootstraps": int(len(ari_values)),
                 "status": "tested" if ari_values else "failed",
@@ -517,16 +431,12 @@ def bootstrap_kmeans_stability(
     table = pd.DataFrame(rows)
     tested = table.loc[table["status"].eq("tested"), :].copy()
     if tested.empty:
-        best_k, _ = choose_k_by_silhouette(
-            values=x, k_values=k_values, random_state=random_state
-        )
+        best_k, _ = choose_k_by_silhouette(values=x, k_values=k_values, random_state=random_state)
         return best_k, table
     tested["rank_score"] = tested["mean_bootstrap_ari"].fillna(-np.inf) + (
         0.1 * tested["mean_bootstrap_silhouette"].fillna(-np.inf)
     )
-    best = int(
-        tested.sort_values(["rank_score", "k"], ascending=[False, True]).iloc[0]["k"]
-    )
+    best = int(tested.sort_values(["rank_score", "k"], ascending=[False, True]).iloc[0]["k"])
     return best, table
 
 
@@ -547,44 +457,28 @@ def make_pseudo_anchors(
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Generate pseudo-MOA anchors from numeric embeddings/features.
 
-    Parameters
-    ----------
-    table : pd.DataFrame
-        Input table used by the operation.
-    id_column : str
-        Column containing stable profile, compound, or sample identifiers.
-    feature_columns : Sequence[str]
-        Names of the numeric feature columns to include in the calculation.
-    metadata_columns : Optional[Sequence[str]]
-        Names of metadata columns that must be retained and excluded from
-        numeric feature calculations.
-    aggregate_method : str
-        Summary statistic used to aggregate replicate profiles.
-    n_clusters : int
-        Number of clusters used by the operation.
-    auto_k : bool
-        Whether the number of clusters is selected automatically.
-    k_values : Optional[Sequence[int]]
-        Candidate neighbourhood or cluster sizes to evaluate.
-    bootstrap : bool
-        Whether bootstrap resampling is enabled.
-    n_bootstraps : int
-        Number of bootstraps used by the operation.
-    subsample_fraction : float
-        Fraction of profiles sampled in each bootstrap clustering iteration.
-    random_state : int
-        Random seed used to make sampling and model fitting reproducible.
+    Args:
+        table: Input table used by the operation.
+        id_column: Column containing stable profile, compound, or sample identifiers.
+        feature_columns: Names of the numeric feature columns to include in the calculation.
+        metadata_columns: Names of metadata columns that must be retained and excluded from numeric
+            feature calculations.
+        aggregate_method: Summary statistic used to aggregate replicate profiles.
+        n_clusters: Number of clusters used by the operation.
+        auto_k: Whether the number of clusters is selected automatically.
+        k_values: Candidate neighbourhood or cluster sizes to evaluate.
+        bootstrap: Whether bootstrap resampling is enabled.
+        n_bootstraps: Number of bootstraps used by the operation.
+        subsample_fraction: Fraction of profiles sampled in each bootstrap clustering iteration.
+        random_state: Random seed used to make sampling and model fitting reproducible.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]
-        Tuple containing pseudo-anchor profiles, anchor summary statistics, profile-to-cluster assignments, and the cluster-count selection table.
+    Returns:
+        Tuple containing pseudo-anchor profiles, anchor summary statistics, profile-to-cluster
+        assignments, and the cluster-count selection table.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     emb, x, _, aggregation_summary = prepare_embedding_matrix(
         table=table,
@@ -596,9 +490,7 @@ def make_pseudo_anchors(
     )
     n = x.shape[0]
     if n < 2:
-        raise ValueError(
-            "At least two unique identifiers are needed for pseudo-anchors."
-        )
+        raise ValueError("At least two unique identifiers are needed for pseudo-anchors.")
     if k_values is None:
         root = max(2, int(np.sqrt(n)))
         k_values = sorted(
@@ -628,22 +520,16 @@ def make_pseudo_anchors(
             )
     else:
         selected_k = max(2, min(int(n_clusters), n - 1))
-        k_selection = pd.DataFrame(
-            [{"k": selected_k, "status": "fixed", "silhouette": np.nan}]
-        )
+        k_selection = pd.DataFrame([{"k": selected_k, "status": "fixed", "silhouette": np.nan}])
     labels, _ = simple_kmeans_labels(
         values=x,
         n_clusters=selected_k,
         random_state=random_state,
     )
     unique_labels = sorted(np.unique(labels))
-    mapping = {
-        label: f"PseudoMOA_{idx + 1:04d}" for idx, label in enumerate(unique_labels)
-    }
+    mapping = {label: f"PseudoMOA_{idx + 1:04d}" for idx, label in enumerate(unique_labels)}
     pseudo = [mapping[int(label)] for label in labels]
-    anchors = pd.DataFrame(
-        {id_column: emb[id_column].astype(str), "pseudo_moa": pseudo}
-    )
+    anchors = pd.DataFrame({id_column: emb[id_column].astype(str), "pseudo_moa": pseudo})
     clusters = pd.DataFrame(
         {
             id_column: emb[id_column].astype(str),
@@ -651,11 +537,7 @@ def make_pseudo_anchors(
             "pseudo_moa": pseudo,
         }
     )
-    summary = (
-        clusters.groupby("pseudo_moa", dropna=False)
-        .size()
-        .reset_index(name="n_compounds")
-    )
+    summary = clusters.groupby("pseudo_moa", dropna=False).size().reset_index(name="n_compounds")
     summary["selected_k"] = selected_k
     summary["bootstrap_used"] = bool(bootstrap)
     summary["aggregate_method"] = aggregate_method
@@ -663,9 +545,7 @@ def make_pseudo_anchors(
         anchors,
         summary,
         clusters,
-        k_selection.merge(aggregation_summary.head(0), how="cross")
-        if False
-        else k_selection,
+        k_selection.merge(aggregation_summary.head(0), how="cross") if False else k_selection,
     )
 
 
@@ -678,37 +558,23 @@ def normalise_phenotype_label_table(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Return a cleaned compound-to-phenotype label table and an audit table.
 
-    Parameters
-    ----------
-    label_table : pd.DataFrame
-        Input table containing compound identifiers and biological phenotype
-        or mechanism labels.
-    id_column : str
-        Column containing compound identifiers. This should match the
-        identifier used in the embedding/profile table, usually ``cpd_id``.
-    label_column : str
-        Column containing phenotype labels.
-    split_regex : Optional[str]
-        Optional regular expression used to split multi-label cells. If
-        omitted, each cell is treated as one label. This is safer when
-        labels contain punctuation that is meaningful to the curator.
+    Args:
+        label_table: Input table containing compound identifiers and biological phenotype or
+            mechanism labels.
+        id_column: Column containing compound identifiers. This should match the identifier used in
+            the embedding/profile table, usually ``cpd_id``.
+        label_column: Column containing phenotype labels.
+        split_regex: Optional regular expression used to split multi-label cells. If omitted, each
+            cell is treated as one label. This is safer when labels contain punctuation that is
+            meaningful to the curator.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame]
+    Returns:
         The cleaned long-format label table and a compact audit table.
 
-
-    Raises
-    ------
-    KeyError
-        If a required key or table column is missing.
+    Raises:
+        KeyError: If a required key or table column is missing.
     """
-    missing = [
-        column
-        for column in (id_column, label_column)
-        if column not in label_table.columns
-    ]
+    missing = [column for column in (id_column, label_column) if column not in label_table.columns]
     if missing:
         raise KeyError(f"Phenotype label table is missing required columns: {missing}")
 
@@ -729,9 +595,7 @@ def normalise_phenotype_label_table(
     n_after_missing = int(raw.shape[0])
     exact_duplicates = int(raw.duplicated(subset=[id_column, label_column]).sum())
     clean = raw.drop_duplicates(subset=[id_column, label_column]).reset_index(drop=True)
-    multi_label_counts = clean.groupby(id_column, dropna=False)[label_column].nunique(
-        dropna=True
-    )
+    multi_label_counts = clean.groupby(id_column, dropna=False)[label_column].nunique(dropna=True)
     n_multi_label_ids = int((multi_label_counts > 1).sum())
     audit = pd.DataFrame(
         [
@@ -764,67 +628,40 @@ def label_pseudo_anchor_clusters(
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Annotate pseudo-anchor clusters using known compound phenotypes.
 
-            The function keeps pseudo-anchor identifiers intact, but adds a final
-            interpretable label column. A cluster receives the dominant phenotype label
-            only when enough of its compounds are labelled and the dominant label is
-            sufficiently consistent among labelled members. Otherwise the final label
-            remains the pseudo-anchor identifier, preventing weak annotation from being
-            over-interpreted.
+    The function keeps pseudo-anchor identifiers intact, but adds a final interpretable label
+    column. A cluster receives the dominant phenotype label only when enough of its compounds are
+    labelled and the dominant label is sufficiently consistent among labelled members. Otherwise
+    the final label remains the pseudo-anchor identifier, preventing weak annotation from being
+    over-interpreted.
 
-    Parameters
-    ----------
-    anchors : pd.DataFrame
-        Pseudo-anchor assignment table produced by
-        :func:`make_pseudo_anchors`.
-    clusters : pd.DataFrame
-        Cluster membership table produced by :func:`make_pseudo_anchors`.
-    label_table : pd.DataFrame
-        Clean long-format table containing identifier and label columns.
-    id_column : str
-        Compound identifier column.
-    label_column : str
-        Phenotype label column in ``label_table``.
-    pseudo_column : str
-        Pseudo-anchor column to annotate.
-    final_column : str
-        Name of the final interpreted MOA/phenotype column to add.
-    min_labelled_fraction : float
-        Minimum fraction of all cluster members that must have at least one
-        phenotype label before the cluster can receive a biological label.
-    min_dominant_fraction : float
-        Minimum fraction of labelled members supporting the dominant
-        phenotype.
-    top_n_labels : int
-        Number of label/count pairs to include in the compact top-label
-        summary.
+    Args:
+        anchors: Pseudo-anchor assignment table produced by :func:`make_pseudo_anchors`.
+        clusters: Cluster membership table produced by :func:`make_pseudo_anchors`.
+        label_table: Clean long-format table containing identifier and label columns.
+        id_column: Compound identifier column.
+        label_column: Phenotype label column in ``label_table``.
+        pseudo_column: Pseudo-anchor column to annotate.
+        final_column: Name of the final interpreted MOA/phenotype column to add.
+        min_labelled_fraction: Minimum fraction of all cluster members that must have at least one
+            phenotype label before the cluster can receive a biological label.
+        min_dominant_fraction: Minimum fraction of labelled members supporting the dominant
+            phenotype.
+        top_n_labels: Number of label/count pairs to include in the compact top-label summary.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]
-        Labelled anchors, labelled clusters and a cluster-level label
-        summary.
+    Returns:
+        Labelled anchors, labelled clusters and a cluster-level label summary.
 
-
-    Raises
-    ------
-    KeyError
-        If a required key or table column is missing.
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        KeyError: If a required key or table column is missing.
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     for table_name, table in {"anchors": anchors, "clusters": clusters}.items():
-        missing = [
-            column
-            for column in (id_column, pseudo_column)
-            if column not in table.columns
-        ]
+        missing = [column for column in (id_column, pseudo_column) if column not in table.columns]
         if missing:
             raise KeyError(f"{table_name} table is missing required columns: {missing}")
     missing_label = [
-        column
-        for column in (id_column, label_column)
-        if column not in label_table.columns
+        column for column in (id_column, label_column) if column not in label_table.columns
     ]
     if missing_label:
         raise KeyError(f"Label table is missing required columns: {missing_label}")
@@ -844,14 +681,11 @@ def label_pseudo_anchor_clusters(
     merged = membership.merge(labels, on=id_column, how="left")
 
     summary_rows = []
-    for pseudo_name, members in membership.groupby(
-        pseudo_column, sort=False, dropna=False
-    ):
+    for pseudo_name, members in membership.groupby(pseudo_column, sort=False, dropna=False):
         member_ids = members[id_column].astype(str).unique().tolist()
         n_members = len(member_ids)
         labelled = merged.loc[
-            merged[pseudo_column].astype(str).eq(str(pseudo_name))
-            & merged[label_column].notna(),
+            merged[pseudo_column].astype(str).eq(str(pseudo_name)) & merged[label_column].notna(),
             [id_column, label_column],
         ].drop_duplicates()
         n_labelled = int(labelled[id_column].nunique(dropna=True))
@@ -936,45 +770,27 @@ def build_moa_centroids(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Build one or more normalised centroids for each anchor MOA.
 
-    Parameters
-    ----------
-    embedding_table : pd.DataFrame
-        Table containing embedding coordinates and aligned metadata.
-    anchors : pd.DataFrame
-        Reference profiles or pseudo-anchors used for similarity assignment.
-    id_column : str
-        Column containing stable profile, compound, or sample identifiers.
-    moa_column : str
-        Name of the column containing moa.
-    feature_columns : Sequence[str]
-        Names of the numeric feature columns to include in the calculation.
-    centroid_method : str
-        Summary statistic used to calculate class or pseudo-anchor centroids.
-    n_subcentroids : int
-        Number of subcentroids used by the operation.
-    shrinkage : float
-        Shrinkage strength applied to stabilise the estimate.
-    adaptive_shrinkage : bool
-        Whether shrinkage strength is estimated adaptively from the data.
-    adaptive_c : float
-        Whether the regularisation parameter is estimated adaptively.
-    adaptive_max : float
-        Upper bound considered by adaptive parameter selection.
-    random_state : int
-        Random seed used to make sampling and model fitting reproducible.
+    Args:
+        embedding_table: Table containing embedding coordinates and aligned metadata.
+        anchors: Reference profiles or pseudo-anchors used for similarity assignment.
+        id_column: Column containing stable profile, compound, or sample identifiers.
+        moa_column: Name of the column containing moa.
+        feature_columns: Names of the numeric feature columns to include in the calculation.
+        centroid_method: Summary statistic used to calculate class or pseudo-anchor centroids.
+        n_subcentroids: Number of subcentroids used by the operation.
+        shrinkage: Shrinkage strength applied to stabilise the estimate.
+        adaptive_shrinkage: Whether shrinkage strength is estimated adaptively from the data.
+        adaptive_c: Whether the regularisation parameter is estimated adaptively.
+        adaptive_max: Upper bound considered by adaptive parameter selection.
+        random_state: Random seed used to make sampling and model fitting reproducible.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame]
+    Returns:
         Tuple containing, in order, the class-centroid table, and the summary table.
 
-    Raises
-    ------
-    KeyError
-        If a required key or table column is missing.
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        KeyError: If a required key or table column is missing.
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if id_column not in embedding_table.columns:
         raise KeyError(f"Identifier column is missing from embeddings: {id_column}")
@@ -1002,14 +818,10 @@ def build_moa_centroids(
     def effective_alpha(n_members: int) -> float:
         """Perform the effective alpha operation.
 
-        Parameters
-        ----------
-        n_members : int
-            Number of members used by the operation.
+        Args:
+            n_members: Number of members used by the operation.
 
-        Returns
-        -------
-        float
+        Returns:
             Floating-point value representing the output of ``max``.
         """
         alpha = shrinkage
@@ -1069,9 +881,9 @@ def build_moa_centroids(
                     "centroid_index": int(sub_index),
                     "n_members": int(sub_matrix.shape[0]),
                     "shrinkage": float(alpha),
-                    "method": centroid_method
-                    if n_subcentroids <= 1
-                    else f"kmeans/{centroid_method}",
+                    "method": (
+                        centroid_method if n_subcentroids <= 1 else f"kmeans/{centroid_method}"
+                    ),
                     "status": "ok",
                 }
             )
@@ -1085,16 +897,11 @@ def build_moa_centroids(
 def cosine_scores(*, query: np.ndarray, centroids: np.ndarray) -> np.ndarray:
     """Return cosine-similarity scores for L2-normalised rows.
 
-    Parameters
-    ----------
-    query : np.ndarray
-        Query profile, query identifier, or query-specific values.
-    centroids : np.ndarray
-        Numeric group-centroid matrix.
+    Args:
+        query: Query profile, query identifier, or query-specific values.
+        centroids: Numeric group-centroid matrix.
 
-    Returns
-    -------
-    np.ndarray
+    Returns:
         NumPy array containing the calculated values.
     """
     return np.asarray(query, dtype=float) @ np.asarray(centroids, dtype=float).T
@@ -1103,18 +910,12 @@ def cosine_scores(*, query: np.ndarray, centroids: np.ndarray) -> np.ndarray:
 def csls_scores(*, query: np.ndarray, centroids: np.ndarray, k: int = 10) -> np.ndarray:
     """Return cross-domain similarity local scaling scores.
 
-    Parameters
-    ----------
-    query : np.ndarray
-        Query profile, query identifier, or query-specific values.
-    centroids : np.ndarray
-        Numeric group-centroid matrix.
-    k : int
-        Neighbourhood size or rank used by the calculation.
+    Args:
+        query: Query profile, query identifier, or query-specific values.
+        centroids: Numeric group-centroid matrix.
+        k: Neighbourhood size or rank used by the calculation.
 
-    Returns
-    -------
-    np.ndarray
+    Returns:
         NumPy array containing the calculated values.
     """
     q = np.asarray(query, dtype=float)
@@ -1124,29 +925,19 @@ def csls_scores(*, query: np.ndarray, centroids: np.ndarray, k: int = 10) -> np.
     scores = q @ c.T
     kq = max(1, min(int(k), c.shape[0]))
     kc = max(1, min(int(k), q.shape[0]))
-    rq = np.partition(scores, kth=scores.shape[1] - kq, axis=1)[:, -kq:].mean(
-        axis=1, keepdims=True
-    )
-    rc = np.partition(scores, kth=scores.shape[0] - kc, axis=0)[-kc:, :].mean(
-        axis=0, keepdims=True
-    )
+    rq = np.partition(scores, kth=scores.shape[1] - kq, axis=1)[:, -kq:].mean(axis=1, keepdims=True)
+    rc = np.partition(scores, kth=scores.shape[0] - kc, axis=0)[-kc:, :].mean(axis=0, keepdims=True)
     return (2.0 * scores) - rq - rc
 
 
 def _softmax(values: np.ndarray, temperature: float = 0.1) -> np.ndarray:
     """Return a numerically stable softmax vector.
 
-    Parameters
-    ----------
-    values : np.ndarray
-        Input values to transform, compare, or encode.
-    temperature : float
-        Positive temperature parameter controlling contrastive-logit
-        scaling.
+    Args:
+        values: Input values to transform, compare, or encode.
+        temperature: Positive temperature parameter controlling contrastive-logit scaling.
 
-    Returns
-    -------
-    np.ndarray
+    Returns:
         NumPy array containing the calculated values.
     """
     temp = max(float(temperature), 1e-12)
@@ -1168,29 +959,19 @@ def collapse_centroid_scores_to_moa(
 ) -> tuple[np.ndarray, list[str]]:
     """Collapse centroid scores to MOA-level scores.
 
-    Parameters
-    ----------
-    scores : np.ndarray
-        Numeric scores aligned to the evaluated records.
-    centroid_table : pd.DataFrame
-        Table of group centroids used for distance or similarity calculations.
-    moa_column : str
-        Name of the column containing moa.
-    collapse : str
-        Whether duplicate or related records should be collapsed.
+    Args:
+        scores: Numeric scores aligned to the evaluated records.
+        centroid_table: Table of group centroids used for distance or similarity calculations.
+        moa_column: Name of the column containing moa.
+        collapse: Whether duplicate or related records should be collapsed.
 
-    Returns
-    -------
-    tuple[np.ndarray, list[str]]
+    Returns:
         Tuple containing, in order, the transformed output, and the unique.
 
-    Raises
-    ------
-    KeyError
-        If a required key or table column is missing.
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        KeyError: If a required key or table column is missing.
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if moa_column not in centroid_table.columns:
         raise KeyError(f"Centroid table is missing MOA column: {moa_column}")
@@ -1226,39 +1007,24 @@ def score_against_moa_centroids(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Score compounds against MOA centroids and return long/top tables.
 
-    Parameters
-    ----------
-    embedding_table : pd.DataFrame
-        Table containing embedding coordinates and aligned metadata.
-    centroid_table : pd.DataFrame
-        Table of group centroids used for distance or similarity calculations.
-    id_column : str
-        Column containing stable profile, compound, or sample identifiers.
-    feature_columns : Sequence[str]
-        Names of the numeric feature columns to include in the calculation.
-    score_method : str
-        Distance or similarity measure used to score profiles against centroids.
-    csls_k : int
-        Number of neighbours used to calculate cross-domain similarity local scaling.
-    top_n : int
-        Maximum number of highest-ranked results to return.
-    collapse : str
-        Whether duplicate or related records should be collapsed.
-    confidence_temperature : float
-        Positive scaling parameter used to calibrate confidence scores.
+    Args:
+        embedding_table: Table containing embedding coordinates and aligned metadata.
+        centroid_table: Table of group centroids used for distance or similarity calculations.
+        id_column: Column containing stable profile, compound, or sample identifiers.
+        feature_columns: Names of the numeric feature columns to include in the calculation.
+        score_method: Distance or similarity measure used to score profiles against centroids.
+        csls_k: Number of neighbours used to calculate cross-domain similarity local scaling.
+        top_n: Maximum number of highest-ranked results to return.
+        collapse: Whether duplicate or related records should be collapsed.
+        confidence_temperature: Positive scaling parameter used to calibrate confidence scores.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame]
+    Returns:
         Tuple containing, in order, the long scores, and the top.
 
-    Raises
-    ------
-    KeyError
-        If a required key or table column is missing.
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        KeyError: If a required key or table column is missing.
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if id_column not in embedding_table.columns:
         raise KeyError(f"Identifier column is missing: {id_column}")
@@ -1318,34 +1084,20 @@ def score_matrix_table(
 ) -> pd.DataFrame:
     """Return a wide compound-by-MOA score matrix.
 
-    Parameters
-    ----------
-    embedding_table : pd.DataFrame
-        Table containing embedding coordinates and aligned metadata.
-    centroid_table : pd.DataFrame
-        Table of group centroids used for distance or similarity calculations.
-    id_column : str
-        Column containing stable profile, compound, or sample identifiers.
-    feature_columns : Sequence[str]
-        Names of the numeric feature columns to include in the calculation.
-    score_method : str
-        Distance or similarity measure used to score profiles against centroids.
-    csls_k : int
-        Number of neighbours used to calculate cross-domain similarity local scaling.
-    collapse : str
-        Whether duplicate or related records should be collapsed.
+    Args:
+        embedding_table: Table containing embedding coordinates and aligned metadata.
+        centroid_table: Table of group centroids used for distance or similarity calculations.
+        id_column: Column containing stable profile, compound, or sample identifiers.
+        feature_columns: Names of the numeric feature columns to include in the calculation.
+        score_method: Distance or similarity measure used to score profiles against centroids.
+        csls_k: Number of neighbours used to calculate cross-domain similarity local scaling.
+        collapse: Whether duplicate or related records should be collapsed.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Data frame containing a wide compound-by-MOA score matrix.
     """
-    xq = l2_normalise_matrix(
-        values=embedding_table.loc[:, feature_columns].to_numpy(dtype=float)
-    )
-    xc = l2_normalise_matrix(
-        values=centroid_table.loc[:, feature_columns].to_numpy(dtype=float)
-    )
+    xq = l2_normalise_matrix(values=embedding_table.loc[:, feature_columns].to_numpy(dtype=float))
+    xc = l2_normalise_matrix(values=centroid_table.loc[:, feature_columns].to_numpy(dtype=float))
     if score_method == "csls":
         centroid_scores = csls_scores(query=xq, centroids=xc, k=csls_k)
     else:
@@ -1379,52 +1131,33 @@ def anchor_permutation_test(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Permutation test by shuffling anchor MOA labels and rebuilding centroids.
 
-            This avoids the common pitfall of merely shuffling labels on an already-built
-            score matrix, which does not change the maximum score when there is one
-            centroid per class.  Here, the null distribution is created by rebuilding
-            random anchor centroids with the same anchor IDs and permuted MOA labels.
+    This avoids the common pitfall of merely shuffling labels on an already-built score matrix,
+    which does not change the maximum score when there is one centroid per class. Here, the null
+    distribution is created by rebuilding random anchor centroids with the same anchor IDs and
+    permuted MOA labels.
 
-    Parameters
-    ----------
-    embedding_table : pd.DataFrame
-        Table containing embedding coordinates and aligned metadata.
-    anchors : pd.DataFrame
-        Reference profiles or pseudo-anchors used for similarity assignment.
-    id_column : str
-        Column containing stable profile, compound, or sample identifiers.
-    moa_column : str
-        Name of the column containing moa.
-    feature_columns : Sequence[str]
-        Names of the numeric feature columns to include in the calculation.
-    centroid_method : str
-        Summary statistic used to calculate class or pseudo-anchor centroids.
-    n_subcentroids : int
-        Number of subcentroids used by the operation.
-    shrinkage : float
-        Shrinkage strength applied to stabilise the estimate.
-    adaptive_shrinkage : bool
-        Whether shrinkage strength is estimated adaptively from the data.
-    score_method : str
-        Distance or similarity measure used to score profiles against centroids.
-    csls_k : int
-        Number of neighbours used to calculate cross-domain similarity local scaling.
-    collapse : str
-        Whether duplicate or related records should be collapsed.
-    n_permutations : int
-        Number of permutations used by the operation.
-    random_state : int
-        Random seed used to make sampling and model fitting reproducible.
+    Args:
+        embedding_table: Table containing embedding coordinates and aligned metadata.
+        anchors: Reference profiles or pseudo-anchors used for similarity assignment.
+        id_column: Column containing stable profile, compound, or sample identifiers.
+        moa_column: Name of the column containing moa.
+        feature_columns: Names of the numeric feature columns to include in the calculation.
+        centroid_method: Summary statistic used to calculate class or pseudo-anchor centroids.
+        n_subcentroids: Number of subcentroids used by the operation.
+        shrinkage: Shrinkage strength applied to stabilise the estimate.
+        adaptive_shrinkage: Whether shrinkage strength is estimated adaptively from the data.
+        score_method: Distance or similarity measure used to score profiles against centroids.
+        csls_k: Number of neighbours used to calculate cross-domain similarity local scaling.
+        collapse: Whether duplicate or related records should be collapsed.
+        n_permutations: Number of permutations used by the operation.
+        random_state: Random seed used to make sampling and model fitting reproducible.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame]
+    Returns:
         Tuple containing, in order, the summary table, and the data frame built from the null rows.
     """
     n_permutations = int(n_permutations)
     if n_permutations < 1:
-        empty = pd.DataFrame(
-            columns=[id_column, "observed_top_score", "empirical_p_value"]
-        )
+        empty = pd.DataFrame(columns=[id_column, "observed_top_score", "empirical_p_value"])
         return empty, pd.DataFrame()
     rng = np.random.default_rng(seed=random_state)
     observed_centroids, _ = build_moa_centroids(
@@ -1482,9 +1215,7 @@ def anchor_permutation_test(
                 csls_k=csls_k,
                 collapse=collapse,
             )
-            null_score_cols = [
-                column for column in null_matrix.columns if column != id_column
-            ]
+            null_score_cols = [column for column in null_matrix.columns if column != id_column]
             null_top = null_matrix[null_score_cols].max(axis=1).to_numpy(dtype=float)
         except Exception:
             null_top = np.repeat(np.nan, len(ids))
@@ -1520,23 +1251,16 @@ def pairwise_distance_outputs(
 ) -> dict[str, pd.DataFrame]:
     """Create pairwise distance matrices and nearest-neighbour tables.
 
-    Parameters
-    ----------
-    embedding_table : pd.DataFrame
-        Table containing embedding coordinates and aligned metadata.
-    id_column : str
-        Column containing stable profile, compound, or sample identifiers.
-    feature_columns : Sequence[str]
-        Names of the numeric feature columns to include in the calculation.
-    metrics : Sequence[str]
-        Names of evaluation metrics to calculate.
-    top_n : int
-        Maximum number of highest-ranked results to return.
+    Args:
+        embedding_table: Table containing embedding coordinates and aligned metadata.
+        id_column: Column containing stable profile, compound, or sample identifiers.
+        feature_columns: Names of the numeric feature columns to include in the calculation.
+        metrics: Names of evaluation metrics to calculate.
+        top_n: Maximum number of highest-ranked results to return.
 
-    Returns
-    -------
-    dict[str, pd.DataFrame]
-        Named distance matrices, long-form pairwise distances, and nearest-neighbour tables for each requested metric.
+    Returns:
+        Named distance matrices, long-form pairwise distances, and nearest-neighbour tables for
+        each requested metric.
     """
     x = embedding_table.loc[:, feature_columns].to_numpy(dtype=float)
     ids = embedding_table[id_column].astype(str).tolist()
@@ -1576,24 +1300,17 @@ def pairwise_distance_outputs(
 def plot_k_selection(*, table: pd.DataFrame, output_path: Path) -> list[Path]:
     """Plot K-selection diagnostics and return written paths.
 
-    Parameters
-    ----------
-    table : pd.DataFrame
-        Input table used by the operation.
-    output_path : Path
-        Path where the generated output is written.
+    Args:
+        table: Input table used by the operation.
+        output_path: Path where the generated output is written.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         List containing the generated values in deterministic order.
     """
     import matplotlib.pyplot as plt
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    y_col = (
-        "mean_bootstrap_ari" if "mean_bootstrap_ari" in table.columns else "silhouette"
-    )
+    y_col = "mean_bootstrap_ari" if "mean_bootstrap_ari" in table.columns else "silhouette"
     fig, ax = plt.subplots(figsize=(7.5, 4.8))
     plot_df = table.dropna(subset=["k", y_col]).sort_values("k")
     if not plot_df.empty:
@@ -1624,16 +1341,11 @@ def plot_prediction_score_distribution(
 ) -> list[Path]:
     """Plot distribution of top MOA scores and confidence margins.
 
-    Parameters
-    ----------
-    predictions : pd.DataFrame
-        Model predictions aligned to the evaluated samples.
-    output_path : Path
-        Path where the generated output is written.
+    Args:
+        predictions: Model predictions aligned to the evaluated samples.
+        output_path: Path where the generated output is written.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         List containing the generated values in deterministic order.
     """
     import matplotlib.pyplot as plt
@@ -1666,20 +1378,13 @@ def plot_score_heatmap(
 ) -> list[Path]:
     """Plot a clustered compound-by-MOA score heatmap.
 
-    Parameters
-    ----------
-    score_matrix : pd.DataFrame
-        Pairwise or sample-by-class score matrix.
-    id_column : str
-        Column containing stable profile, compound, or sample identifiers.
-    output_path : Path
-        Path where the generated output is written.
-    max_items : int
-        Maximum number of compounds or centroids included in the score heatmap.
+    Args:
+        score_matrix: Pairwise or sample-by-class score matrix.
+        id_column: Column containing stable profile, compound, or sample identifiers.
+        output_path: Path where the generated output is written.
+        max_items: Maximum number of compounds or centroids included in the score heatmap.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         List containing the generated values in deterministic order.
     """
     import matplotlib.pyplot as plt
@@ -1750,37 +1455,24 @@ def project_embedding_with_centroids(
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Project compounds and centroids into the same 2D space.
 
-    Parameters
-    ----------
-    embedding_table : pd.DataFrame
-        Table containing embedding coordinates and aligned metadata.
-    centroid_table : pd.DataFrame
-        Table of group centroids used for distance or similarity calculations.
-    id_column : str
-        Column containing stable profile, compound, or sample identifiers.
-    feature_columns : Sequence[str]
-        Names of the numeric feature columns to include in the calculation.
-    method : str
-        Name of the algorithm or transformation to apply.
-    random_state : int
-        Random seed used to make sampling and model fitting reproducible.
-    umap_n_neighbors : int
-        UMAP neighbourhood-size parameter.
-    umap_min_dist : float
-        UMAP minimum-distance parameter controlling embedding compactness.
+    Args:
+        embedding_table: Table containing embedding coordinates and aligned metadata.
+        centroid_table: Table of group centroids used for distance or similarity calculations.
+        id_column: Column containing stable profile, compound, or sample identifiers.
+        feature_columns: Names of the numeric feature columns to include in the calculation.
+        method: Name of the algorithm or transformation to apply.
+        random_state: Random seed used to make sampling and model fitting reproducible.
+        umap_n_neighbors: UMAP neighbourhood-size parameter.
+        umap_min_dist: UMAP minimum-distance parameter controlling embedding compactness.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]
-        Tuple containing projected compound coordinates, projected centroid coordinates, and their combined plotting table.
+    Returns:
+        Tuple containing projected compound coordinates, projected centroid coordinates, and their
+        combined plotting table.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
-    ImportError
-        If a required optional dependency is unavailable.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
+        ImportError: If a required optional dependency is unavailable.
     """
     x = embedding_table.loc[:, feature_columns].to_numpy(dtype=float)
     c = centroid_table.loc[:, feature_columns].to_numpy(dtype=float)
@@ -1840,26 +1532,16 @@ def plot_projection(
 ) -> list[Path]:
     """Plot compound and centroid coordinates, with optional Plotly HTML.
 
-    Parameters
-    ----------
-    compound_coords : pd.DataFrame
-        Embedding coordinates for compound-level profiles.
-    centroid_coords : pd.DataFrame
-        Embedding coordinates for group centroids.
-    id_column : str
-        Column containing stable profile, compound, or sample identifiers.
-    method : str
-        Name of the algorithm or transformation to apply.
-    output_path : Path
-        Path where the generated output is written.
-    colour_series : Optional[pd.Series]
-        Metadata values used to colour plotted points.
-    interactive : bool
-        Whether to create an interactive rather than static visualisation.
+    Args:
+        compound_coords: Embedding coordinates for compound-level profiles.
+        centroid_coords: Embedding coordinates for group centroids.
+        id_column: Column containing stable profile, compound, or sample identifiers.
+        method: Name of the algorithm or transformation to apply.
+        output_path: Path where the generated output is written.
+        colour_series: Metadata values used to colour plotted points.
+        interactive: Whether to create an interactive rather than static visualisation.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         List containing the generated values in deterministic order.
     """
     import matplotlib.pyplot as plt
@@ -1894,9 +1576,7 @@ def plot_projection(
         label="Centroid",
     )
     for _, row in centroid_coords.iterrows():
-        ax.text(
-            row[x_col], row[y_col], str(row["moa"]), fontsize=7, ha="left", va="bottom"
-        )
+        ax.text(row[x_col], row[y_col], str(row["moa"]), fontsize=7, ha="left", va="bottom")
     ax.set_xlabel(x_col)
     ax.set_ylabel(y_col)
     ax.set_title(f"MOA centroid map ({method_upper})")
@@ -1916,9 +1596,7 @@ def plot_projection(
         linewidths=0.6,
     )
     for _, row in centroid_coords.iterrows():
-        ax.text(
-            row[x_col], row[y_col], str(row["moa"]), fontsize=7, ha="left", va="bottom"
-        )
+        ax.text(row[x_col], row[y_col], str(row["moa"]), fontsize=7, ha="left", va="bottom")
     ax.set_xlabel(x_col)
     ax.set_ylabel(y_col)
     ax.set_title(f"MOA centroid map ({method_upper})")

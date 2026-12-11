@@ -1,9 +1,9 @@
-Metadata_Plate	Metadata_Well	Metadata_Source_Plate	Metadata_Source_Well	cpd_id	compound_name	Metadata_Control_Type	Metadata_Dose	Metadata_Dose_Unit	Metadata_Batch	Metadata_Biological_Replicate	cpd_type
-PLATE_001	A01	LIBRARY_001	A01	DMSO	DMSO	vehicle	0	uM	BATCH_01	BIOREP_01	vehicle
-PLATE_001	A02	LIBRARY_001	A02	DMSO	DMSO	vehicle	0	uM	BATCH_01	BIOREP_01	vehicle
-PLATE_001	B01	LIBRARY_001	B01	CMPD_0001	Example compound A	treatment	0.1	uM	BATCH_01	BIOREP_01	kinase_inhibitor
-PLATE_001	B02	LIBRARY_001	B02	CMPD_0001	Example compound A	treatment	0.1	uM	BATCH_01	BIOREP_01	kinase_inhibitor
-PLATE_002	A01	LIBRARY_002	A01	DMSO	DMSO	vehicle	0	uM	BATCH_02	BIOREP_02	vehicle
-PLATE_002	A02	LIBRARY_002	A02	DMSO	DMSO	vehicle	0	uM	BATCH_02	BIOREP_02	vehicle
-PLATE_002	B01	LIBRARY_002	B01	CMPD_0001	Example compound A	treatment	0.1	uM	BATCH_02	BIOREP_02	kinase_inhibitor
-PLATE_002	B02	LIBRARY_002	B02	CMPD_0002	Example compound B	treatment	1	uM	BATCH_02	BIOREP_02	mitochondrial_perturbation
+Metadata_Plate	Metadata_Well	Metadata_Source_Plate	Metadata_Source_Well	cpd_id	compound_name	Metadata_Control_Type	Metadata_Dose	Metadata_Dose_Unit	Metadata_Batch	cpd_type	Metadata_Biological_Replicate
+PLATE_001	A01	LIBRARY_001	H11	DMSO	DMSO	vehicle	0	uM	BATCH_01	vehicle	BIOREP_01
+PLATE_001	A02	LIBRARY_001	H12	DMSO	DMSO	vehicle	0	uM	BATCH_01	vehicle	BIOREP_01
+PLATE_001	B01	LIBRARY_001	C05	CMPD_0001	Example compound A	treatment	0.1	uM	BATCH_01	illustrative_class_A	BIOREP_01
+PLATE_001	B02	LIBRARY_001	C06	CMPD_0001	Example compound A	treatment	0.1	uM	BATCH_01	illustrative_class_A	BIOREP_01
+PLATE_002	A01	LIBRARY_002	G11	DMSO	DMSO	vehicle	0	uM	BATCH_02	vehicle	BIOREP_02
+PLATE_002	A02	LIBRARY_002	G12	DMSO	DMSO	vehicle	0	uM	BATCH_02	vehicle	BIOREP_02
+PLATE_002	B01	LIBRARY_002	D05	CMPD_0001	Example compound A	treatment	0.1	uM	BATCH_02	illustrative_class_A	BIOREP_02
+PLATE_002	B02	LIBRARY_002	D06	CMPD_0002	Example compound B	treatment	1	uM	BATCH_02		BIOREP_02

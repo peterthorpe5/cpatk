@@ -1,9 +1,0 @@
-tests.test_cpatk_core	42	OK
-tests.test_cpatk_v0_2	28	OK
-tests.test_cpatk_v0_2_1	10	OK
-tests.test_cpatk_v0_2_2	11	OK
-tests.test_cpatk_v0_2_3	5	OK
-tests.test_cpatk_v0_2_4	11	OK
-tests.test_cpatk_v0_2_5	4	OK
-tests.test_cpatk_v0_2_6	10	OK
-Ran 121 tests across 8 files in 26.195s: OK

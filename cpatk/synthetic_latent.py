@@ -10,8 +10,8 @@ wins.
 from __future__ import annotations
 
 import logging
-import os
 import math
+import os
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Optional, Sequence
@@ -20,9 +20,14 @@ import numpy as np
 import pandas as pd
 
 from cpatk.clipn_adapter import LatentAdapterConfig, calculate_latent_diagnostics
-from cpatk.contrastive import NativeContrastiveConfig, fit_native_contrastive_backend
+from cpatk.contrastive import (
+    NativeContrastiveConfig,
+    fit_native_contrastive_backend,
+    make_stratified_validation_split,
+)
 from cpatk.io import write_excel_workbook, write_table
 from cpatk.logging_utils import configure_logging
+from cpatk.reporting import make_html_report
 from cpatk.threading_utils import configure_threading
 
 try:  # pragma: no cover - import failure tested indirectly by graceful handling
@@ -259,22 +264,14 @@ COMPREHENSIVE_SYNTHETIC_SCENARIOS = [
 def require_sklearn_for_synthetic(*, purpose: str) -> None:
     """Raise a clear error if the scikit-learn stack is unavailable.
 
-    Parameters
-    ----------
-    purpose : str
-        Human-readable description used to provide a clear dependency or
-        validation error.
+    Args:
+        purpose: Human-readable description used to provide a clear dependency or validation error.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
 
-
-    Raises
-    ------
-    ImportError
-        If a required optional dependency is unavailable.
+    Raises:
+        ImportError: If a required optional dependency is unavailable.
     """
     if SKLEARN_SYNTHETIC_IMPORT_ERROR is not None:
         raise ImportError(
@@ -290,29 +287,21 @@ def config_for_scenario(
 ) -> SyntheticCellPaintingConfig:
     """Return a synthetic-generation config with scenario-specific settings.
 
-    Parameters
-    ----------
-    scenario_name : str
-        Name of the synthetic benchmark scenario.
-    base_config : SyntheticCellPaintingConfig
-        Base synthetic-scenario configuration to copy and modify.
+    Args:
+        scenario_name: Name of the synthetic benchmark scenario.
+        base_config: Base synthetic-scenario configuration to copy and modify.
 
-    Returns
-    -------
-    SyntheticCellPaintingConfig
-        Object of type ``SyntheticCellPaintingConfig`` representing the output of ``SyntheticCellPaintingConfig``.
+    Returns:
+        Object of type ``SyntheticCellPaintingConfig`` representing the output of
+        ``SyntheticCellPaintingConfig``.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if scenario_name not in SCENARIO_PRESETS:
         known = ", ".join(sorted(SCENARIO_PRESETS))
-        raise ValueError(
-            f"Unknown synthetic scenario '{scenario_name}'. Known scenarios: {known}"
-        )
+        raise ValueError(f"Unknown synthetic scenario '{scenario_name}'. Known scenarios: {known}")
     values = asdict(base_config)
     values.update(SCENARIO_PRESETS[scenario_name])
     values["scenario_name"] = scenario_name
@@ -326,30 +315,22 @@ def generate_synthetic_cell_painting_profiles(
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Generate a controlled Cell Painting-like profile table.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]
-        Profile table, ground-truth table and scenario-parameter table.
+    Args:
+        config: Synthetic benchmark configuration defining scenario design, signal strength,
+            confounding, missingness, model settings, seeds, and output options.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Parameters
-    ----------
-    config : SyntheticCellPaintingConfig
-        Synthetic benchmark configuration defining scenario design, signal strength, confounding, missingness, model settings, seeds, and output options.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Returns:
+        Profile table, ground-truth table and scenario-parameter table.
     """
     rng = np.random.default_rng(seed=int(config.random_state))
     _validate_synthetic_config(config=config)
-    feature_names = [
-        f"Cells_Texture_Synthetic_{idx + 1:04d}" for idx in range(config.n_features)
-    ]
+    feature_names = [f"Cells_Texture_Synthetic_{idx + 1:04d}" for idx in range(config.n_features)]
     noise_features = feature_names[int(config.n_informative_features) :]
 
     compound_ids = [f"CPD_{idx + 1:04d}" for idx in range(config.n_compounds)]
     moa_labels = [
-        f"MOA_{(idx % config.n_moa_classes) + 1:02d}"
-        for idx in range(config.n_compounds)
+        f"MOA_{(idx % config.n_moa_classes) + 1:02d}" for idx in range(config.n_compounds)
     ]
     datasets = [f"dataset_{idx + 1}" for idx in range(config.n_datasets)]
     batches = [f"plate_{idx + 1:02d}" for idx in range(config.n_batches)]
@@ -424,13 +405,9 @@ def generate_synthetic_cell_painting_profiles(
                     )
                     if n_nonlinear > 0:
                         nonlinear_indices = np.arange(n_nonlinear)
-                        values[nonlinear_indices] = (
-                            np.tanh(values[nonlinear_indices]) * 2.0
-                        )
+                        values[nonlinear_indices] = np.tanh(values[nonlinear_indices]) * 2.0
                 if config.missing_fraction > 0:
-                    missing_mask = rng.random(config.n_features) < float(
-                        config.missing_fraction
-                    )
+                    missing_mask = rng.random(config.n_features) < float(config.missing_fraction)
                     values[missing_mask] = np.nan
                 well = _index_to_well(index=image_number)
                 row = {
@@ -447,9 +424,7 @@ def generate_synthetic_cell_painting_profiles(
                     "synthetic_batch": batch_name,
                     "synthetic_replicate": replicate + 1,
                 }
-                row.update(
-                    {feature: value for feature, value in zip(feature_names, values)}
-                )
+                row.update({feature: value for feature, value in zip(feature_names, values)})
                 rows.append(row)
                 ground_truth_rows.append(
                     {
@@ -518,26 +493,19 @@ def apply_synthetic_profile_perturbations(
 ) -> pd.DataFrame:
     """Apply controlled imperfections to synthetic profile data.
 
-            The perturbations deliberately mimic real Cell Painting problems: noisy
-            supervision labels, high-missingness images, missing feature blocks that act
-            like missing compartments, and segmentation/debris-like outlier profiles.
-            Ground-truth retrieval metrics still use ``cpd_id`` while the native
-            contrastive trainer uses ``training_cpd_id``.
+    The perturbations deliberately mimic real Cell Painting problems: noisy supervision labels,
+    high-missingness images, missing feature blocks that act like missing compartments, and
+    segmentation/debris-like outlier profiles. Ground-truth retrieval metrics still use ``cpd_id``
+    while the native contrastive trainer uses ``training_cpd_id``.
 
-    Parameters
-    ----------
-    profiles : pd.DataFrame
-        Profile table containing metadata and numeric assay features.
-    feature_names : Sequence[str]
-        Ordered names corresponding to the feature matrix columns.
-    config : SyntheticCellPaintingConfig
-        Synthetic benchmark configuration defining scenario design, signal strength, confounding, missingness, model settings, seeds, and output options.
-    rng : np.random.Generator
-        NumPy random-number generator used for reproducible sampling.
+    Args:
+        profiles: Profile table containing metadata and numeric assay features.
+        feature_names: Ordered names corresponding to the feature matrix columns.
+        config: Synthetic benchmark configuration defining scenario design, signal strength,
+            confounding, missingness, model settings, seeds, and output options.
+        rng: NumPy random-number generator used for reproducible sampling.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Table produced after applying controlled imperfections to synthetic profile data.
     """
     output = profiles.copy()
@@ -573,9 +541,7 @@ def apply_synthetic_profile_perturbations(
         if n_bad_rows > 0:
             bad_rows = rng.choice(np.arange(n_rows), size=n_bad_rows, replace=False)
             for row_index in bad_rows:
-                bad_features = rng.choice(
-                    feature_names, size=n_bad_features, replace=False
-                )
+                bad_features = rng.choice(feature_names, size=n_bad_features, replace=False)
                 output.loc[output.index[row_index], bad_features] = np.nan
             output.loc[bad_rows, "synthetic_high_missing_row"] = True
 
@@ -588,9 +554,7 @@ def apply_synthetic_profile_perturbations(
         )
         for dataset_name in output["Dataset"].dropna().astype(str).unique():
             dataset_mask = output["Dataset"].astype(str).eq(dataset_name)
-            group_indices = rng.choice(
-                np.arange(n_groups), size=n_missing_groups, replace=False
-            )
+            group_indices = rng.choice(np.arange(n_groups), size=n_missing_groups, replace=False)
             for group_index in group_indices:
                 start = int(group_index * group_size)
                 stop = min(len(feature_names), int((group_index + 1) * group_size))
@@ -609,10 +573,7 @@ def apply_synthetic_profile_perturbations(
                 size=(n_outliers, len(feature_names)),
             )
             output.loc[output.index[outlier_rows], feature_names] = (
-                output.loc[output.index[outlier_rows], feature_names].to_numpy(
-                    dtype=float
-                )
-                + noise
+                output.loc[output.index[outlier_rows], feature_names].to_numpy(dtype=float) + noise
             )
             output.loc[outlier_rows, "synthetic_segmentation_outlier"] = True
 
@@ -622,22 +583,16 @@ def apply_synthetic_profile_perturbations(
 def _validate_synthetic_config(*, config: SyntheticCellPaintingConfig) -> None:
     """Validate synthetic generation settings.
 
-    Parameters
-    ----------
-    config : SyntheticCellPaintingConfig
-        Synthetic benchmark configuration defining scenario design, signal strength, confounding, missingness, model settings, seeds, and output options.
+    Args:
+        config: Synthetic benchmark configuration defining scenario design, signal strength,
+            confounding, missingness, model settings, seeds, and output options.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if config.n_compounds < 2:
         raise ValueError("Synthetic benchmark requires at least two compounds.")
@@ -645,10 +600,7 @@ def _validate_synthetic_config(*, config: SyntheticCellPaintingConfig) -> None:
         raise ValueError("Synthetic benchmark requires at least one MOA class.")
     if config.n_features < 4:
         raise ValueError("Synthetic benchmark requires at least four features.")
-    if (
-        config.n_informative_features < 1
-        or config.n_informative_features > config.n_features
-    ):
+    if config.n_informative_features < 1 or config.n_informative_features > config.n_features:
         raise ValueError("n_informative_features must be between 1 and n_features.")
     if config.n_datasets < 1:
         raise ValueError("Synthetic benchmark requires at least one dataset.")
@@ -659,14 +611,10 @@ def _validate_synthetic_config(*, config: SyntheticCellPaintingConfig) -> None:
 def _index_to_well(*, index: int) -> str:
     """Convert a one-based profile index into a 384-well style well code.
 
-    Parameters
-    ----------
-    index : int
-        Index value or index object used to align records.
+    Args:
+        index: Index value or index object used to align records.
 
-    Returns
-    -------
-    str
+    Returns:
         Canonical 384-well identifier such as ``A01`` corresponding to the one-based profile index.
     """
     rows = "ABCDEFGHIJKLMNOP"
@@ -682,21 +630,15 @@ def split_profiles_by_dataset(
 ) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
     """Split a synthetic profile table into CPATK latent input datasets.
 
-    Parameters
-    ----------
-    profiles : pd.DataFrame
-        Profile table containing metadata and numeric assay features.
+    Args:
+        profiles: Profile table containing metadata and numeric assay features.
 
-    Returns
-    -------
-    tuple[dict[str, pd.DataFrame], pd.DataFrame]
+    Returns:
         Tuple containing, in order, the dataset-to-table mapping, and the dataset manifest.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if "Dataset" not in profiles.columns:
         raise ValueError("Synthetic profiles must contain a Dataset column.")
@@ -716,14 +658,10 @@ def split_profiles_by_dataset(
 def infer_synthetic_feature_columns(*, profiles: pd.DataFrame) -> list[str]:
     """Return numeric synthetic feature columns from a profile table.
 
-    Parameters
-    ----------
-    profiles : pd.DataFrame
-        Profile table containing metadata and numeric assay features.
+    Args:
+        profiles: Profile table containing metadata and numeric assay features.
 
-    Returns
-    -------
-    list[str]
+    Returns:
         List containing the generated values in deterministic order.
     """
     return [
@@ -733,43 +671,65 @@ def infer_synthetic_feature_columns(*, profiles: pd.DataFrame) -> list[str]:
     ]
 
 
+def fit_benchmark_features(
+    *, frame: pd.DataFrame, train_mask: Optional[np.ndarray], robust: bool
+) -> pd.DataFrame:
+    """Fit imputation and feature scaling on the training rows and transform all rows.
+
+    Args:
+        frame: Ordered feature matrix with optional missing or infinite measurements.
+        train_mask: Boolean training membership in row order. None designates all rows.
+        robust: Use median and interquartile range scaling instead of mean and SD.
+
+    Returns:
+        Finite matrix preserving input row and column order. A dimension unobserved
+        during training is zero in every row.
+
+    Raises:
+        ValueError: The mask is empty, non-Boolean or misaligned.
+    """
+    mask = np.ones(len(frame), dtype=bool) if train_mask is None else np.asarray(train_mask)
+    if mask.dtype != bool or mask.shape != (len(frame),) or not mask.any():
+        raise ValueError("Provide a Boolean train_mask aligned to all rows with training members.")
+    numeric = frame.apply(pd.to_numeric, errors="coerce").replace([np.inf, -np.inf], np.nan)
+    medians = numeric.loc[mask].median()
+    imputed = numeric.fillna(medians.fillna(0)).copy()
+    imputed.loc[:, medians.isna()] = 0.0
+    scaler = RobustScaler() if robust else StandardScaler()
+    scaler.fit(imputed.loc[mask])
+    return pd.DataFrame(scaler.transform(imputed), index=frame.index, columns=frame.columns)
+
+
 def make_cleaned_feature_blocks(
     *,
     datasets: dict[str, pd.DataFrame],
     feature_columns: Sequence[str],
+    train_mask: Optional[np.ndarray] = None,
 ) -> tuple[dict[str, pd.DataFrame], pd.DataFrame, pd.DataFrame]:
     """Robust-scale synthetic features and return blocks for native contrastive.
 
-    Parameters
-    ----------
-    datasets : dict[str, pd.DataFrame]
-        Collection of dataset tables or dataset descriptors to process.
-    feature_columns : Sequence[str]
-        Names of the numeric feature columns to include in the calculation.
+    Args:
+        datasets: Collection of dataset tables or dataset descriptors to process.
+        train_mask: Training membership in concatenated dataset order, or all rows if omitted.
+        feature_columns: Names of the numeric feature columns to include in the calculation.
 
-    Returns
-    -------
-    tuple[dict[str, pd.DataFrame], pd.DataFrame, pd.DataFrame]
-        Tuple containing, in order, the cleaned data frame, the metadata table, and the summary table.
+    Returns:
+        Tuple containing, in order, the cleaned data frame, the metadata table, and the summary
+        table.
     """
     require_sklearn_for_synthetic(purpose="synthetic latent preprocessing")
     combined = []
     for dataset_name, table in datasets.items():
-        block = (
-            table.loc[:, feature_columns].apply(pd.to_numeric, errors="coerce").copy()
-        )
+        block = table.loc[:, feature_columns].apply(pd.to_numeric, errors="coerce").copy()
         block.insert(0, "Dataset", str(dataset_name))
         block.insert(1, "Sample", np.arange(block.shape[0], dtype=int))
         combined.append(block)
     merged = pd.concat(combined, ignore_index=True, sort=False)
-    merged.loc[:, feature_columns] = merged[feature_columns].replace(
-        [np.inf, -np.inf], np.nan
-    )
+    merged.loc[:, feature_columns] = merged[feature_columns].replace([np.inf, -np.inf], np.nan)
     missing_before = int(merged[feature_columns].isna().sum().sum())
-    fill_values = merged[feature_columns].median(axis=0)
-    merged.loc[:, feature_columns] = merged[feature_columns].fillna(fill_values)
-    scaler = RobustScaler()
-    merged.loc[:, feature_columns] = scaler.fit_transform(merged[feature_columns])
+    merged[feature_columns] = fit_benchmark_features(
+        frame=merged[list(feature_columns)], train_mask=train_mask, robust=True
+    )
     cleaned = {}
     for dataset_name in datasets:
         block = merged.loc[
@@ -780,7 +740,10 @@ def make_cleaned_feature_blocks(
         [
             {"item": "n_features", "value": int(len(feature_columns))},
             {"item": "missing_values_before_imputation", "value": missing_before},
-            {"item": "imputation_method", "value": "global_median"},
+            {
+                "item": "imputation_method",
+                "value": "training_median" if train_mask is not None else "global_median",
+            },
             {"item": "scaling_method", "value": "robust"},
         ]
     )
@@ -791,14 +754,10 @@ def make_cleaned_feature_blocks(
 def _metadata_for_native_backend(*, datasets: dict[str, pd.DataFrame]) -> pd.DataFrame:
     """Create row-aligned metadata for native contrastive benchmarking.
 
-    Parameters
-    ----------
-    datasets : dict[str, pd.DataFrame]
-        Collection of dataset tables or dataset descriptors to process.
+    Args:
+        datasets: Collection of dataset tables or dataset descriptors to process.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Data frame containing row-aligned metadata for native contrastive benchmarking.
     """
     metadata_columns = [
@@ -845,33 +804,20 @@ def calculate_embedding_retrieval_metrics(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Calculate retrieval and leakage metrics for an embedding table.
 
-    Parameters
-    ----------
-    embedding : pd.DataFrame
-        Two-dimensional embedding coordinates aligned to input rows.
-    id_column : str
-        Column containing stable profile, compound, or sample identifiers.
-    label_column : str
-        Column containing the class or biological labels used by the
-        analysis.
-    dataset_column : str
-        Name of the column containing dataset.
-    batch_column : str
-        Metadata column identifying batches or technical domains.
-    n_neighbours : int
-        Number of nearest neighbours to calculate or retain.
-    metric : str
-        Distance or similarity metric used by the calculation.
-    threads : int
-        Number of CPU threads made available to supported numerical
-        operations.
-    method_name : str
-        Human-readable name of the method represented in the audit output.
+    Args:
+        embedding: Two-dimensional embedding coordinates aligned to input rows.
+        id_column: Column containing stable profile, compound, or sample identifiers.
+        label_column: Column containing the class or biological labels used by the analysis.
+        dataset_column: Name of the column containing dataset.
+        batch_column: Metadata column identifying batches or technical domains.
+        n_neighbours: Number of nearest neighbours to calculate or retain.
+        metric: Distance or similarity metric used by the calculation.
+        threads: Number of CPU threads made available to supported numerical operations.
+        method_name: Human-readable name of the method represented in the audit output.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame]
-        Tuple containing, in order, the data frame built from the record table, and the nearest-neighbour table.
+    Returns:
+        Tuple containing, in order, the data frame built from the record table, and the
+        nearest-neighbour table.
     """
     require_sklearn_for_synthetic(purpose="synthetic embedding retrieval metrics")
     latent_columns = _numeric_embedding_columns(embedding=embedding)
@@ -887,11 +833,7 @@ def calculate_embedding_retrieval_metrics(
             ]
         )
         return status, pd.DataFrame()
-    X = (
-        embedding.loc[:, latent_columns]
-        .apply(pd.to_numeric, errors="coerce")
-        .fillna(0.0)
-    )
+    X = embedding.loc[:, latent_columns].apply(pd.to_numeric, errors="coerce").fillna(0.0)
     n_query_neighbours = min(int(max(1, n_neighbours)) + 1, int(X.shape[0]))
     nn_model = NearestNeighbors(
         n_neighbors=n_query_neighbours,
@@ -903,9 +845,7 @@ def calculate_embedding_retrieval_metrics(
     rows = []
     for query_index in range(X.shape[0]):
         rank = 0
-        for neighbour_index, distance in zip(
-            indices[query_index], distances[query_index]
-        ):
+        for neighbour_index, distance in zip(indices[query_index], distances[query_index]):
             if int(neighbour_index) == int(query_index):
                 continue
             rank += 1
@@ -919,9 +859,7 @@ def calculate_embedding_retrieval_metrics(
             for column in [id_column, label_column, dataset_column, batch_column]:
                 if column in embedding.columns:
                     row[f"Query_{column}"] = embedding.iloc[query_index].get(column)
-                    row[f"Neighbour_{column}"] = embedding.iloc[neighbour_index].get(
-                        column
-                    )
+                    row[f"Neighbour_{column}"] = embedding.iloc[neighbour_index].get(column)
                     row[f"same_{column}"] = bool(
                         str(row[f"Query_{column}"]) == str(row[f"Neighbour_{column}"])
                     )
@@ -1007,48 +945,33 @@ def calculate_validation_to_train_retrieval_metrics(
     metric: str = "cosine",
     threads: int = 1,
     method_name: str = "embedding",
+    training_membership: Optional[np.ndarray] = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Calculate validation-to-train retrieval metrics for an embedding.
 
-            This deliberately avoids ordinary all-row nearest-neighbour metrics, where
-            training rows can be nearest to other training rows.  For supervised latent
-            methods, all-row metrics can look good even when the model has overfit label
-            structure.  The validation-to-train view asks whether held-out profiles find
-            matching training profiles in the learned space.
+    This deliberately avoids ordinary all-row nearest-neighbour metrics, where training rows can be
+    nearest to other training rows. For supervised latent methods, all-row metrics can look good
+    even when the model has overfit label structure. The validation-to-train view asks whether
+    held-out profiles find matching training profiles in the learned space.
 
-    Parameters
-    ----------
-    embedding : pd.DataFrame
-        Two-dimensional embedding coordinates aligned to input rows.
-    id_column : str
-        Column containing stable profile, compound, or sample identifiers.
-    label_column : str
-        Column containing the class or biological labels used by the
-        analysis.
-    dataset_column : str
-        Name of the column containing dataset.
-    batch_column : str
-        Metadata column identifying batches or technical domains.
-    split_column : str
-        Name of the column containing split.
-    validation_fraction : float
-        Fraction of eligible rows assigned to validation.
-    random_state : int
-        Random seed used to make sampling and model fitting reproducible.
-    n_neighbours : int
-        Number of nearest neighbours to calculate or retain.
-    metric : str
-        Distance or similarity metric used by the calculation.
-    threads : int
-        Number of CPU threads made available to supported numerical
-        operations.
-    method_name : str
-        Human-readable name of the method represented in the audit output.
+    Args:
+        embedding: Two-dimensional embedding coordinates aligned to input rows.
+        id_column: Column containing stable profile, compound, or sample identifiers.
+        label_column: Column containing the class or biological labels used by the analysis.
+        dataset_column: Name of the column containing dataset.
+        batch_column: Metadata column identifying batches or technical domains.
+        split_column: Name of the column containing split.
+        validation_fraction: Fraction of eligible rows assigned to validation.
+        random_state: Random seed used to make sampling and model fitting reproducible.
+        n_neighbours: Number of nearest neighbours to calculate or retain.
+        metric: Distance or similarity metric used by the calculation.
+        threads: Number of CPU threads made available to supported numerical operations.
+        training_membership: Prespecified Boolean partition shared across benchmark methods.
+        method_name: Human-readable name of the method represented in the audit output.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]
-        Tuple containing, in order, the data frame built from the record table, the nearest-neighbour table, and the split-audit table.
+    Returns:
+        Tuple containing, in order, the data frame built from the record table, the
+        nearest-neighbour table, and the split-audit table.
     """
     require_sklearn_for_synthetic(purpose="validation-to-train retrieval metrics")
     latent_columns = _numeric_embedding_columns(embedding=embedding)
@@ -1065,11 +988,24 @@ def calculate_validation_to_train_retrieval_metrics(
         )
         return status, pd.DataFrame(), pd.DataFrame()
 
-    train_mask, validation_mask, split_report = make_label_stratified_row_split(
-        labels=embedding[split_column].fillna("missing").astype(str).to_numpy(),
-        validation_fraction=float(validation_fraction),
-        random_state=int(random_state),
-    )
+    if training_membership is None:
+        train_mask, validation_mask, split_report = make_label_stratified_row_split(
+            labels=embedding[split_column].fillna("missing").astype(str).to_numpy(),
+            validation_fraction=float(validation_fraction),
+            random_state=int(random_state),
+        )
+    else:
+        train_mask = np.asarray(training_membership)
+        if train_mask.dtype != bool or train_mask.shape != (len(embedding),):
+            raise ValueError("training_membership must be a row-aligned Boolean mask.")
+        validation_mask = ~train_mask
+        split_report = pd.DataFrame(
+            {
+                "n_train": [int(train_mask.sum())],
+                "n_validation": [int(validation_mask.sum())],
+                "split_source": ["shared_prefit_partition"],
+            }
+        )
     if int(train_mask.sum()) < 2 or int(validation_mask.sum()) < 1:
         status = pd.DataFrame.from_records(
             [
@@ -1083,11 +1019,7 @@ def calculate_validation_to_train_retrieval_metrics(
         )
         return status, pd.DataFrame(), split_report
 
-    X = (
-        embedding.loc[:, latent_columns]
-        .apply(pd.to_numeric, errors="coerce")
-        .fillna(0.0)
-    )
+    X = embedding.loc[:, latent_columns].apply(pd.to_numeric, errors="coerce").fillna(0.0)
     train_indices = np.where(train_mask)[0]
     validation_indices = np.where(validation_mask)[0]
     n_query_neighbours = min(int(max(1, n_neighbours)), int(train_indices.shape[0]))
@@ -1120,9 +1052,7 @@ def calculate_validation_to_train_retrieval_metrics(
             for column in [id_column, label_column, dataset_column, batch_column]:
                 if column in embedding.columns:
                     row[f"Query_{column}"] = embedding.iloc[query_index].get(column)
-                    row[f"Neighbour_{column}"] = embedding.iloc[neighbour_index].get(
-                        column
-                    )
+                    row[f"Neighbour_{column}"] = embedding.iloc[neighbour_index].get(column)
                     row[f"same_{column}"] = bool(
                         str(row[f"Query_{column}"]) == str(row[f"Neighbour_{column}"])
                     )
@@ -1185,19 +1115,14 @@ def make_label_stratified_row_split(
 ) -> tuple[np.ndarray, np.ndarray, pd.DataFrame]:
     """Create a deterministic label-stratified row split for benchmark metrics.
 
-    Parameters
-    ----------
-    labels : np.ndarray
-        One-dimensional labels aligned to the input rows.
-    validation_fraction : float
-        Fraction of eligible rows assigned to validation.
-    random_state : int
-        Random seed used to make sampling and model fitting reproducible.
+    Args:
+        labels: One-dimensional labels aligned to the input rows.
+        validation_fraction: Fraction of eligible rows assigned to validation.
+        random_state: Random seed used to make sampling and model fitting reproducible.
 
-    Returns
-    -------
-    tuple[np.ndarray, np.ndarray, pd.DataFrame]
-        Tuple containing, in order, the training-row mask, the validation-row mask, and the data frame built from the record table.
+    Returns:
+        Tuple containing, in order, the training-row mask, the validation-row mask, and the data
+        frame built from the record table.
     """
     rng = np.random.default_rng(seed=int(random_state))
     labels = np.asarray(labels, dtype=str)
@@ -1249,25 +1174,17 @@ def make_label_stratified_row_split(
 def _numeric_embedding_columns(*, embedding: pd.DataFrame) -> list[str]:
     """Infer numeric embedding columns from a benchmark table.
 
-    Parameters
-    ----------
-    embedding : pd.DataFrame
-        Two-dimensional embedding coordinates aligned to input rows.
+    Args:
+        embedding: Two-dimensional embedding coordinates aligned to input rows.
 
-    Returns
-    -------
-    list[str]
+    Returns:
         List containing the generated values in deterministic order.
     """
-    preferred = [
-        column for column in embedding.columns if str(column).startswith("latent_")
-    ]
+    preferred = [column for column in embedding.columns if str(column).startswith("latent_")]
     if preferred:
         return preferred
     synthetic = [
-        column
-        for column in embedding.columns
-        if str(column).startswith("Cells_Texture_Synthetic_")
+        column for column in embedding.columns if str(column).startswith("Cells_Texture_Synthetic_")
     ]
     if synthetic:
         return synthetic
@@ -1298,36 +1215,28 @@ def build_pca_embedding(
     feature_columns: Sequence[str],
     n_components: int,
     random_state: int,
+    train_mask: Optional[np.ndarray] = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Build a PCA embedding from synthetic profiles.
 
-    Parameters
-    ----------
-    profiles : pd.DataFrame
-        Profile table containing metadata and numeric assay features.
-    feature_columns : Sequence[str]
-        Names of the numeric feature columns to include in the calculation.
-    n_components : int
-        Number of components used by the operation.
-    random_state : int
-        Random seed used to make sampling and model fitting reproducible.
+    Args:
+        profiles: Profile table containing metadata and numeric assay features.
+        feature_columns: Names of the numeric feature columns to include in the calculation.
+        n_components: Number of components used by the operation.
+        train_mask: Membership used to fit median imputation, scaling and PCA.
+        random_state: Random seed used to make sampling and model fitting reproducible.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame]
+    Returns:
         Tuple containing, in order, the transformed output, and the PCA explained-variance table.
     """
     require_sklearn_for_synthetic(purpose="synthetic PCA benchmark")
-    X = profiles.loc[:, feature_columns].apply(pd.to_numeric, errors="coerce").copy()
-    X = X.replace([np.inf, -np.inf], np.nan)
-    X = X.fillna(X.median(axis=0))
-    scaler = StandardScaler()
-    X_scaled = scaler.fit_transform(X)
-    model = PCA(
-        n_components=min(int(n_components), X_scaled.shape[1]),
-        random_state=int(random_state),
+    X = fit_benchmark_features(
+        frame=profiles[list(feature_columns)], train_mask=train_mask, robust=False
     )
-    scores = model.fit_transform(X_scaled)
+    train = X if train_mask is None else X.loc[train_mask]
+    model = PCA(n_components=min(int(n_components), *train.shape), random_state=int(random_state))
+    model.fit(train)
+    scores = model.transform(X)
     latent_columns = [f"latent_{idx + 1}" for idx in range(scores.shape[1])]
     output = pd.DataFrame(scores, columns=latent_columns)
     for column in [
@@ -1360,18 +1269,14 @@ def run_synthetic_latent_benchmark(
 ) -> dict[str, pd.DataFrame]:
     """Run CPATK synthetic latent benchmarks across configured scenarios.
 
-    Parameters
-    ----------
-    config : LatentBenchmarkConfig
-        Synthetic benchmark configuration defining scenario design, signal strength, confounding, missingness, model settings, seeds, and output options.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        config: Synthetic benchmark configuration defining scenario design, signal strength,
+            confounding, missingness, model settings, seeds, and output options.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    dict[str, pd.DataFrame]
-        Named synthetic datasets, embeddings, retrieval metrics, leakage diagnostics, training summaries, and scenario decision tables generated by the benchmark.
+    Returns:
+        Named synthetic datasets, embeddings, retrieval metrics, leakage diagnostics, training
+        summaries, and scenario decision tables generated by the benchmark.
     """
     config.output_dir.mkdir(parents=True, exist_ok=True)
     threads = configure_threading(n_threads=config.threads, logger=logger)
@@ -1381,16 +1286,12 @@ def run_synthetic_latent_benchmark(
     all_training = []
     all_quality = []
     scenario_tables = []
-    seed_values = (
-        list(config.seed_values) if config.seed_values else [int(config.random_state)]
-    )
+    seed_values = list(config.seed_values) if config.seed_values else [int(config.random_state)]
     benchmark_records = []
     for seed_index, seed_value in enumerate(seed_values):
         for scenario_index, scenario_name in enumerate(config.scenarios):
             benchmark_run_id = f"{scenario_name}__seed_{int(seed_value)}"
-            scenario_directory_name = (
-                scenario_name if len(seed_values) == 1 else benchmark_run_id
-            )
+            scenario_directory_name = scenario_name if len(seed_values) == 1 else benchmark_run_id
             scenario_dir = config.output_dir / scenario_directory_name
             scenario_dir.mkdir(parents=True, exist_ok=True)
             base_config = SyntheticCellPaintingConfig(
@@ -1442,7 +1343,25 @@ def run_synthetic_latent_benchmark(
                 }
             )
 
-            raw_embedding = profiles.loc[:, feature_columns].copy()
+            blocks, _ = split_profiles_by_dataset(profiles=profiles)
+            profiles = pd.concat(blocks.values(), ignore_index=True)
+            codes, _ = pd.factorize(profiles["training_cpd_id"].astype(str), sort=True)
+            train_mask, _, _ = make_stratified_validation_split(
+                labels=codes,
+                validation_fraction=config.validation_fraction,
+                random_state=int(seed_value),
+                domains=profiles["Dataset"].astype(str).to_numpy(),
+            )
+            partition = profiles[["Dataset", "Sample", "cpd_id", "training_cpd_id"]].copy()
+            partition["input_sample"] = partition["Sample"]
+            partition["Sample"] = partition.groupby("Dataset", sort=False).cumcount()
+            partition["split"] = np.where(train_mask, "train", "validation")
+            write_table(
+                data_frame=partition, path=scenario_dir / "benchmark_partition.tsv", logger=logger
+            )
+            raw_embedding = fit_benchmark_features(
+                frame=profiles[feature_columns], train_mask=train_mask, robust=True
+            )
             for column in [
                 "Dataset",
                 "Sample",
@@ -1471,6 +1390,7 @@ def run_synthetic_latent_benchmark(
             raw_validation_metrics, raw_validation_neighbours, raw_validation_split = (
                 calculate_validation_to_train_retrieval_metrics(
                     embedding=raw_embedding,
+                    training_membership=train_mask,
                     validation_fraction=float(config.validation_fraction),
                     random_state=int(seed_value),
                     n_neighbours=config.n_neighbours,
@@ -1488,9 +1408,7 @@ def run_synthetic_latent_benchmark(
             raw_neighbours.insert(1, "scenario", scenario_name)
             raw_neighbours.insert(2, "seed", int(seed_value))
             if not raw_validation_neighbours.empty:
-                raw_validation_neighbours.insert(
-                    0, "benchmark_run_id", benchmark_run_id
-                )
+                raw_validation_neighbours.insert(0, "benchmark_run_id", benchmark_run_id)
                 raw_validation_neighbours.insert(1, "scenario", scenario_name)
                 raw_validation_neighbours.insert(2, "seed", int(seed_value))
             if not raw_validation_split.empty:
@@ -1506,8 +1424,7 @@ def run_synthetic_latent_benchmark(
             if not raw_validation_neighbours.empty:
                 write_table(
                     data_frame=raw_validation_neighbours,
-                    path=scenario_dir
-                    / "raw_feature_validation_to_train_neighbours.tsv.gz",
+                    path=scenario_dir / "raw_feature_validation_to_train_neighbours.tsv.gz",
                     logger=logger,
                 )
             if not raw_validation_split.empty:
@@ -1522,6 +1439,7 @@ def run_synthetic_latent_benchmark(
                     profiles=profiles,
                     feature_columns=feature_columns,
                     n_components=config.latent_dim,
+                    train_mask=train_mask,
                     random_state=int(seed_value),
                 )
                 pca_metrics, pca_neighbours = calculate_embedding_retrieval_metrics(
@@ -1536,6 +1454,7 @@ def run_synthetic_latent_benchmark(
                     _pca_validation_split,
                 ) = calculate_validation_to_train_retrieval_metrics(
                     embedding=pca_embedding,
+                    training_membership=train_mask,
                     validation_fraction=float(config.validation_fraction),
                     random_state=int(seed_value),
                     n_neighbours=config.n_neighbours,
@@ -1552,9 +1471,7 @@ def run_synthetic_latent_benchmark(
                 pca_neighbours.insert(1, "scenario", scenario_name)
                 pca_neighbours.insert(2, "seed", int(seed_value))
                 if not pca_validation_neighbours.empty:
-                    pca_validation_neighbours.insert(
-                        0, "benchmark_run_id", benchmark_run_id
-                    )
+                    pca_validation_neighbours.insert(0, "benchmark_run_id", benchmark_run_id)
                     pca_validation_neighbours.insert(1, "scenario", scenario_name)
                     pca_validation_neighbours.insert(2, "seed", int(seed_value))
                 all_metrics.append(pca_metrics)
@@ -1582,6 +1499,7 @@ def run_synthetic_latent_benchmark(
 
             if config.run_native_contrastive:
                 native_tables = _run_native_for_scenario(
+                    train_mask=train_mask,
                     profiles=profiles,
                     feature_columns=feature_columns,
                     scenario_name=scenario_name,
@@ -1628,9 +1546,7 @@ def run_synthetic_latent_benchmark(
         "synthetic_pass_fail_summary": pass_fail_summary,
         "synthetic_validation_decision_summary": decision_summary,
         "synthetic_benchmark_manifest": pd.DataFrame.from_records(benchmark_records),
-        "synthetic_scenario_configs": pd.concat(
-            scenario_tables, ignore_index=True, sort=False
-        ),
+        "synthetic_scenario_configs": pd.concat(scenario_tables, ignore_index=True, sort=False),
     }
     if all_training:
         training_table = pd.concat(
@@ -1649,13 +1565,47 @@ def run_synthetic_latent_benchmark(
         outputs["contrastive_learning_quality_summary"] = quality_table
         outputs["native_contrastive_quality_summary"] = quality_table.copy()
     for name, table in outputs.items():
-        write_table(
-            data_frame=table, path=config.output_dir / f"{name}.tsv", logger=logger
-        )
+        write_table(data_frame=table, path=config.output_dir / f"{name}.tsv", logger=logger)
     write_excel_workbook(
         tables=outputs,
         path=config.output_dir / "synthetic_latent_benchmark_summary.xlsx",
         logger=logger,
+    )
+    counts = pd.DataFrame(
+        {
+            "item": ["Profile simulations", "Scenarios", "Features", "Compounds"],
+            "value": [
+                len(benchmark_records),
+                len(config.scenarios),
+                config.n_features,
+                config.n_compounds,
+            ],
+        }
+    )
+    make_html_report(
+        title="Synthetic latent benchmark",
+        output_path=config.output_dir / "index.html",
+        summary_tables={
+            "Run summary": counts,
+            "Scenario decisions": decision_summary,
+            "Seed results": pass_fail_summary,
+        },
+        table_paths={
+            "Scenario decisions": config.output_dir / "synthetic_validation_decision_summary.tsv",
+            "Seed results": config.output_dir / "synthetic_pass_fail_summary.tsv",
+        },
+        narrative=(
+            "Each method uses the same pre-training partition. Compare top-one retrieval, technical"
+            " association and negative controls across scenarios."
+        ),
+        warnings=(
+            [
+                f"{int(decision_summary['decision'].eq('warn').sum())} scenarios met a warning"
+                " criterion."
+            ]
+            if "decision" in decision_summary and decision_summary["decision"].eq("warn").any()
+            else []
+        ),
     )
     return outputs
 
@@ -1675,48 +1625,32 @@ def build_internal_contrastive_validation_metrics(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Build benchmark metrics from the model's genuine held-out split.
 
-    The native contrastive backend creates its train/validation split before
-    model fitting.  This function evaluates the already-recorded
-    validation-to-training neighbours from that split and enriches them with
-    ground-truth synthetic metadata.  It deliberately does not create a
-    second post-training split, because rows in such a split may already have
-    contributed to model fitting.
+    The native contrastive backend creates its train/validation split before model fitting. This
+    function evaluates the already-recorded validation-to-training neighbours from that split and
+    enriches them with ground-truth synthetic metadata. It deliberately does not create a second
+    post-training split, because rows in such a split may already have contributed to model
+    fitting.
 
-    Parameters
-    ----------
-    latent : pd.DataFrame
-        Latent-profile table in the same row order used by the native backend.
-    validation_neighbours : pd.DataFrame
-        Native validation-to-training neighbour table containing integer
-        ``query_index`` and ``neighbour_index`` columns.
-    validation_summary : pd.DataFrame
-        Native backend summary for the genuine held-out validation split.
-    split_membership : Optional[pd.DataFrame]
-        Optional row-level native split membership used to calculate random
-        expectations from the actual training candidate pool.
-    method_name : str
-        Method label written to the benchmark metric table.
-    logger : Optional[logging.Logger]
-        Optional logger used to record metric provenance and row counts.
-    id_column : str
-        Ground-truth compound identifier column.
-    label_column : str
-        Ground-truth mechanism or class label column.
-    dataset_column : str
-        Dataset or source-domain column.
-    batch_column : str
-        Technical batch column.
+    Args:
+        latent: Latent-profile table in the same row order used by the native backend.
+        validation_neighbours: Native validation-to-training neighbour table containing integer
+            ``query_index`` and ``neighbour_index`` columns.
+        validation_summary: Native backend summary for the genuine held-out validation split.
+        split_membership: Optional row-level native split membership used to calculate random
+            expectations from the actual training candidate pool.
+        method_name: Method label written to the benchmark metric table.
+        logger: Optional logger used to record metric provenance and row counts.
+        id_column: Ground-truth compound identifier column.
+        label_column: Ground-truth mechanism or class label column.
+        dataset_column: Dataset or source-domain column.
+        batch_column: Technical batch column.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame]
+    Returns:
         Metric table and metadata-enriched validation-neighbour table.
 
-    Raises
-    ------
-    ValueError
-        If neighbour indices are missing, non-integer, or outside the latent
-        table row range.
+    Raises:
+        ValueError: If neighbour indices are missing, non-integer, or outside the latent table row
+            range.
     """
     if validation_neighbours.empty:
         status = pd.DataFrame.from_records(
@@ -1736,8 +1670,7 @@ def build_internal_contrastive_validation_metrics(
     missing = sorted(required.difference(validation_neighbours.columns))
     if missing:
         raise ValueError(
-            "Native validation-neighbour table is missing required columns: "
-            + ", ".join(missing)
+            "Native validation-neighbour table is missing required columns: " + ", ".join(missing)
         )
 
     neighbours = validation_neighbours.copy()
@@ -1759,9 +1692,9 @@ def build_internal_contrastive_validation_metrics(
         query_values = latent.iloc[neighbours["query_index"].to_numpy(dtype=int)][
             column
         ].reset_index(drop=True)
-        neighbour_values = latent.iloc[
-            neighbours["neighbour_index"].to_numpy(dtype=int)
-        ][column].reset_index(drop=True)
+        neighbour_values = latent.iloc[neighbours["neighbour_index"].to_numpy(dtype=int)][
+            column
+        ].reset_index(drop=True)
         neighbours[f"Query_{column}"] = query_values.to_numpy()
         neighbours[f"Neighbour_{column}"] = neighbour_values.to_numpy()
         neighbours[f"same_{column}"] = (
@@ -1792,13 +1725,9 @@ def build_internal_contrastive_validation_metrics(
     if split_membership is not None and not split_membership.empty:
         membership = split_membership.reset_index(drop=True)
         if membership.shape[0] != latent.shape[0]:
-            raise ValueError(
-                "split_membership must have the same number of rows as latent."
-            )
+            raise ValueError("split_membership must have the same number of rows as latent.")
         if "contrastive_split" not in membership.columns:
-            raise ValueError(
-                "split_membership is missing the contrastive_split column."
-            )
+            raise ValueError("split_membership is missing the contrastive_split column.")
         train_indices = np.where(
             membership["contrastive_split"].astype(str).eq("train").to_numpy()
         )[0]
@@ -1817,35 +1746,23 @@ def build_internal_contrastive_validation_metrics(
                 or validation_indices.size == 0
             ):
                 continue
-            train_values = (
-                latent.iloc[train_indices][column].fillna("missing").astype(str)
-            )
-            query_values = (
-                latent.iloc[validation_indices][column].fillna("missing").astype(str)
-            )
+            train_values = latent.iloc[train_indices][column].fillna("missing").astype(str)
+            query_values = latent.iloc[validation_indices][column].fillna("missing").astype(str)
             counts = train_values.value_counts()
             expected = float(
                 np.mean(
-                    [
-                        float(counts.get(value, 0) / train_indices.size)
-                        for value in query_values
-                    ]
+                    [float(counts.get(value, 0) / train_indices.size) for value in query_values]
                 )
             )
             observed_records = [
                 record
                 for record in records
-                if record["metric"]
-                == f"validation_to_train_top1_same_{metric_stem}_rate"
+                if record["metric"] == f"validation_to_train_top1_same_{metric_stem}_rate"
             ]
-            observed = (
-                float(observed_records[0]["value"]) if observed_records else np.nan
-            )
+            observed = float(observed_records[0]["value"]) if observed_records else np.nan
             if np.isfinite(observed):
                 fold = observed / expected if expected > 0 else np.inf
-                adjusted = (
-                    (observed - expected) / (1.0 - expected) if expected < 1.0 else 0.0
-                )
+                adjusted = (observed - expected) / (1.0 - expected) if expected < 1.0 else 0.0
             else:
                 fold = np.nan
                 adjusted = np.nan
@@ -1853,25 +1770,19 @@ def build_internal_contrastive_validation_metrics(
                 [
                     {
                         "method": method_name,
-                        "metric": (
-                            f"validation_to_train_random_expected_same_{metric_stem}_rate"
-                        ),
+                        "metric": f"validation_to_train_random_expected_same_{metric_stem}_rate",
                         "value": expected,
                         "metric_source": "native_internal_split",
                     },
                     {
                         "method": method_name,
-                        "metric": (
-                            f"validation_to_train_same_{metric_stem}_fold_over_random"
-                        ),
+                        "metric": f"validation_to_train_same_{metric_stem}_fold_over_random",
                         "value": float(fold),
                         "metric_source": "native_internal_split",
                     },
                     {
                         "method": method_name,
-                        "metric": (
-                            f"validation_to_train_same_{metric_stem}_chance_adjusted_rate"
-                        ),
+                        "metric": f"validation_to_train_same_{metric_stem}_chance_adjusted_rate",
                         "value": float(adjusted),
                         "metric_source": "native_internal_split",
                     },
@@ -1926,9 +1837,7 @@ def build_internal_contrastive_validation_metrics(
         for source_column, metric_name in summary_mapping.items():
             if source_column not in summary_row.index:
                 continue
-            value = pd.to_numeric(
-                pd.Series([summary_row[source_column]]), errors="coerce"
-            ).iloc[0]
+            value = pd.to_numeric(pd.Series([summary_row[source_column]]), errors="coerce").iloc[0]
             records.append(
                 {
                     "method": method_name,
@@ -1954,39 +1863,32 @@ def _run_native_for_scenario(
     scenario_name: str,
     benchmark_run_id: str,
     seed_value: int,
+    train_mask: np.ndarray,
     scenario_dir: Path,
     config: LatentBenchmarkConfig,
     logger: Optional[logging.Logger],
 ) -> dict[str, pd.DataFrame]:
     """Run the CPATK-native contrastive backend for one scenario.
 
-    Parameters
-    ----------
-    profiles : pd.DataFrame
-        Profile table containing metadata and numeric assay features.
-    feature_columns : Sequence[str]
-        Names of the numeric feature columns to include in the calculation.
-    scenario_name : str
-        Name of the synthetic benchmark scenario.
-    benchmark_run_id : str
-        Unique identifier assigned to the benchmark run.
-    seed_value : int
-        Random seed used for the current benchmark replicate.
-    scenario_dir : Path
-        Directory containing or receiving scenario resources.
-    config : LatentBenchmarkConfig
-        Synthetic benchmark configuration defining scenario design, signal strength, confounding, missingness, model settings, seeds, and output options.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        profiles: Profile table containing metadata and numeric assay features.
+        feature_columns: Names of the numeric feature columns to include in the calculation.
+        scenario_name: Name of the synthetic benchmark scenario.
+        benchmark_run_id: Unique identifier assigned to the benchmark run.
+        train_mask: Fixed training membership in dataset-concatenation order.
+        seed_value: Random seed used for the current benchmark replicate.
+        scenario_dir: Directory containing or receiving scenario resources.
+        config: Synthetic benchmark configuration defining scenario design, signal strength,
+            confounding, missingness, model settings, seeds, and output options.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    dict[str, pd.DataFrame]
-        Mapping of named outputs with keys including ``metrics``, ``training_summary``, ``latent_quality``.
+    Returns:
+        Mapping of named outputs with keys including ``metrics``, ``training_summary``,
+        ``latent_quality``.
     """
     datasets, manifest = split_profiles_by_dataset(profiles=profiles)
     cleaned, metadata, preprocessing_summary = make_cleaned_feature_blocks(
+        train_mask=train_mask,
         datasets=datasets,
         feature_columns=feature_columns,
     )
@@ -2024,6 +1926,9 @@ def _run_native_for_scenario(
         config=native_config,
         logger=logger,
     )
+    actual_training = result.split_membership["contrastive_split"].eq("train").to_numpy()
+    if not np.array_equal(actual_training, train_mask):
+        raise RuntimeError("Native encoder and preprocessing used different training membership.")
     latent = result.latent_table.copy()
     latent_metrics, latent_neighbours = calculate_embedding_retrieval_metrics(
         embedding=latent,
@@ -2107,9 +2012,7 @@ def _run_native_for_scenario(
         latent_table=latent,
         config=latent_config,
     )
-    diagnostic_summary = diagnostic_tables.get(
-        "latent_diagnostic_summary", pd.DataFrame()
-    ).copy()
+    diagnostic_summary = diagnostic_tables.get("latent_diagnostic_summary", pd.DataFrame()).copy()
     if not diagnostic_summary.empty:
         diagnostic_summary.insert(0, "benchmark_run_id", benchmark_run_id)
         diagnostic_summary.insert(1, "scenario", scenario_name)
@@ -2163,29 +2066,25 @@ def _run_native_for_scenario(
     if not latent_validation_neighbours.empty:
         write_table(
             data_frame=latent_validation_neighbours,
-            path=scenario_dir
-            / "contrastive_learning_validation_to_train_neighbours.tsv.gz",
+            path=scenario_dir / "contrastive_learning_validation_to_train_neighbours.tsv.gz",
             logger=logger,
         )
     if not posthoc_metrics.empty:
         write_table(
             data_frame=posthoc_metrics,
-            path=scenario_dir
-            / "contrastive_learning_posthoc_embedding_split_summary.tsv",
+            path=scenario_dir / "contrastive_learning_posthoc_embedding_split_summary.tsv",
             logger=logger,
         )
     if not posthoc_neighbours.empty:
         write_table(
             data_frame=posthoc_neighbours,
-            path=scenario_dir
-            / "contrastive_learning_posthoc_embedding_split_neighbours.tsv.gz",
+            path=scenario_dir / "contrastive_learning_posthoc_embedding_split_neighbours.tsv.gz",
             logger=logger,
         )
     if not posthoc_split_report.empty:
         write_table(
             data_frame=posthoc_split_report,
-            path=scenario_dir
-            / "contrastive_learning_posthoc_embedding_split_report.tsv",
+            path=scenario_dir / "contrastive_learning_posthoc_embedding_split_report.tsv",
             logger=logger,
         )
     if not diagnostic_summary.empty:
@@ -2208,20 +2107,15 @@ def score_synthetic_scenario(
 ) -> pd.DataFrame:
     """Score whether synthetic benchmark behaviour is broadly sensible.
 
-            Validation-to-train retrieval is the primary pass/fail metric.  Ordinary
-            all-row retrieval is still reported, but it can be inflated by supervised
-            training rows and should not be used alone to claim generalisation.
+    Validation-to-train retrieval is the primary pass/fail metric. Ordinary all-row retrieval is
+    still reported, but it can be inflated by supervised training rows and should not be used alone
+    to claim generalisation.
 
-    Parameters
-    ----------
-    metrics : pd.DataFrame
-        Names of evaluation metrics to calculate.
-    scenario_name : str
-        Name of the synthetic benchmark scenario.
+    Args:
+        metrics: Names of evaluation metrics to calculate.
+        scenario_name: Name of the synthetic benchmark scenario.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Table of scores for whether synthetic benchmark behaviour is broadly sensible.
     """
     pivot = metrics.pivot_table(
@@ -2270,23 +2164,20 @@ def score_synthetic_scenario(
     if "no_biology" in str(scenario_name):
         negative_control_limit = max(
             0.10,
-            2.0 * native_random_expectation
-            if np.isfinite(native_random_expectation)
-            else 0.10,
+            2.0 * native_random_expectation if np.isfinite(native_random_expectation) else 0.10,
         )
         passed = bool(
-            np.isnan(native_top1_validation)
-            or native_top1_validation <= negative_control_limit
+            np.isnan(native_top1_validation) or native_top1_validation <= negative_control_limit
         )
         message = (
             "No-biology negative-control scenarios should not show held-out compound retrieval. "
             "High dataset or batch retrieval is still reported separately as leakage."
         )
     elif scenario_name == "weak_biology":
-        passed = bool(
-            np.isfinite(native_top1_validation) and native_top1_validation >= 0.15
+        passed = bool(np.isfinite(native_top1_validation) and native_top1_validation >= 0.15)
+        message = (
+            "Weak biology should show modest held-out retrieval, not just in-sample clustering."
         )
-        message = "Weak biology should show modest held-out retrieval, not just in-sample clustering."
     else:
         passed = bool(
             np.isfinite(native_top1_validation)
@@ -2297,7 +2188,10 @@ def score_synthetic_scenario(
                 raw_top1_validation - 0.05,
             )
         )
-        message = "Biology-present scenarios should give useful held-out retrieval without major regression versus PCA/raw."
+        message = (
+            "Biology-present scenarios should give useful held-out retrieval without major"
+            " regression versus PCA/raw."
+        )
     rows.append(
         {
             "scenario": scenario_name,
@@ -2323,7 +2217,10 @@ def score_synthetic_scenario(
                 method="raw_scaled_features",
                 metric="top1_same_compound_rate",
             ),
-            "message": "All-row retrieval is reported for context but is not used as the main generalisation check.",
+            "message": (
+                "All-row retrieval is reported for context but is not used as the main"
+                " generalisation check."
+            ),
         }
     )
     rows.append(
@@ -2339,20 +2236,19 @@ def score_synthetic_scenario(
             "comparison_pca": np.nan,
             "comparison_raw": np.nan,
             "message": (
-                "Large all-row minus held-out retrieval gaps suggest in-sample clustering or overfit risk. "
-                "For the no-biology control this is recorded as a warning rather than the primary pass/fail."
+                "Large all-row minus held-out retrieval gaps suggest in-sample clustering or"
+                " overfit risk. For the no-biology control this is recorded as a warning rather"
+                " than the primary pass/fail."
             ),
         }
     )
     if "no_biology" in str(scenario_name):
         leakage_passed = bool(
-            not np.isfinite(native_dataset_validation)
-            or native_dataset_validation <= 0.85
+            not np.isfinite(native_dataset_validation) or native_dataset_validation <= 0.85
         )
     else:
         leakage_passed = bool(
-            not np.isfinite(native_dataset_validation)
-            or native_dataset_validation <= 0.90
+            not np.isfinite(native_dataset_validation) or native_dataset_validation <= 0.90
         )
     rows.append(
         {
@@ -2362,7 +2258,10 @@ def score_synthetic_scenario(
             "value": native_dataset_validation,
             "comparison_pca": np.nan,
             "comparison_raw": np.nan,
-            "message": "Held-out same-dataset nearest-neighbour rate should not dominate ordinary biology scenarios.",
+            "message": (
+                "Held-out same-dataset nearest-neighbour rate should not dominate ordinary biology"
+                " scenarios."
+            ),
         }
     )
     rows.append(
@@ -2373,7 +2272,10 @@ def score_synthetic_scenario(
             "value": native_batch_validation,
             "comparison_pca": np.nan,
             "comparison_raw": np.nan,
-            "message": "Held-out batch leakage is recorded as a diagnostic rather than a hard failure in synthetic stress tests.",
+            "message": (
+                "Held-out batch leakage is recorded as a diagnostic rather than a hard failure in"
+                " synthetic stress tests."
+            ),
         }
     )
     if str(scenario_name) == "missing_compartment":
@@ -2396,8 +2298,9 @@ def score_synthetic_scenario(
                 "comparison_pca": pca_top1_validation,
                 "comparison_raw": raw_top1_validation,
                 "message": (
-                    "Missing-compartment scenarios should not collapse into dataset/source structure, "
-                    "and native retrieval should not substantially underperform raw features."
+                    "Missing-compartment scenarios should not collapse into dataset/source"
+                    " structure, and native retrieval should not substantially underperform raw"
+                    " features."
                 ),
             }
         )
@@ -2412,18 +2315,12 @@ def _metric_value(
 ) -> float:
     """Safely fetch a metric value from a method-by-metric table.
 
-    Parameters
-    ----------
-    pivot : pd.DataFrame
-        Pivoted result table used to compare benchmark methods.
-    method : str
-        Name of the algorithm or transformation to apply.
-    metric : str
-        Distance or similarity metric used by the calculation.
+    Args:
+        pivot: Pivoted result table used to compare benchmark methods.
+        method: Name of the algorithm or transformation to apply.
+        metric: Distance or similarity metric used by the calculation.
 
-    Returns
-    -------
-    float
+    Returns:
         Floating-point value representing the status or reason string.
     """
     if method not in pivot.index or metric not in pivot.columns:
@@ -2442,16 +2339,11 @@ def summarise_comprehensive_validation(
 ) -> pd.DataFrame:
     """Summarise repeated synthetic runs into scenario-level decisions.
 
-    Parameters
-    ----------
-    metrics : pd.DataFrame
-        Names of evaluation metrics to calculate.
-    pass_fail : pd.DataFrame
-        Table containing benchmark acceptance checks and outcomes.
+    Args:
+        metrics: Names of evaluation metrics to calculate.
+        pass_fail: Table containing benchmark acceptance checks and outcomes.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Summary table describing repeated synthetic runs into scenario-level decisions.
     """
     if metrics.empty:
@@ -2510,16 +2402,10 @@ def summarise_comprehensive_validation(
             )
             target = max(
                 0.10,
-                2.0 * mean_random_expectation
-                if np.isfinite(mean_random_expectation)
-                else 0.10,
+                2.0 * mean_random_expectation if np.isfinite(mean_random_expectation) else 0.10,
             )
-            mean_dataset_leakage = _safe_nanmean(
-                _series_or_nan(frame=native, column=dataset_col)
-            )
-            mean_batch_leakage = _safe_nanmean(
-                _series_or_nan(frame=native, column=batch_col)
-            )
+            mean_dataset_leakage = _safe_nanmean(_series_or_nan(frame=native, column=dataset_col))
+            mean_batch_leakage = _safe_nanmean(_series_or_nan(frame=native, column=batch_col))
             if _safe_nanmean(native_top) > target:
                 decision = "fail"
             elif mean_dataset_leakage > 0.85 or mean_batch_leakage > 0.85:
@@ -2574,25 +2460,17 @@ def summarise_comprehensive_validation(
     if summary.empty:
         return summary
     decision_order = {"fail": 0, "warn": 1, "pass": 2}
-    summary["decision_rank"] = (
-        summary["decision"].map(decision_order).fillna(1).astype(int)
-    )
-    return summary.sort_values(["decision_rank", "scenario"]).drop(
-        columns=["decision_rank"]
-    )
+    summary["decision_rank"] = summary["decision"].map(decision_order).fillna(1).astype(int)
+    return summary.sort_values(["decision_rank", "scenario"]).drop(columns=["decision_rank"])
 
 
 def _safe_nanmean(values: np.ndarray) -> float:
     """Return nanmean without runtime warnings for empty arrays.
 
-    Parameters
-    ----------
-    values : np.ndarray
-        Input values to transform, compare, or encode.
+    Args:
+        values: Input values to transform, compare, or encode.
 
-    Returns
-    -------
-    float
+    Returns:
         Floating-point value representing the output of ``np.nanmean``.
     """
     values = np.asarray(values, dtype=float)
@@ -2604,14 +2482,10 @@ def _safe_nanmean(values: np.ndarray) -> float:
 def _safe_nanstd(values: np.ndarray) -> float:
     """Return nanstd without runtime warnings for empty arrays.
 
-    Parameters
-    ----------
-    values : np.ndarray
-        Input values to transform, compare, or encode.
+    Args:
+        values: Input values to transform, compare, or encode.
 
-    Returns
-    -------
-    float
+    Returns:
         Floating-point value representing the output of ``np.nanstd``.
     """
     values = np.asarray(values, dtype=float)
@@ -2629,20 +2503,13 @@ def _safe_native_minus_baseline(
 ) -> float:
     """Calculate mean native improvement over the best baseline by seed.
 
-    Parameters
-    ----------
-    native : pd.DataFrame
-        Metric value produced by CPATK-native contrastive learning.
-    raw : pd.DataFrame
-        Metric value produced in the untransformed feature space.
-    pca : pd.DataFrame
-        Metric value produced by the PCA baseline.
-    column : str
-        Column name used by the operation.
+    Args:
+        native: Metric value produced by CPATK-native contrastive learning.
+        raw: Metric value produced in the untransformed feature space.
+        pca: Metric value produced by the PCA baseline.
+        column: Column name used by the operation.
 
-    Returns
-    -------
-    float
+    Returns:
         Floating-point value representing the output of ``np.nanmean``.
     """
     if native.empty or column not in native.columns:
@@ -2650,21 +2517,13 @@ def _safe_native_minus_baseline(
     records = []
     for _, row in native.iterrows():
         seed = row.get("seed")
-        native_value = pd.to_numeric(
-            pd.Series([row.get(column)]), errors="coerce"
-        ).iloc[0]
+        native_value = pd.to_numeric(pd.Series([row.get(column)]), errors="coerce").iloc[0]
         baseline_values = []
         for frame in [raw, pca]:
             if column in frame.columns:
-                block = (
-                    frame.loc[frame.get("seed").eq(seed)]
-                    if "seed" in frame.columns
-                    else frame
-                )
+                block = frame.loc[frame.get("seed").eq(seed)] if "seed" in frame.columns else frame
                 if not block.empty:
-                    baseline_values.append(
-                        pd.to_numeric(block[column], errors="coerce").max()
-                    )
+                    baseline_values.append(pd.to_numeric(block[column], errors="coerce").max())
         if baseline_values and np.isfinite(native_value):
             records.append(float(native_value - np.nanmax(baseline_values)))
     if not records:
@@ -2675,16 +2534,11 @@ def _safe_native_minus_baseline(
 def _series_or_nan(*, frame: pd.DataFrame, column: str) -> np.ndarray:
     """Return a numeric series as an array, or NaNs matching frame rows.
 
-    Parameters
-    ----------
-    frame : pd.DataFrame
-        Input table to validate, transform, or append.
-    column : str
-        Column name used by the operation.
+    Args:
+        frame: Input table to validate, transform, or append.
+        column: Column name used by the operation.
 
-    Returns
-    -------
-    np.ndarray
+    Returns:
         NumPy array containing the calculated values.
     """
     if column not in frame.columns:
@@ -2726,77 +2580,44 @@ def run_synthetic_latent_benchmark_from_cli(
 ) -> dict[str, pd.DataFrame]:
     """Run the synthetic benchmark using command-line compatible arguments.
 
-    Parameters
-    ----------
-    output_dir : Path
-        Directory where generated tables, plots, logs, and audit files are
-        written.
-    scenarios : Sequence[str]
-        Synthetic benchmark scenario names or configuration objects.
-    n_compounds : int
-        Number of compounds used by the operation.
-    n_moa_classes : int
-        Number of moa classes used by the operation.
-    n_batches : int
-        Number of batches used by the operation.
-    n_datasets : int
-        Number of datasets used by the operation.
-    replicates_per_compound_dataset : int
-        Number of profiles generated for each compound within each dataset.
-    n_features : int
-        Number of features used by the operation.
-    n_informative_features : int
-        Number of informative features used by the operation.
-    latent_dim : int
-        Number of dimensions in the learned latent representation.
-    epochs : int
-        Maximum number of training epochs.
-    batch_size : int
-        Number of profiles sampled for each optimisation mini-batch.
-    steps_per_epoch : int
-        Number of sampled optimisation mini-batches used in each epoch.
-    validation_fraction : float
-        Fraction of eligible rows assigned to validation.
-    learning_rate : float
-        Optimizer learning rate.
-    temperature : float
-        Positive temperature parameter controlling contrastive-logit
-        scaling.
-    hidden_dims : Sequence[int]
-        Sizes of hidden encoder layers in order from input to output.
-    dropout : float
-        Dropout probability applied to hidden encoder layers.
-    cross_domain_positive_fraction : float
-        Target fraction of sampled positive groups for which positives
-        should span different domains when possible.
-    feature_dropout_fraction : float
-        Fraction of feature entries randomly masked during contrastive
-        augmentation.
-    gaussian_noise_std : float
-        Standard deviation of Gaussian noise added during contrastive
-        augmentation.
-    random_state : int
-        Random seed used to make sampling and model fitting reproducible.
-    seed_values : Optional[Sequence[int]]
-        Values used to define or configure seed.
-    benchmark_mode : str
-        Named operating mode used for benchmark.
-    n_neighbours : int
-        Number of nearest neighbours to calculate or retain.
-    threads : int
-        Number of CPU threads made available to supported numerical
-        operations.
-    skip_native_contrastive : bool
-        Whether the native contrastive benchmark is omitted.
-    skip_pca : bool
-        Whether the PCA benchmark is omitted.
-    log_level : str
-        Minimum logging severity emitted by the command.
+    Args:
+        output_dir: Directory where generated tables, plots, logs, and audit files are written.
+        scenarios: Synthetic benchmark scenario names or configuration objects.
+        n_compounds: Number of compounds used by the operation.
+        n_moa_classes: Number of moa classes used by the operation.
+        n_batches: Number of batches used by the operation.
+        n_datasets: Number of datasets used by the operation.
+        replicates_per_compound_dataset: Number of profiles generated for each compound within each
+            dataset.
+        n_features: Number of features used by the operation.
+        n_informative_features: Number of informative features used by the operation.
+        latent_dim: Number of dimensions in the learned latent representation.
+        epochs: Maximum number of training epochs.
+        batch_size: Number of profiles sampled for each optimisation mini-batch.
+        steps_per_epoch: Number of sampled optimisation mini-batches used in each epoch.
+        validation_fraction: Fraction of eligible rows assigned to validation.
+        learning_rate: Optimizer learning rate.
+        temperature: Positive temperature parameter controlling contrastive-logit scaling.
+        hidden_dims: Sizes of hidden encoder layers in order from input to output.
+        dropout: Dropout probability applied to hidden encoder layers.
+        cross_domain_positive_fraction: Target fraction of sampled positive groups for which
+            positives should span different domains when possible.
+        feature_dropout_fraction: Fraction of feature entries randomly masked during contrastive
+            augmentation.
+        gaussian_noise_std: Standard deviation of Gaussian noise added during contrastive
+            augmentation.
+        random_state: Random seed used to make sampling and model fitting reproducible.
+        seed_values: Values used to define or configure seed.
+        benchmark_mode: Named operating mode used for benchmark.
+        n_neighbours: Number of nearest neighbours to calculate or retain.
+        threads: Number of CPU threads made available to supported numerical operations.
+        skip_native_contrastive: Whether the native contrastive benchmark is omitted.
+        skip_pca: Whether the PCA benchmark is omitted.
+        log_level: Minimum logging severity emitted by the command.
 
-    Returns
-    -------
-    dict[str, pd.DataFrame]
-        The same named benchmark output tables returned by ``run_synthetic_latent_benchmark`` after constructing configuration from CLI-compatible arguments.
+    Returns:
+        The same named benchmark output tables returned by ``run_synthetic_latent_benchmark`` after
+        constructing configuration from CLI-compatible arguments.
     """
     output_dir.mkdir(parents=True, exist_ok=True)
     logger = configure_logging(

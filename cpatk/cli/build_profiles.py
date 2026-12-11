@@ -13,10 +13,9 @@ from cpatk.merging import build_profiles_from_folder
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line argument parser.
 
-    Returns
-    -------
-    argparse.ArgumentParser
-        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    Returns:
+        Argument parser configured with the command-line options, defaults, validation rules, and
+        help text for this command.
     """
     parser = argparse.ArgumentParser(
         description=(
@@ -49,12 +48,8 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional external metadata/platemap table path.",
     )
-    parser.add_argument(
-        "--recursive", action="store_true", help="Search input_dir recursively."
-    )
-    parser.add_argument(
-        "--aggregate_statistic", default="median", choices=["median", "mean"]
-    )
+    parser.add_argument("--recursive", action="store_true", help="Search input_dir recursively.")
+    parser.add_argument("--aggregate_statistic", default="median", choices=["median", "mean"])
     parser.add_argument("--include_qc_numeric_features", action="store_true")
     parser.add_argument(
         "--duplicate_image_policy",
@@ -72,20 +67,26 @@ def build_parser() -> argparse.ArgumentParser:
         "--image_merge_keys",
         default=None,
         help=(
-            "Optional comma-separated keys for image/object merging. "
-            "Use Metadata_Plate,ImageNumber for independent multi-plate exports where ImageNumber restarts."
+            "Optional comma-separated keys for image/object merging. Use Metadata_Plate,ImageNumber"
+            " for independent multi-plate exports where ImageNumber restarts."
         ),
     )
     parser.add_argument(
         "--trim_objects",
         action="store_true",
-        help="Optionally trim extreme object rows before object-table aggregation. Disabled by default.",
+        help=(
+            "Optionally trim extreme object rows before object-table aggregation. Disabled by"
+            " default."
+        ),
     )
     parser.add_argument(
         "--trim_keep_central_fraction",
         type=float,
         default=0.90,
-        help="When --trim_objects is used, fraction of object rows to keep within each trimming group.",
+        help=(
+            "When --trim_objects is used, fraction of object rows to keep within each trimming"
+            " group."
+        ),
     )
     parser.add_argument(
         "--trim_scope",
@@ -109,13 +110,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--trim_max_feature_missing_fraction",
         type=float,
         default=0.70,
-        help="Drop features from trimming-distance calculation within a group above this missingness fraction.",
+        help=(
+            "Drop features from trimming-distance calculation within a group above this missingness"
+            " fraction."
+        ),
     )
     parser.add_argument(
         "--trim_min_feature_fraction_per_object",
         type=float,
         default=0.25,
-        help="Minimum fraction of usable features required for an object to receive a finite trimming distance.",
+        help=(
+            "Minimum fraction of usable features required for an object to receive a finite"
+            " trimming distance."
+        ),
     )
     parser.add_argument(
         "--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR"]
@@ -126,17 +133,13 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     """Run the command-line profile builder.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
     """
     args = build_parser().parse_args()
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    logger = configure_logging(
-        log_file=output_dir / "build_profiles.log", log_level=args.log_level
-    )
+    logger = configure_logging(log_file=output_dir / "build_profiles.log", log_level=args.log_level)
     object_tables = parse_column_list(value=args.object_tables)
     build_profiles_from_folder(
         input_dir=args.input_dir,

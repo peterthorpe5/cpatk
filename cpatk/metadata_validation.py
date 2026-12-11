@@ -37,14 +37,10 @@ LEGACY_COMPATIBILITY_COLUMNS: Mapping[str, str] = {
 def _normalise_text_series(series: pd.Series) -> pd.Series:
     """Strip whitespace while preserving missing values.
 
-    Parameters
-    ----------
-    series : pd.Series
-        Input series to clean.
+    Args:
+        series: Input series to clean.
 
-    Returns
-    -------
-    pd.Series
+    Returns:
         Cleaned series with empty strings converted to missing values.
     """
     output = series.astype("string").str.strip()
@@ -55,19 +51,14 @@ def _normalise_text_series(series: pd.Series) -> pd.Series:
 def _normalise_key_columns(data_frame: pd.DataFrame) -> pd.DataFrame:
     """Normalise common metadata key columns while preserving raw values.
 
-            The raw well/plate strings can matter when robotic source-plate maps use a
-            different naming convention from CellProfiler assay outputs. CPATK therefore
-            keeps ``__raw`` audit columns before canonicalising assay and source keys.
+    The raw well/plate strings can matter when robotic source-plate maps use a different naming
+    convention from CellProfiler assay outputs. CPATK therefore keeps ``__raw`` audit columns
+    before canonicalising assay and source keys.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table containing the metadata and feature values used by the
-        operation.
+    Args:
+        data_frame: Input table containing the metadata and feature values used by the operation.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Normalised table containing common metadata key columns while preserving raw values.
     """
     output = data_frame.copy()
@@ -76,9 +67,7 @@ def _normalise_key_columns(data_frame: pd.DataFrame) -> pd.DataFrame:
             raw_column = f"{column}__raw"
             if raw_column not in output.columns:
                 output[raw_column] = output[column]
-            output[column] = output[column].map(
-                lambda value: canonicalise_well_value(value=value)
-            )
+            output[column] = output[column].map(lambda value: canonicalise_well_value(value=value))
     for column in ["Metadata_Plate", "Metadata_Source_Plate", "Plate_Metadata"]:
         if column in output.columns:
             raw_column = f"{column}__raw"
@@ -91,15 +80,10 @@ def _normalise_key_columns(data_frame: pd.DataFrame) -> pd.DataFrame:
 def _case_insensitive_column_lookup(data_frame: pd.DataFrame) -> dict[str, str]:
     """Return a case-insensitive lookup for existing columns.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table containing the metadata and feature values used by the
-        operation.
+    Args:
+        data_frame: Input table containing the metadata and feature values used by the operation.
 
-    Returns
-    -------
-    dict[str, str]
+    Returns:
         Mapping from lower-case, stripped column names to their original column labels.
     """
     return {str(column).strip().lower(): str(column) for column in data_frame.columns}
@@ -110,23 +94,15 @@ def _resolve_explicit_column(
 ) -> Optional[str]:
     """Resolve an explicitly requested column name after header cleaning.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Table whose columns have already been cleaned.
-    column_name : Optional[str]
-        User-supplied column name or ``None``.
+    Args:
+        data_frame: Table whose columns have already been cleaned.
+        column_name: User-supplied column name or ``None``.
 
-    Returns
-    -------
-    Optional[str]
+    Returns:
         Actual column name in ``data_frame``.
 
-
-    Raises
-    ------
-    ValueError
-        If the user supplied a column name that is not present.
+    Raises:
+        ValueError: If the user supplied a column name that is not present.
     """
     if column_name is None:
         return None
@@ -153,28 +129,20 @@ def apply_explicit_key_columns(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Apply user-specified assay and source plate/well columns.
 
-            Explicit assay columns define the plate/well keys that should be used when
-            merging CellProfiler profiles. Explicit source columns are kept separately
-            for library/robot annotation merges and are never promoted to assay keys.
+    Explicit assay columns define the plate/well keys that should be used when merging CellProfiler
+    profiles. Explicit source columns are kept separately for library/robot annotation merges and
+    are never promoted to assay keys.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table containing the metadata and feature values used by the
-        operation.
-    plate_column : Optional[str]
-        Name of the column containing plate.
-    well_column : Optional[str]
-        Name of the column containing well.
-    source_plate_column : Optional[str]
-        Name of the column containing source plate.
-    source_well_column : Optional[str]
-        Name of the column containing source well.
+    Args:
+        data_frame: Input table containing the metadata and feature values used by the operation.
+        plate_column: Name of the column containing plate.
+        well_column: Name of the column containing well.
+        source_plate_column: Name of the column containing source plate.
+        source_well_column: Name of the column containing source well.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame]
-        Tuple containing, in order, the transformed output, and the data frame built from the record table.
+    Returns:
+        Tuple containing, in order, the transformed output, and the data frame built from the
+        record table.
     """
     output = data_frame.copy()
     mapping = {
@@ -218,27 +186,19 @@ def apply_explicit_key_columns(
 def _find_source_like_primary_aliases(alias_report: pd.DataFrame) -> pd.DataFrame:
     """Return primary assay key aliases that came from source-like columns.
 
-    Parameters
-    ----------
-    alias_report : pd.DataFrame
-        Audit or report table describing alias.
+    Args:
+        alias_report: Audit or report table describing alias.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Data frame containing primary assay key aliases that came from source-like columns.
     """
     if alias_report.empty:
         return pd.DataFrame()
-    if not {"canonical_column", "matched_source_column", "action"}.issubset(
-        alias_report.columns
-    ):
+    if not {"canonical_column", "matched_source_column", "action"}.issubset(alias_report.columns):
         return pd.DataFrame()
     primary_keys = {"Metadata_Plate", "Metadata_Well"}
     source_like = (
-        alias_report["matched_source_column"]
-        .astype(str)
-        .str.contains(r"(?i)source|^spb$|^sw2?$")
+        alias_report["matched_source_column"].astype(str).str.contains(r"(?i)source|^spb$|^sw2?$")
     )
     created = alias_report["action"].astype(str).isin(["created", "created_from_alias"])
     primary = alias_report["canonical_column"].isin(primary_keys)
@@ -248,16 +208,12 @@ def _find_source_like_primary_aliases(alias_report: pd.DataFrame) -> pd.DataFram
 def add_legacy_compatibility_columns(*, data_frame: pd.DataFrame) -> pd.DataFrame:
     """Add legacy CPATK/project aliases without overwriting existing columns.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Metadata table with canonical ``Metadata_*`` columns.
+    Args:
+        data_frame: Metadata table with canonical ``Metadata_*`` columns.
 
-    Returns
-    -------
-    pd.DataFrame
-        Metadata table with optional legacy aliases such as ``cpd_id`` and
-        ``Well_Metadata`` added when they are not already present.
+    Returns:
+        Metadata table with optional legacy aliases such as ``cpd_id`` and ``Well_Metadata`` added
+        when they are not already present.
     """
     output = data_frame.copy()
     for source, target in LEGACY_COMPATIBILITY_COLUMNS.items():
@@ -279,46 +235,29 @@ def prepare_metadata_table(
 ) -> tuple[pd.DataFrame, dict[str, pd.DataFrame]]:
     """Clean and standardise one metadata or annotation table.
 
-            Source-plate/source-well columns are deliberately kept separate from the
-            primary assay ``Metadata_Plate``/``Metadata_Well`` keys. If the raw file is
-            ambiguous, provide explicit ``plate_column`` and ``well_column`` arguments.
+    Source-plate/source-well columns are deliberately kept separate from the primary assay
+    ``Metadata_Plate``/``Metadata_Well`` keys. If the raw file is ambiguous, provide explicit
+    ``plate_column`` and ``well_column`` arguments.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Raw metadata table.
-    table_label : str
-        Human-readable label used in reports.
-    plate_column : Optional[str]
-        Optional explicit assay plate/well columns.
-    well_column : Optional[str]
-        Optional explicit assay plate/well columns.
-    source_plate_column : Optional[str]
-        Optional explicit source-library plate/well columns.
-    source_well_column : Optional[str]
-        Optional explicit source-library plate/well columns.
-    require_assay_keys : bool
-        If True, raise an error unless assay plate and well keys are
-        available.
-    logger : Optional[logging.Logger]
-        Optional logger.
+    Args:
+        data_frame: Raw metadata table.
+        table_label: Human-readable label used in reports.
+        plate_column: Optional explicit assay plate/well columns.
+        well_column: Optional explicit assay plate/well columns.
+        source_plate_column: Optional explicit source-library plate/well columns.
+        source_well_column: Optional explicit source-library plate/well columns.
+        require_assay_keys: If True, raise an error unless assay plate and well keys are available.
+        logger: Optional logger.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, dict[str, pd.DataFrame]]
+    Returns:
         Cleaned metadata table and audit tables.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     cleaned, column_report = normalise_column_names(data_frame=data_frame)
-    cleaned, dropped_report = drop_unnamed_index_columns(
-        data_frame=cleaned, logger=logger
-    )
+    cleaned, dropped_report = drop_unnamed_index_columns(data_frame=cleaned, logger=logger)
     cleaned, explicit_report = apply_explicit_key_columns(
         data_frame=cleaned,
         plate_column=plate_column,
@@ -326,9 +265,7 @@ def prepare_metadata_table(
         source_plate_column=source_plate_column,
         source_well_column=source_well_column,
     )
-    cleaned, alias_report = standardise_metadata_aliases(
-        data_frame=cleaned, logger=logger
-    )
+    cleaned, alias_report = standardise_metadata_aliases(data_frame=cleaned, logger=logger)
     unsafe_alias_report = _find_source_like_primary_aliases(alias_report=alias_report)
     if not unsafe_alias_report.empty:
         raise ValueError(
@@ -339,9 +276,7 @@ def prepare_metadata_table(
     cleaned = _normalise_key_columns(cleaned)
     cleaned = add_legacy_compatibility_columns(data_frame=cleaned)
     if require_assay_keys:
-        missing = [
-            column for column in PRIMARY_KEY_COLUMNS if column not in cleaned.columns
-        ]
+        missing = [column for column in PRIMARY_KEY_COLUMNS if column not in cleaned.columns]
         if missing:
             raise ValueError(
                 "Formatted metadata is missing required assay key columns: "
@@ -355,12 +290,8 @@ def prepare_metadata_table(
                 "n_columns": int(cleaned.shape[1]),
                 "has_Metadata_Plate": bool("Metadata_Plate" in cleaned.columns),
                 "has_Metadata_Well": bool("Metadata_Well" in cleaned.columns),
-                "has_Metadata_Source_Plate": bool(
-                    "Metadata_Source_Plate" in cleaned.columns
-                ),
-                "has_Metadata_Source_Well": bool(
-                    "Metadata_Source_Well" in cleaned.columns
-                ),
+                "has_Metadata_Source_Plate": bool("Metadata_Source_Plate" in cleaned.columns),
+                "has_Metadata_Source_Well": bool("Metadata_Source_Well" in cleaned.columns),
                 "has_Metadata_Compound": bool("Metadata_Compound" in cleaned.columns),
                 "has_cpd_id": bool("cpd_id" in cleaned.columns),
             }
@@ -392,49 +323,31 @@ def choose_merge_keys(
 ) -> list[str]:
     """Choose safe shared keys for a metadata/annotation merge.
 
-    Parameters
-    ----------
-    left : pd.DataFrame
-        Tables to merge.
-    right : pd.DataFrame
-        Tables to merge.
-    requested_keys : Optional[Sequence[str]]
-        Optional explicit key list. All requested keys must be present in
-        both tables.
-    allow_well_only : bool
-        Whether to allow a one-column ``Metadata_Well`` merge. This is
-        disabled by default because it is unsafe for multi-plate data.
+    Args:
+        left: Tables to merge.
+        right: Tables to merge.
+        requested_keys: Optional explicit key list. All requested keys must be present in both
+            tables.
+        allow_well_only: Whether to allow a one-column ``Metadata_Well`` merge. This is disabled by
+            default because it is unsafe for multi-plate data.
 
-    Returns
-    -------
-    list[str]
+    Returns:
         Merge keys.
 
-
-    Raises
-    ------
-    ValueError
-        If no safe merge keys can be selected.
+    Raises:
+        ValueError: If no safe merge keys can be selected.
     """
     if requested_keys:
         keys = [str(key).strip() for key in requested_keys if str(key).strip()]
-        missing = [
-            key for key in keys if key not in left.columns or key not in right.columns
-        ]
+        missing = [key for key in keys if key not in left.columns or key not in right.columns]
         if missing:
-            raise ValueError(
-                f"Requested merge keys are not present in both tables: {missing}"
-            )
+            raise ValueError(f"Requested merge keys are not present in both tables: {missing}")
         return keys
 
     for candidate in (SOURCE_KEY_COLUMNS, PRIMARY_KEY_COLUMNS):
         if all(key in left.columns and key in right.columns for key in candidate):
             return list(candidate)
-    if (
-        allow_well_only
-        and "Metadata_Well" in left.columns
-        and "Metadata_Well" in right.columns
-    ):
+    if allow_well_only and "Metadata_Well" in left.columns and "Metadata_Well" in right.columns:
         return ["Metadata_Well"]
     raise ValueError(
         "No safe shared merge keys found. Use explicit --merge_keys, or provide "
@@ -442,21 +355,14 @@ def choose_merge_keys(
     )
 
 
-def duplicate_key_report(
-    *, data_frame: pd.DataFrame, keys: Sequence[str]
-) -> pd.DataFrame:
+def duplicate_key_report(*, data_frame: pd.DataFrame, keys: Sequence[str]) -> pd.DataFrame:
     """Report duplicated metadata keys.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Metadata table to inspect.
-    keys : Sequence[str]
-        Key columns.
+    Args:
+        data_frame: Metadata table to inspect.
+        keys: Key columns.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Duplicate-key summary and value previews.
     """
     keys = list(keys)
@@ -506,16 +412,11 @@ def duplicate_key_report(
 def _conflicting_columns(*, block: pd.DataFrame, keys: Sequence[str]) -> list[str]:
     """Return non-key columns with more than one non-missing value.
 
-    Parameters
-    ----------
-    block : pd.DataFrame
-        Block index or block of rows processed together.
-    keys : Sequence[str]
-        Key columns or dictionary keys used to align records.
+    Args:
+        block: Block index or block of rows processed together.
+        keys: Key columns or dictionary keys used to align records.
 
-    Returns
-    -------
-    list[str]
+    Returns:
         List containing the generated values in deterministic order.
     """
     conflicts = []
@@ -535,26 +436,17 @@ def collapse_duplicate_keys(
 ) -> pd.DataFrame:
     """Collapse duplicated keys only when the chosen policy allows it.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Table to collapse.
-    keys : Sequence[str]
-        Key columns.
-    duplicate_policy : str
-        One of ``error``, ``first`` or ``identical``.
+    Args:
+        data_frame: Table to collapse.
+        keys: Key columns.
+        duplicate_policy: One of ``error``, ``first`` or ``identical``.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Table with one row per key.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     duplicate_policy = duplicate_policy.lower()
     if duplicate_policy not in {"error", "first", "identical"}:
@@ -570,17 +462,13 @@ def collapse_duplicate_keys(
     if duplicate_policy == "first":
         return data_frame.drop_duplicates(subset=list(keys), keep="first").copy()
     problem_groups = []
-    for key_values, block in data_frame.loc[duplicated].groupby(
-        list(keys), dropna=False
-    ):
+    for key_values, block in data_frame.loc[duplicated].groupby(list(keys), dropna=False):
         conflicts = _conflicting_columns(block=block, keys=keys)
         if conflicts:
             problem_groups.append((key_values, conflicts))
     if problem_groups:
         preview = "; ".join(f"{key}: {cols[:5]}" for key, cols in problem_groups[:5])
-        raise ValueError(
-            f"Duplicate keys have conflicting annotation values: {preview}"
-        )
+        raise ValueError(f"Duplicate keys have conflicting annotation values: {preview}")
     return data_frame.drop_duplicates(subset=list(keys), keep="first").copy()
 
 
@@ -596,34 +484,22 @@ def merge_annotation_tables(
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Merge one or more annotation tables into a metadata table.
 
-    Parameters
-    ----------
-    metadata : pd.DataFrame
-        Cleaned metadata table.
-    annotations : Sequence[pd.DataFrame]
-        Cleaned annotation tables.
-    annotation_labels : Optional[Sequence[str]]
-        Optional labels for reports.
-    requested_keys : Optional[Sequence[str]]
-        Optional explicit merge keys.
-    duplicate_policy : str
-        How to handle duplicate keys in annotations.
-    allow_well_only : bool
-        Whether to allow well-only annotation merges.
-    logger : Optional[logging.Logger]
-        Optional logger.
+    Args:
+        metadata: Cleaned metadata table.
+        annotations: Cleaned annotation tables.
+        annotation_labels: Optional labels for reports.
+        requested_keys: Optional explicit merge keys.
+        duplicate_policy: How to handle duplicate keys in annotations.
+        allow_well_only: Whether to allow well-only annotation merges.
+        logger: Optional logger.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]
+    Returns:
         Merged metadata, merge report and duplicate-key report.
     """
     output = metadata.copy()
     merge_records = []
     duplicate_reports = []
-    labels = list(
-        annotation_labels or [f"annotation_{i + 1}" for i in range(len(annotations))]
-    )
+    labels = list(annotation_labels or [f"annotation_{i + 1}" for i in range(len(annotations))])
     for label, annotation in zip(labels, annotations):
         keys = choose_merge_keys(
             left=output,
@@ -639,9 +515,7 @@ def merge_annotation_tables(
             keys=keys,
             duplicate_policy=duplicate_policy,
         )
-        columns_to_add = [
-            column for column in annotation_unique.columns if column not in keys
-        ]
+        columns_to_add = [column for column in annotation_unique.columns if column not in keys]
         rename_map = {}
         for column in columns_to_add:
             if column in output.columns:
@@ -655,20 +529,14 @@ def merge_annotation_tables(
             how="left",
             validate="many_to_one",
         )
-        unmatched = (
-            int(output[columns_to_add].isna().all(axis=1).sum())
-            if columns_to_add
-            else 0
-        )
+        unmatched = int(output[columns_to_add].isna().all(axis=1).sum()) if columns_to_add else 0
         merge_records.append(
             {
                 "annotation_label": label,
                 "status": "merged",
                 "merge_keys": ";".join(keys),
                 "n_annotation_rows_input": int(annotation.shape[0]),
-                "n_annotation_rows_after_duplicate_policy": int(
-                    annotation_unique.shape[0]
-                ),
+                "n_annotation_rows_after_duplicate_policy": int(annotation_unique.shape[0]),
                 "n_columns_added": int(output.shape[1] - before_cols),
                 "n_metadata_rows": int(output.shape[0]),
                 "n_rows_without_annotation_match": unmatched,
@@ -679,9 +547,7 @@ def merge_annotation_tables(
             logger.info("Merged annotation %s using keys %s", label, ";".join(keys))
     merge_report = pd.DataFrame.from_records(merge_records)
     duplicate_report = (
-        pd.concat(duplicate_reports, ignore_index=True)
-        if duplicate_reports
-        else pd.DataFrame()
+        pd.concat(duplicate_reports, ignore_index=True) if duplicate_reports else pd.DataFrame()
     )
     return output, merge_report, duplicate_report
 
@@ -689,15 +555,10 @@ def merge_annotation_tables(
 def validate_metadata_keys(*, data_frame: pd.DataFrame) -> pd.DataFrame:
     """Create key-level validation summaries for a formatted metadata table.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table containing the metadata and feature values used by the
-        operation.
+    Args:
+        data_frame: Input table containing the metadata and feature values used by the operation.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Data frame containing key-level validation summaries for a formatted metadata table.
     """
     records = []
@@ -723,13 +584,9 @@ def validate_metadata_keys(*, data_frame: pd.DataFrame) -> pd.DataFrame:
         records.append(
             {
                 "key_name": key_name,
-                "status": "ok"
-                if duplicate_rows == 0 and missing_key_rows == 0
-                else "review",
+                "status": "ok" if duplicate_rows == 0 and missing_key_rows == 0 else "review",
                 "key_columns": ";".join(keys),
-                "n_unique_keys": int(
-                    data_frame.loc[:, keys].drop_duplicates().shape[0]
-                ),
+                "n_unique_keys": int(data_frame.loc[:, keys].drop_duplicates().shape[0]),
                 "n_duplicate_rows": duplicate_rows,
                 "n_missing_key_rows": missing_key_rows,
             }
@@ -758,46 +615,28 @@ def run_metadata_validation_workflow(
 ) -> dict[str, pd.DataFrame]:
     """Run metadata validation, formatting and optional annotation merging.
 
-    Parameters
-    ----------
-    metadata_table : Path
-        Raw metadata table.
-    output_dir : Path
-        Directory for formatted metadata and reports.
-    annotation_tables : Optional[Sequence[Path]]
-        Optional annotation tables to merge.
-    merge_keys : Optional[Sequence[str]]
-        Optional explicit merge keys used for every annotation merge.
-    duplicate_policy : str
-        Duplicate-key policy for annotation tables.
-    allow_well_only : bool
-        Whether to allow well-only annotation merges.
-    plate_column : Optional[str]
-        Explicit assay plate/well columns for the main metadata table.
-    well_column : Optional[str]
-        Explicit assay plate/well columns for the main metadata table.
-    source_plate_column : Optional[str]
-        Explicit source-library plate/well columns for the main metadata
-        table.
-    source_well_column : Optional[str]
-        Explicit source-library plate/well columns for the main metadata
-        table.
-    annotation_plate_column : Optional[str]
-        Explicit assay plate/well columns for annotation tables.
-    annotation_well_column : Optional[str]
-        Explicit assay plate/well columns for annotation tables.
-    annotation_source_plate_column : Optional[str]
-        Explicit source-library plate/well columns for annotation tables.
-    annotation_source_well_column : Optional[str]
-        Explicit source-library plate/well columns for annotation tables.
-    require_assay_keys : bool
-        Whether the main metadata table must contain assay plate/well keys.
-    logger : Optional[logging.Logger]
-        Optional logger.
+    Args:
+        metadata_table: Raw metadata table.
+        output_dir: Directory for formatted metadata and reports.
+        annotation_tables: Optional annotation tables to merge.
+        merge_keys: Optional explicit merge keys used for every annotation merge.
+        duplicate_policy: Duplicate-key policy for annotation tables.
+        allow_well_only: Whether to allow well-only annotation merges.
+        plate_column: Explicit assay plate/well columns for the main metadata table.
+        well_column: Explicit assay plate/well columns for the main metadata table.
+        source_plate_column: Explicit source-library plate/well columns for the main metadata
+            table.
+        source_well_column: Explicit source-library plate/well columns for the main metadata table.
+        annotation_plate_column: Explicit assay plate/well columns for annotation tables.
+        annotation_well_column: Explicit assay plate/well columns for annotation tables.
+        annotation_source_plate_column: Explicit source-library plate/well columns for annotation
+            tables.
+        annotation_source_well_column: Explicit source-library plate/well columns for annotation
+            tables.
+        require_assay_keys: Whether the main metadata table must contain assay plate/well keys.
+        logger: Optional logger.
 
-    Returns
-    -------
-    dict[str, pd.DataFrame]
+    Returns:
         Output and report tables.
     """
     output_dir = Path(output_dir)
@@ -872,11 +711,17 @@ def run_metadata_validation_workflow(
             },
             {
                 "item": "well_canonicalisation",
-                "value": "A1-style assay/source wells are converted to A01-style wells where possible, with __raw columns retained",
+                "value": (
+                    "A1-style assay/source wells are converted to A01-style wells where possible,"
+                    " with __raw columns retained"
+                ),
             },
             {
                 "item": "assay_key_policy",
-                "value": "source plate/well columns are never promoted to primary assay keys; use explicit plate/well arguments when ambiguous",
+                "value": (
+                    "source plate/well columns are never promoted to primary assay keys; use"
+                    " explicit plate/well arguments when ambiguous"
+                ),
             },
         ]
     )
@@ -900,9 +745,7 @@ def run_metadata_validation_workflow(
                 logger=logger,
             )
         else:
-            write_table(
-                data_frame=table, path=output_dir / f"{name}.tsv", logger=logger
-            )
+            write_table(data_frame=table, path=output_dir / f"{name}.tsv", logger=logger)
     write_excel_workbook(
         tables={name: table.head(5000) for name, table in all_reports.items()},
         path=output_dir / "metadata_validation_summary.xlsx",
@@ -911,19 +754,19 @@ def run_metadata_validation_workflow(
     warnings = []
     if (key_validation.get("status", pd.Series(dtype=str)) == "review").any():
         warnings.append(
-            "One or more metadata key checks require review. Check missing or duplicated plate/well keys."
+            "One or more metadata key checks require review. Check missing or duplicated plate/well"
+            " keys."
         )
     if annotations and not merge_report.empty:
         if (
-            pd.to_numeric(
-                merge_report.get("n_rows_without_annotation_match"), errors="coerce"
-            )
+            pd.to_numeric(merge_report.get("n_rows_without_annotation_match"), errors="coerce")
             .fillna(0)
             .gt(0)
             .any()
         ):
             warnings.append(
-                "One or more annotation merges left metadata rows without matching annotation values."
+                "One or more annotation merges left metadata rows without matching annotation"
+                " values."
             )
     make_html_report(
         title="CPATK metadata validation report",
@@ -933,21 +776,18 @@ def run_metadata_validation_workflow(
             "Metadata key validation": key_validation,
             "Annotation merge report": merge_report,
             "Annotation duplicate-key report": annotation_duplicate_report.head(2000),
-            "Metadata alias report": reports.get(
-                "metadata_alias_report", pd.DataFrame()
-            ),
-            "Explicit key column report": reports.get(
-                "explicit_key_column_report", pd.DataFrame()
-            ),
+            "Metadata alias report": reports.get("metadata_alias_report", pd.DataFrame()),
+            "Explicit key column report": reports.get("explicit_key_column_report", pd.DataFrame()),
             "Dropped index column report": reports.get(
                 "dropped_index_column_report", pd.DataFrame()
             ),
             "Formatted metadata preview": formatted.head(50),
         },
         narrative=(
-            "CPATK checked and formatted the supplied metadata before analysis. "
-            "Well identifiers were canonicalised where possible with raw values retained, common metadata aliases were standardised, "
-            "source-library keys were kept separate from assay keys, and optional annotation tables were merged using strict key checks."
+            "CPATK checked and formatted the supplied metadata before analysis. Well identifiers"
+            " were canonicalised where possible with raw values retained, common metadata aliases"
+            " were standardised, source-library keys were kept separate from assay keys, and"
+            " optional annotation tables were merged using strict key checks."
         ),
         warnings=warnings,
     )

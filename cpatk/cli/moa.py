@@ -40,14 +40,10 @@ from cpatk.reporting import default_methods_text, make_html_report
 def _parse_k_values(value: str | None) -> list[int] | None:
     """Parse comma-separated K values.
 
-    Parameters
-    ----------
-    value : str | None
-        Input value to validate, normalise, or transform.
+    Args:
+        value: Input value to validate, normalise, or transform.
 
-    Returns
-    -------
-    list[int] | None
+    Returns:
         List containing the generated values in deterministic order.
     """
     if value is None or not str(value).strip():
@@ -63,10 +59,9 @@ def _parse_k_values(value: str | None) -> list[int] | None:
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line argument parser.
 
-    Returns
-    -------
-    argparse.ArgumentParser
-        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    Returns:
+        Argument parser configured with the command-line options, defaults, validation rules, and
+        help text for this command.
     """
     parser = argparse.ArgumentParser(
         description=(
@@ -134,12 +129,8 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument("--pseudo_anchor_final_moa_column", default="moa_final")
-    parser.add_argument(
-        "--pseudo_anchor_label_min_labelled_fraction", type=float, default=0.2
-    )
-    parser.add_argument(
-        "--pseudo_anchor_label_min_dominant_fraction", type=float, default=0.5
-    )
+    parser.add_argument("--pseudo_anchor_label_min_labelled_fraction", type=float, default=0.2)
+    parser.add_argument("--pseudo_anchor_label_min_dominant_fraction", type=float, default=0.5)
     parser.add_argument("--pseudo_anchor_label_top_n", type=int, default=3)
     parser.add_argument(
         "--annotate_pseudo_anchors_only",
@@ -201,20 +192,12 @@ def _write_tables(
 ) -> None:
     """Write named tables as TSV files.
 
-    Parameters
-    ----------
-    tables : dict[str, pd.DataFrame]
-        Mapping of table names to tabular results.
-    output_dir : Path
-        Directory where generated tables, plots, logs, and audit files are
-        written.
-    logger : object
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        tables: Mapping of table names to tabular results.
+        output_dir: Directory where generated tables, plots, logs, and audit files are written.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
     """
     for name, table in tables.items():
@@ -231,24 +214,16 @@ def _normalise_anchor_columns(
 ) -> pd.DataFrame:
     """Return a clean two-column anchor table.
 
-    Parameters
-    ----------
-    anchors : pd.DataFrame
-        Reference profiles or pseudo-anchors used for similarity assignment.
-    id_column : str
-        Column containing stable profile, compound, or sample identifiers.
-    moa_column : str
-        Name of the column containing moa.
+    Args:
+        anchors: Reference profiles or pseudo-anchors used for similarity assignment.
+        id_column: Column containing stable profile, compound, or sample identifiers.
+        moa_column: Name of the column containing moa.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Data frame containing a clean two-column anchor table.
 
-    Raises
-    ------
-    KeyError
-        If a required key or table column is missing.
+    Raises:
+        KeyError: If a required key or table column is missing.
     """
     if id_column not in anchors.columns:
         raise KeyError(f"Anchor table is missing identifier column: {id_column}")
@@ -265,9 +240,7 @@ def _normalise_anchor_columns(
 def main() -> None:
     """Run the command-line entry point.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
     """
     args = build_parser().parse_args()
@@ -275,9 +248,7 @@ def main() -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     plot_dir = output_dir / "plots"
     plot_dir.mkdir(parents=True, exist_ok=True)
-    logger = configure_logging(
-        log_file=output_dir / "moa.log", log_level=args.log_level
-    )
+    logger = configure_logging(log_file=output_dir / "moa.log", log_level=args.log_level)
     logger.info("Starting CPATK MOA workflow")
     logger.info("Arguments: %s", vars(args))
 
@@ -315,14 +286,16 @@ def main() -> None:
         "moa_feature_audit": pd.DataFrame(
             {
                 "column": [*metadata_columns, *feature_columns],
-                "role": ["metadata"] * len(metadata_columns)
-                + ["feature"] * len(feature_columns),
+                "role": ["metadata"] * len(metadata_columns) + ["feature"] * len(feature_columns),
             }
         )
     }
     plot_paths: list[Path] = []
     warnings = [
-        "MOA predictions should be interpreted with replicate consistency, anchor quality, class size and validation performance.",
+        (
+            "MOA predictions should be interpreted with replicate consistency, anchor quality,"
+            " class size and validation performance."
+        ),
     ]
 
     # ------------------------------------------------------------------
@@ -400,9 +373,7 @@ def main() -> None:
     # ------------------------------------------------------------------
     # Advanced generic anchor/centroid workflow.
     # ------------------------------------------------------------------
-    combined = pd.concat(
-        [metadata.reset_index(drop=True), features.reset_index(drop=True)], axis=1
-    )
+    combined = pd.concat([metadata.reset_index(drop=True), features.reset_index(drop=True)], axis=1)
     emb, _, feature_columns, aggregation_summary = prepare_embedding_matrix(
         table=combined,
         id_column=args.id_column,
@@ -590,28 +561,24 @@ def main() -> None:
         )
         tables.update(distance_tables)
         if args.make_projection_plots:
-            methods = (
-                ["pca", "umap"] if args.projection == "both" else [args.projection]
-            )
+            methods = ["pca", "umap"] if args.projection == "both" else [args.projection]
             colour_series = None
             if anchor_moa_column in anchors.columns:
-                colour_lookup = anchors.drop_duplicates(args.id_column).set_index(
-                    args.id_column
-                )[anchor_moa_column]
+                colour_lookup = anchors.drop_duplicates(args.id_column).set_index(args.id_column)[
+                    anchor_moa_column
+                ]
                 colour_series = emb[args.id_column].astype(str).map(colour_lookup)
             for method in methods:
                 try:
-                    comp_coords, cent_coords, all_coords = (
-                        project_embedding_with_centroids(
-                            embedding_table=emb,
-                            centroid_table=advanced_centroids,
-                            id_column=args.id_column,
-                            feature_columns=feature_columns,
-                            method=method,
-                            random_state=args.random_state,
-                            umap_n_neighbors=args.umap_n_neighbors,
-                            umap_min_dist=args.umap_min_dist,
-                        )
+                    comp_coords, cent_coords, all_coords = project_embedding_with_centroids(
+                        embedding_table=emb,
+                        centroid_table=advanced_centroids,
+                        id_column=args.id_column,
+                        feature_columns=feature_columns,
+                        method=method,
+                        random_state=args.random_state,
+                        umap_n_neighbors=args.umap_n_neighbors,
+                        umap_min_dist=args.umap_min_dist,
                     )
                     tables[f"advanced_moa_{method}_coordinates"] = all_coords
                     plot_paths.extend(

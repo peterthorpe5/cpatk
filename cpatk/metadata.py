@@ -145,41 +145,31 @@ CANONICAL_METADATA_ALIASES: Mapping[str, Sequence[str]] = {
 def clean_column_name(*, column_name: object) -> str:
     """Return a readable and reproducible column name.
 
-            CellProfiler feature names are already meaningful, so this function avoids
-            aggressive renaming. It removes BOM characters, strips whitespace and
-            collapses repeated whitespace while preserving punctuation used in feature
-            names.
+    CellProfiler feature names are already meaningful, so this function avoids aggressive renaming.
+    It removes BOM characters, strips whitespace and collapses repeated whitespace while preserving
+    punctuation used in feature names.
 
-    Parameters
-    ----------
-    column_name : object
-        Name of the table column being resolved or validated.
+    Args:
+        column_name: Name of the table column being resolved or validated.
 
-    Returns
-    -------
-    str
-        Deterministic, readable column label with unsafe characters and repeated whitespace normalised.
+    Returns:
+        Deterministic, readable column label with unsafe characters and repeated whitespace
+        normalised.
     """
     name = str(column_name).replace("\ufeff", "").strip()
     name = re.sub(pattern=r"\s+", repl=" ", string=name)
     return name
 
 
-def normalise_column_names(
-    *, data_frame: pd.DataFrame
-) -> Tuple[pd.DataFrame, pd.DataFrame]:
+def normalise_column_names(*, data_frame: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Clean column names and make duplicates unique.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table containing the metadata and feature values used by the
-        operation.
+    Args:
+        data_frame: Input table containing the metadata and feature values used by the operation.
 
-    Returns
-    -------
-    Tuple[pd.DataFrame, pd.DataFrame]
-        Tuple containing, in order, the transformed output, and the data frame built from the record table.
+    Returns:
+        Tuple containing, in order, the transformed output, and the data frame built from the
+        record table.
     """
     cleaned_names = []
     counts: Dict[str, int] = {}
@@ -208,18 +198,15 @@ def normalise_column_names(
 def canonicalise_well_value(*, value: object) -> object:
     """Return a canonical well identifier where possible.
 
-            Examples include converting ``A1`` to ``A01`` while leaving missing or
-            non-standard values unchanged.
+    Examples include converting ``A1`` to ``A01`` while leaving missing or non-standard values
+    unchanged.
 
-    Parameters
-    ----------
-    value : object
-        Input value to validate, normalise, or transform.
+    Args:
+        value: Input value to validate, normalise, or transform.
 
-    Returns
-    -------
-    object
-        Canonicalised scalar representing the text; the concrete type depends on the supplied value.
+    Returns:
+        Canonicalised scalar representing the text; the concrete type depends on the supplied
+        value.
     """
     if pd.isna(value):
         return value
@@ -233,15 +220,12 @@ def canonicalise_well_value(*, value: object) -> object:
 def canonicalise_row_value(*, value: object) -> object:
     """Return an uppercase one-letter plate row when possible.
 
-    Parameters
-    ----------
-    value : object
-        Input value to validate, normalise, or transform.
+    Args:
+        value: Input value to validate, normalise, or transform.
 
-    Returns
-    -------
-    object
-        Canonicalised scalar representing the text; the concrete type depends on the supplied value.
+    Returns:
+        Canonicalised scalar representing the text; the concrete type depends on the supplied
+        value.
     """
     if pd.isna(value):
         return value
@@ -254,15 +238,12 @@ def canonicalise_row_value(*, value: object) -> object:
 def canonicalise_column_value(*, value: object) -> object:
     """Return an integer-like plate column when possible.
 
-    Parameters
-    ----------
-    value : object
-        Input value to validate, normalise, or transform.
+    Args:
+        value: Input value to validate, normalise, or transform.
 
-    Returns
-    -------
-    object
-        Canonicalised scalar representing the text; the concrete type depends on the supplied value.
+    Returns:
+        Canonicalised scalar representing the text; the concrete type depends on the supplied
+        value.
     """
     if pd.isna(value):
         return value
@@ -281,26 +262,18 @@ def derive_well_from_row_column(
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Create ``Metadata_Well`` from row/column metadata when needed.
 
-            This is useful for CellProfiler Image tables that contain separate row and
-            column metadata but no single well identifier. Existing non-missing
-            ``Metadata_Well`` values are preserved.
+    This is useful for CellProfiler Image tables that contain separate row and column metadata but
+    no single well identifier. Existing non-missing ``Metadata_Well`` values are preserved.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table containing the metadata and feature values used by the
-        operation.
-    row_column : str
-        Name of the column containing row.
-    column_column : str
-        Name of the column containing column.
-    well_column : str
-        Name of the column containing well.
+    Args:
+        data_frame: Input table containing the metadata and feature values used by the operation.
+        row_column: Name of the column containing row.
+        column_column: Name of the column containing column.
+        well_column: Name of the column containing well.
 
-    Returns
-    -------
-    Tuple[pd.DataFrame, pd.DataFrame]
-        Tuple containing, in order, the transformed output, and the data frame built from the record table.
+    Returns:
+        Tuple containing, in order, the transformed output, and the data frame built from the
+        record table.
     """
     output = data_frame.copy()
     records = []
@@ -315,12 +288,8 @@ def derive_well_from_row_column(
                 }
             ]
         )
-    row_values = output[row_column].map(
-        lambda value: canonicalise_row_value(value=value)
-    )
-    column_values = output[column_column].map(
-        lambda value: canonicalise_column_value(value=value)
-    )
+    row_values = output[row_column].map(lambda value: canonicalise_row_value(value=value))
+    column_values = output[column_column].map(lambda value: canonicalise_column_value(value=value))
     derived = []
     for row_value, column_value in zip(row_values, column_values):
         if pd.isna(row_value) or pd.isna(column_value):
@@ -368,24 +337,15 @@ def standardise_metadata_aliases(
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Add canonical metadata aliases when recognised source columns exist.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table containing the metadata and feature values used by the
-        operation.
-    alias_map : Mapping[str, Sequence[str]]
-        Mapping from accepted aliases to canonical column names.
-    overwrite_existing : bool
-        Whether existing canonical columns may be replaced by alias-derived values.
-    derive_well : bool
-        Whether well identifiers should be derived from available metadata.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        data_frame: Input table containing the metadata and feature values used by the operation.
+        alias_map: Mapping from accepted aliases to canonical column names.
+        overwrite_existing: Whether existing canonical columns may be replaced by alias-derived
+            values.
+        derive_well: Whether well identifiers should be derived from available metadata.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    Tuple[pd.DataFrame, pd.DataFrame]
+    Returns:
         Tuple containing, in order, the transformed output, and the audit report.
     """
     output = data_frame.copy()
@@ -433,10 +393,11 @@ def standardise_metadata_aliases(
                     pd.DataFrame.from_records(
                         [
                             {
-                                "canonical_column": row.get(
-                                    "target_column", "Metadata_Well"
+                                "canonical_column": row.get("target_column", "Metadata_Well"),
+                                "matched_source_column": (
+                                    f"{row.get('source_row_column', '')},"
+                                    f"{row.get('source_column_column', '')}"
                                 ),
-                                "matched_source_column": f"{row.get('source_row_column', '')},{row.get('source_column_column', '')}",
                                 "action": row.get("action", "not_created"),
                             }
                         ]
@@ -455,15 +416,10 @@ def standardise_metadata_aliases(
 def detect_unnamed_index_columns(*, data_frame: pd.DataFrame) -> pd.DataFrame:
     """Identify likely accidental index columns from CSV exports.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table containing the metadata and feature values used by the
-        operation.
+    Args:
+        data_frame: Input table containing the metadata and feature values used by the operation.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Table identifying likely accidental index columns from CSV exports.
     """
     records = []
@@ -494,18 +450,11 @@ def drop_unnamed_index_columns(
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Drop columns that look like accidental CSV index exports.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table containing the metadata and feature values used by the
-        operation.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        data_frame: Input table containing the metadata and feature values used by the operation.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    Tuple[pd.DataFrame, pd.DataFrame]
+    Returns:
         Tuple containing, in order, the transformed output, and the audit report.
     """
     report = detect_unnamed_index_columns(data_frame=data_frame)

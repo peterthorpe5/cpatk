@@ -16,19 +16,12 @@ def configure_logging(
 ) -> logging.Logger:
     """Configure and return a CPATK logger.
 
-    Parameters
-    ----------
-    log_file : Optional[Path]
-        Optional path to a log file. Parent directories are created when
-        needed.
-    log_level : str
-        Logging level name, for example ``INFO`` or ``DEBUG``.
-    logger_name : str
-        Name of the logger to configure.
+    Args:
+        log_file: Optional path to a log file. Parent directories are created when needed.
+        log_level: Logging level name, for example ``INFO`` or ``DEBUG``.
+        logger_name: Name of the logger to configure.
 
-    Returns
-    -------
-    logging.Logger
+    Returns:
         Configured logger instance.
     """
     logger = logging.getLogger(name=logger_name)

@@ -17,14 +17,11 @@ from cpatk.threading_utils import configure_threading
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line argument parser.
 
-    Returns
-    -------
-    argparse.ArgumentParser
-        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    Returns:
+        Argument parser configured with the command-line options, defaults, validation rules, and
+        help text for this command.
     """
-    parser = argparse.ArgumentParser(
-        description="Run CPATK supervised ML classification."
-    )
+    parser = argparse.ArgumentParser(description="Run CPATK supervised ML classification.")
     parser.add_argument("--input_table", required=True)
     parser.add_argument("--output_dir", required=True)
     parser.add_argument("--class_column", required=True)
@@ -51,9 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     """Run the command-line entry point.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
     """
     args = build_parser().parse_args()
@@ -128,7 +123,8 @@ def main() -> None:
             narrative="CPATK evaluated supervised MOA classifiers using cross-validation.",
             methods_text=default_methods_text(),
             warnings=[
-                "Classifier performance should be interpreted cautiously for small or imbalanced MOA classes."
+                "Classifier performance should be interpreted cautiously for small or imbalanced"
+                " MOA classes."
             ],
         )
     logger.info("CPATK ML workflow complete")

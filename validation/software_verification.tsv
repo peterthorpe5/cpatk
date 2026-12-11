@@ -1,0 +1,22 @@
+check	measure	value
+Python 3.12, native, Parquet, UMAP, PHATE, SHAP and Plotly	tests_passed	389
+Python 3.12, native, Parquet, UMAP, PHATE, SHAP and Plotly	tests_skipped	0
+Python 3.12, base dependencies	tests_passed	377
+Python 3.12, base dependencies	tests_skipped	12
+Python 3.9, base dependencies	tests_passed	377
+Python 3.9, base dependencies	tests_skipped	12
+Package and release-script function audit	functions_with_named_test_execution	519
+Package and release-script function audit	total_functions	519
+Package and release-script statement coverage	covered_statements	9280
+Package and release-script statement coverage	total_statements	10755
+Package and release-script statement coverage	percentage	86.285
+Python wheel	installed_entry_points_and_resource_checks	27
+Example project	wheel_install_paired_exports	pass
+Source style	ruff_check_and_format	pass
+Source docstrings	pydocstyle_google	pass
+Bash launchers	bash_syntax	pass
+Report	offline_browser_desktop_and_mobile	pass
+Report	internal_links_and_embedded_TSV_downloads	pass
+Optional analysis smoke	UMAP_and_PHATE	40 rows by 2 coordinates each
+Optional analysis smoke	SHAP	6 features, 12 explained profiles
+Public profiles	upstream_revision	30ea5de393eb9cfc10b575582aa9f0f857b44c59

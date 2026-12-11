@@ -19,18 +19,12 @@ def save_current_figure(
 ) -> list[Path]:
     """Save the current matplotlib figure in one or more formats.
 
-    Parameters
-    ----------
-    output_path_base : Path
-        Path without suffix.
-    formats : Sequence[str]
-        Output formats.
-    logger : Optional[logging.Logger]
-        Optional logger.
+    Args:
+        output_path_base: Path without suffix.
+        formats: Output formats.
+        logger: Optional logger.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         Written plot paths.
     """
     output_path_base.parent.mkdir(parents=True, exist_ok=True)
@@ -58,28 +52,17 @@ def plot_embedding(
 ) -> list[Path]:
     """Create a static 2D embedding plot.
 
-    Parameters
-    ----------
-    embedding : pd.DataFrame
-        Embedding table.
-    metadata : Optional[pd.DataFrame]
-        Optional metadata aligned to embedding rows.
-    x_column : str
-        X-axis embedding column.
-    y_column : str
-        Y-axis embedding column.
-    colour_column : Optional[str]
-        Optional metadata column for point colours.
-    output_path_base : Path
-        Output path without suffix.
-    title : str
-        Plot title.
-    logger : Optional[logging.Logger]
-        Optional logger.
+    Args:
+        embedding: Embedding table.
+        metadata: Optional metadata aligned to embedding rows.
+        x_column: X-axis embedding column.
+        y_column: Y-axis embedding column.
+        colour_column: Optional metadata column for point colours.
+        output_path_base: Output path without suffix.
+        title: Plot title.
+        logger: Optional logger.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         Written plot paths.
     """
     plot_table = embedding.reset_index(drop=True).copy()
@@ -116,26 +99,17 @@ def plot_heatmap(
 ) -> list[Path]:
     """Create a simple matrix heatmap.
 
-    Parameters
-    ----------
-    matrix : pd.DataFrame
-        Matrix with row and column labels.
-    output_path_base : Path
-        Output path without suffix.
-    title : str
-        Plot title.
-    value_label : str
-        Colour-bar label.
-    logger : Optional[logging.Logger]
-        Optional logger.
-    n_jobs : int
-        Accepted for compatibility with threaded command-line entry points.
-        Plot rendering itself is single-threaded. Native numerical libraries
-        may still use their configured thread pools outside this function.
+    Args:
+        matrix: Matrix with row and column labels.
+        output_path_base: Output path without suffix.
+        title: Plot title.
+        value_label: Colour-bar label.
+        logger: Optional logger.
+        n_jobs: Accepted for compatibility with threaded command-line entry points. Plot rendering
+            itself is single-threaded. Native numerical libraries may still use their configured
+            thread pools outside this function.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         Written plot paths.
     """
     _ = n_jobs
@@ -172,24 +146,15 @@ def plot_metric_by_group(
 ) -> list[Path]:
     """Create a box-and-point style plot for a metric by group.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table.
-    group_column : str
-        Grouping column.
-    metric_column : str
-        Numeric metric column.
-    output_path_base : Path
-        Output path without suffix.
-    title : Optional[str]
-        Optional plot title.
-    logger : Optional[logging.Logger]
-        Optional logger.
+    Args:
+        data_frame: Input table.
+        group_column: Grouping column.
+        metric_column: Numeric metric column.
+        output_path_base: Output path without suffix.
+        title: Optional plot title.
+        logger: Optional logger.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         Written plot paths.
     """
     groups = [group for group, _ in data_frame.groupby(group_column, dropna=False)]
@@ -203,13 +168,9 @@ def plot_metric_by_group(
         for group in groups
     ]
     plt.figure(figsize=(max(7, len(groups) * 0.45), 5))
-    plt.boxplot(
-        x=values, tick_labels=[str(group) for group in groups], showfliers=False
-    )
+    plt.boxplot(x=values, tick_labels=[str(group) for group in groups], showfliers=False)
     for index, value_array in enumerate(values, start=1):
-        jitter = np.linspace(-0.08, 0.08, num=max(len(value_array), 1))[
-            : len(value_array)
-        ]
+        jitter = np.linspace(-0.08, 0.08, num=max(len(value_array), 1))[: len(value_array)]
         plt.scatter(
             x=np.repeat(index, len(value_array)) + jitter,
             y=value_array,
@@ -236,37 +197,24 @@ def write_interactive_embedding_html(
 ) -> Optional[Path]:
     """Write an interactive Plotly embedding if Plotly is installed.
 
-    Parameters
-    ----------
-    embedding : pd.DataFrame
-        Embedding table.
-    metadata : Optional[pd.DataFrame]
-        Optional metadata aligned to embedding rows.
-    x_column : str
-        X-axis embedding column.
-    y_column : str
-        Y-axis embedding column.
-    colour_column : Optional[str]
-        Optional colour column.
-    output_path : Path
-        Output HTML path.
-    title : str
-        Plot title.
-    logger : Optional[logging.Logger]
-        Optional logger.
+    Args:
+        embedding: Embedding table.
+        metadata: Optional metadata aligned to embedding rows.
+        x_column: X-axis embedding column.
+        y_column: Y-axis embedding column.
+        colour_column: Optional colour column.
+        output_path: Output HTML path.
+        title: Plot title.
+        logger: Optional logger.
 
-    Returns
-    -------
-    Optional[Path]
+    Returns:
         Written path, or None when Plotly is unavailable.
     """
     try:
         import plotly.express as px  # type: ignore
     except Exception as exc:  # pragma: no cover - optional dependency
         if logger is not None:
-            logger.warning(
-                "Plotly unavailable; skipping interactive embedding: %s", exc
-            )
+            logger.warning("Plotly unavailable; skipping interactive embedding: %s", exc)
         return None
     plot_table = embedding.reset_index(drop=True).copy()
     if metadata is not None:
@@ -289,14 +237,10 @@ def write_interactive_embedding_html(
 def set_publication_theme(*, font_size: int = 10) -> None:
     """Apply a simple publication-oriented matplotlib theme.
 
-    Parameters
-    ----------
-    font_size : int
-        Base font size.
+    Args:
+        font_size: Base font size.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
     """
     plt.rcParams.update(
@@ -323,18 +267,12 @@ def plot_pca_variance(
 ) -> list[Path]:
     """Plot PCA explained variance.
 
-    Parameters
-    ----------
-    explained_variance : pd.DataFrame
-        PCA explained variance table.
-    output_path_base : Path
-        Output path without suffix.
-    logger : Optional[logging.Logger]
-        Optional logger.
+    Args:
+        explained_variance: PCA explained variance table.
+        output_path_base: Output path without suffix.
+        logger: Optional logger.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         Written plot paths.
     """
     set_publication_theme()
@@ -363,34 +301,21 @@ def plot_feature_importance(
 ) -> list[Path]:
     """Plot top feature-importance scores.
 
-    Parameters
-    ----------
-    importance_table : pd.DataFrame
-        Importance table.
-    value_column : str
-        Numeric importance column.
-    output_path_base : Path
-        Output path without suffix.
-    feature_column : str
-        Feature-name column.
-    top_n : int
-        Number of features to show.
-    title : str
-        Plot title.
-    logger : Optional[logging.Logger]
-        Optional logger.
+    Args:
+        importance_table: Importance table.
+        value_column: Numeric importance column.
+        output_path_base: Output path without suffix.
+        feature_column: Feature-name column.
+        top_n: Number of features to show.
+        title: Plot title.
+        logger: Optional logger.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         Written plot paths.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if (
         feature_column not in importance_table.columns
@@ -417,26 +342,17 @@ def plot_confusion_matrix(
 ) -> list[Path]:
     """Plot a confusion matrix table produced by CPATK.
 
-    Parameters
-    ----------
-    confusion_table : pd.DataFrame
-        Confusion table with ``true_class`` plus predicted-class columns.
-    output_path_base : Path
-        Output path without suffix.
-    logger : Optional[logging.Logger]
-        Optional logger.
+    Args:
+        confusion_table: Confusion table with ``true_class`` plus predicted-class columns.
+        output_path_base: Output path without suffix.
+        logger: Optional logger.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         Written plot paths.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if "true_class" not in confusion_table.columns:
         raise ValueError("Confusion table must contain true_class.")
@@ -460,20 +376,13 @@ def write_interactive_heatmap_html(
 ) -> Optional[Path]:
     """Write an interactive heatmap if Plotly is installed.
 
-    Parameters
-    ----------
-    matrix : pd.DataFrame
-        Matrix to plot.
-    output_path : Path
-        Output HTML path.
-    title : str
-        Plot title.
-    logger : Optional[logging.Logger]
-        Optional logger.
+    Args:
+        matrix: Matrix to plot.
+        output_path: Output HTML path.
+        title: Plot title.
+        logger: Optional logger.
 
-    Returns
-    -------
-    Optional[Path]
+    Returns:
         Written output path, or ``None`` when Plotly is unavailable.
     """
     try:
@@ -498,25 +407,15 @@ def plot_all_zero_row_summary(
 ) -> list[Path]:
     """Plot counts of profiles flagged by the all-zero row filter.
 
-    Parameters
-    ----------
-    all_zero_row_report : pd.DataFrame
-        Audit or report table describing all zero row.
-    output_path_base : Path
-        Base output path used to derive related result filenames.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        all_zero_row_report: Audit or report table describing all zero row.
+        output_path_base: Base output path used to derive related result filenames.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         List containing the generated values in deterministic order.
     """
-    if (
-        all_zero_row_report.empty
-        or "all_zero_feature_row" not in all_zero_row_report.columns
-    ):
+    if all_zero_row_report.empty or "all_zero_feature_row" not in all_zero_row_report.columns:
         return []
     set_publication_theme()
     labels = all_zero_row_report["all_zero_feature_row"].map(
@@ -545,31 +444,19 @@ def plot_missingness_histogram(
 ) -> list[Path]:
     """Plot a missingness histogram from a QC table.
 
-    Parameters
-    ----------
-    qc_table : pd.DataFrame
-        Quality-control table used to filter or annotate profiles.
-    missing_column : str
-        Name of the column containing missing.
-    output_path_base : Path
-        Base output path used to derive related result filenames.
-    title : str
-        Human-readable title used in the generated plot or report.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        qc_table: Quality-control table used to filter or annotate profiles.
+        missing_column: Name of the column containing missing.
+        output_path_base: Base output path used to derive related result filenames.
+        title: Human-readable title used in the generated plot or report.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         List containing the generated values in deterministic order.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if missing_column not in qc_table.columns:
         raise ValueError(f"Missing column not found in QC table: {missing_column}")
@@ -591,27 +478,17 @@ def plot_feature_variance_histogram(
 ) -> list[Path]:
     """Plot log10 feature variance distribution.
 
-    Parameters
-    ----------
-    feature_qc : pd.DataFrame
-        Feature-level quality-control table used to guide filtering.
-    output_path_base : Path
-        Base output path used to derive related result filenames.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        feature_qc: Feature-level quality-control table used to guide filtering.
+        output_path_base: Base output path used to derive related result filenames.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         List containing the generated values in deterministic order.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if "variance" not in feature_qc.columns:
         raise ValueError("feature_qc must contain a variance column.")
@@ -638,27 +515,17 @@ def plot_feature_qc_status(
 ) -> list[Path]:
     """Plot counts of features passing/failing QC.
 
-    Parameters
-    ----------
-    feature_qc : pd.DataFrame
-        Feature-level quality-control table used to guide filtering.
-    output_path_base : Path
-        Base output path used to derive related result filenames.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        feature_qc: Feature-level quality-control table used to guide filtering.
+        output_path_base: Base output path used to derive related result filenames.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         List containing the generated values in deterministic order.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if "feature_qc_pass" not in feature_qc.columns:
         raise ValueError("feature_qc must contain feature_qc_pass.")
@@ -685,27 +552,17 @@ def plot_preprocessing_retention(
 ) -> list[Path]:
     """Plot key row and feature retention counts from preprocessing summary.
 
-    Parameters
-    ----------
-    summary : pd.DataFrame
-        Summary table or mapping describing the completed analysis.
-    output_path_base : Path
-        Base output path used to derive related result filenames.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        summary: Summary table or mapping describing the completed analysis.
+        output_path_base: Base output path used to derive related result filenames.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         List containing the generated values in deterministic order.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if not {"item", "value"}.issubset(summary.columns):
         raise ValueError("summary must contain item and value columns.")
@@ -736,34 +593,22 @@ def plot_feature_family_summary(
 ) -> list[Path]:
     """Plot retained feature counts by broad feature family.
 
-    Parameters
-    ----------
-    feature_family_summary : pd.DataFrame
-        Summary of retained features grouped by feature family.
-    output_path_base : Path
-        Base output path used to derive related result filenames.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        feature_family_summary: Summary of retained features grouped by feature family.
+        output_path_base: Base output path used to derive related result filenames.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         List containing the generated values in deterministic order.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if feature_family_summary.empty:
         return []
     if not {"feature_family", "n_features"}.issubset(feature_family_summary.columns):
-        raise ValueError(
-            "feature_family_summary must contain feature_family and n_features."
-        )
+        raise ValueError("feature_family_summary must contain feature_family and n_features.")
     table = feature_family_summary.sort_values("n_features", ascending=True)
     set_publication_theme()
     plt.figure(figsize=(8, max(4, 0.35 * len(table))))
@@ -785,19 +630,12 @@ def plot_correlation_filter_summary(
 ) -> list[Path]:
     """Plot distribution of correlations removed by the correlation filter.
 
-    Parameters
-    ----------
-    correlation_report : pd.DataFrame
-        Audit or report table describing correlation.
-    output_path_base : Path
-        Base output path used to derive related result filenames.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        correlation_report: Audit or report table describing correlation.
+        output_path_base: Base output path used to derive related result filenames.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         List containing the generated values in deterministic order.
     """
     if correlation_report.empty or "correlation" not in correlation_report.columns:
@@ -820,30 +658,18 @@ def plot_column_role_summary(
 ) -> list[Path]:
     """Plot counts of metadata, feature and excluded columns.
 
-    Parameters
-    ----------
-    column_role_report : pd.DataFrame
-        Audit or report table describing column role.
-    output_path_base : Path
-        Base output path used to derive related result filenames.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        column_role_report: Audit or report table describing column role.
+        output_path_base: Base output path used to derive related result filenames.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         List containing the generated values in deterministic order.
     """
     if column_role_report.empty or "role" not in column_role_report.columns:
         return []
     set_publication_theme()
-    counts = (
-        column_role_report["role"]
-        .astype(str)
-        .value_counts()
-        .sort_values(ascending=True)
-    )
+    counts = column_role_report["role"].astype(str).value_counts().sort_values(ascending=True)
     plt.figure(figsize=(8, max(4, 0.35 * len(counts))))
     plt.barh(y=counts.index, width=counts.to_numpy(dtype=float))
     plt.xlabel("Number of columns")
@@ -861,21 +687,13 @@ def plot_imputation_missingness_top_features(
 ) -> list[Path]:
     """Plot the features with the most missing values before imputation.
 
-    Parameters
-    ----------
-    imputation_report : pd.DataFrame
-        Audit or report table describing imputation.
-    output_path_base : Path
-        Base output path used to derive related result filenames.
-    top_n : int
-        Maximum number of highest-ranked results to return.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        imputation_report: Audit or report table describing imputation.
+        output_path_base: Base output path used to derive related result filenames.
+        top_n: Maximum number of highest-ranked results to return.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         List containing the generated values in deterministic order.
     """
     required = {"feature", "missing_fraction_before"}
@@ -886,11 +704,7 @@ def plot_imputation_missingness_top_features(
     table["missing_fraction_before"] = pd.to_numeric(
         table["missing_fraction_before"], errors="coerce"
     )
-    table = (
-        table.sort_values("missing_fraction_before", ascending=False)
-        .head(top_n)
-        .iloc[::-1]
-    )
+    table = table.sort_values("missing_fraction_before", ascending=False).head(top_n).iloc[::-1]
     plt.figure(figsize=(9, max(4, 0.25 * len(table))))
     plt.barh(y=table["feature"].astype(str), width=table["missing_fraction_before"])
     plt.xlabel("Missing fraction before imputation")
@@ -910,32 +724,18 @@ def plot_model_summary(
 ) -> list[Path]:
     """Plot model-performance summary values.
 
-    Parameters
-    ----------
-    summary : pd.DataFrame
-        Summary table or mapping describing the completed analysis.
-    metric_column : str
-        Name of the column containing metric.
-    output_path_base : Path
-        Base output path used to derive related result filenames.
-    model_column : str
-        Name of the column containing model.
-    title : str
-        Human-readable title used in the generated plot or report.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        summary: Summary table or mapping describing the completed analysis.
+        metric_column: Name of the column containing metric.
+        output_path_base: Base output path used to derive related result filenames.
+        model_column: Name of the column containing model.
+        title: Human-readable title used in the generated plot or report.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         List containing the generated values in deterministic order.
     """
-    if (
-        summary.empty
-        or model_column not in summary.columns
-        or metric_column not in summary.columns
-    ):
+    if summary.empty or model_column not in summary.columns or metric_column not in summary.columns:
         return []
     table = summary.copy()
     table[metric_column] = pd.to_numeric(table[metric_column], errors="coerce")
@@ -959,23 +759,14 @@ def plot_prediction_confidence(
 ) -> list[Path]:
     """Plot a histogram of prediction confidence scores.
 
-    Parameters
-    ----------
-    predictions : pd.DataFrame
-        Model predictions aligned to the evaluated samples.
-    confidence_column : str
-        Name of the column containing confidence.
-    output_path_base : Path
-        Base output path used to derive related result filenames.
-    title : str
-        Human-readable title used in the generated plot or report.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        predictions: Model predictions aligned to the evaluated samples.
+        confidence_column: Name of the column containing confidence.
+        output_path_base: Base output path used to derive related result filenames.
+        title: Human-readable title used in the generated plot or report.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         List containing the generated values in deterministic order.
     """
     if predictions.empty or confidence_column not in predictions.columns:

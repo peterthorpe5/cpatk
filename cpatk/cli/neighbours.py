@@ -12,14 +12,10 @@ from cpatk.neighbour_analysis import run_neighbour_workflow
 def _parse_csv(value: str | None) -> list[str]:
     """Parse comma-separated strings.
 
-    Parameters
-    ----------
-    value : str | None
-        Input value to validate, normalise, or transform.
+    Args:
+        value: Input value to validate, normalise, or transform.
 
-    Returns
-    -------
-    list[str]
+    Returns:
         List containing the generated values in deterministic order.
     """
     if value is None or value.strip() == "":
@@ -30,10 +26,9 @@ def _parse_csv(value: str | None) -> list[str]:
 def build_parser() -> argparse.ArgumentParser:
     """Build parser.
 
-    Returns
-    -------
-    argparse.ArgumentParser
-        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    Returns:
+        Argument parser configured with the command-line options, defaults, validation rules, and
+        help text for this command.
     """
     parser = argparse.ArgumentParser(
         description="Create nearest-neighbour plots and overlap summaries."
@@ -58,9 +53,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     """Run nearest-neighbour CLI.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
     """
     args = build_parser().parse_args()
@@ -74,9 +67,7 @@ def main() -> None:
         output_dir=output_dir,
         input_neighbours=Path(args.input_neighbours) if args.input_neighbours else None,
         compounds=_parse_csv(args.compounds),
-        baseline_neighbours=Path(args.baseline_neighbours)
-        if args.baseline_neighbours
-        else None,
+        baseline_neighbours=Path(args.baseline_neighbours) if args.baseline_neighbours else None,
         run_neighbours=[Path(path) for path in args.run_neighbours],
         top_n=args.top_n,
         k=args.k,

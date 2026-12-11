@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+import base64
+import gzip
+import hashlib
 import html
+import os
 import shutil
+from importlib.resources import files
 from pathlib import Path
 from typing import Mapping, Optional, Sequence
+from urllib.parse import quote
 
 import pandas as pd
+from jinja2 import Environment
 
+from cpatk import __version__
 from cpatk.io import data_frame_to_html_table
 from cpatk.method_guidance import ml_nn_method_guide_html
 
@@ -19,114 +27,149 @@ DEFAULT_MAX_INLINE_SVG_BYTES = 500_000
 def _make_anchor(text: str) -> str:
     """Create a safe HTML anchor ID.
 
-    Parameters
-    ----------
-    text : str
-        Text value to parse, format, or include in output.
+    Args:
+        text: Text value to parse, format, or include in output.
 
-    Returns
-    -------
-    str
+    Returns:
         HTML-safe, lower-case anchor identifier derived from the supplied section title.
     """
-    return "".join(
-        character.lower() if character.isalnum() else "-" for character in text
-    ).strip("-")
+    slug = "".join(ch.lower() if ch.isalnum() else "-" for ch in text).strip("-")
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:8]
+    return f"table-{slug}-{digest}"
 
 
 def _normalise_relative_path(*, path: Path, base_dir: Path) -> str:
     """Return a readable relative path where possible.
 
-    Parameters
-    ----------
-    path : Path
-        Path to the input or output resource handled by the function.
-    base_dir : Path
-        Directory containing or receiving base resources.
+    Args:
+        path: Path to the input or output resource handled by the function.
+        base_dir: Directory containing or receiving base resources.
 
-    Returns
-    -------
-    str
-        Readable path relative to the report directory when possible, otherwise the original path string.
+    Returns:
+        Readable path relative to the report directory when possible, otherwise the original path
+        string.
     """
-    try:
-        return str(path.relative_to(base_dir))
-    except ValueError:
-        return str(path)
+    return quote(os.path.relpath(path.resolve(), base_dir.resolve()).replace(os.sep, "/"), safe="/")
 
 
 def _table_help_text(*, name: str, table: pd.DataFrame) -> str:
     """Return short plain-language guidance for recognised report tables.
 
-    Parameters
-    ----------
-    name : str
-        Name identifying the requested option, component, or output.
-    table : pd.DataFrame
-        Input table used by the operation.
+    Args:
+        name: Name identifying the requested option, component, or output.
+        table: Input table used by the operation.
 
-    Returns
-    -------
-    str
-        Plain-language interpretation guidance for the recognised table name, or an empty string when no specific guidance is registered.
+    Returns:
+        Plain-language interpretation guidance for the recognised table name, or an empty string
+        when no specific guidance is registered.
     """
     lowered = name.lower()
     if "metadata" in lowered and "validation" in lowered:
-        return "Checks that assay plate/well metadata are present, unique and not confused with source-transfer plate/well fields."
+        return (
+            "Checks that assay plate/well metadata are present, unique and not confused with"
+            " source-transfer plate/well fields."
+        )
     if "profile build" in lowered:
-        return "Summarises how raw CellProfiler image/object tables were merged into one image/profile-level table."
+        return (
+            "Summarises how raw CellProfiler image/object tables were merged into one"
+            " image/profile-level table."
+        )
     if "preprocessing summary" in lowered:
-        return "Records how many profiles/features were retained, how missing values were imputed, and how scaling/normalisation was applied."
+        return (
+            "Records how many profiles/features were retained, how missing values were imputed, and"
+            " how scaling/normalisation was applied."
+        )
     if "matrix validation" in lowered:
-        return "Confirms the final numeric matrix is finite and safe for downstream PCA, neighbours, MOA and optional AI workflows."
+        return (
+            "Confirms the final numeric matrix is finite and safe for downstream PCA, neighbours,"
+            " MOA and optional AI workflows."
+        )
     if "control qc" in lowered or "reference" in lowered:
-        return "Checks whether the configured control/reference wells are present and usable before reference normalisation."
+        return (
+            "Checks whether the configured control/reference wells are present and usable before"
+            " reference normalisation."
+        )
     if "replicate" in lowered:
-        return "Shows whether replicate profiles for the same compound are more similar to each other after preprocessing."
+        return (
+            "Shows whether replicate profiles for the same compound are more similar to each other"
+            " after preprocessing."
+        )
     if "batch" in lowered or "pc association" in lowered:
-        return "Reports how strongly metadata such as plate or compound explains the leading PCs; high plate association may indicate batch structure."
+        return (
+            "Reports how strongly metadata such as plate or compound explains the leading PCs; high"
+            " plate association may indicate batch structure."
+        )
     if "nearest" in lowered or "neighbour" in lowered:
-        return "Lists the closest profiles or compounds in feature space; useful for checking whether similar treatments group together."
+        return (
+            "Lists the closest profiles or compounds in feature space; useful for checking whether"
+            " similar treatments group together."
+        )
     if "clipn" in lowered and "preprocessing" in lowered:
-        return "Audits CLIPn-specific matrix preparation, especially missing, NaN and non-finite value handling before latent modelling. Literal zeros are audited but kept by default."
+        return (
+            "Audits CLIPn-specific matrix preparation, especially missing, NaN and non-finite value"
+            " handling before latent modelling. Literal zeros are audited but kept by default."
+        )
     if "clipn" in lowered and "status" in lowered:
-        return "Reports whether the CLIPn backend ran, failed, or fell back to PCA diagnostic output."
+        return (
+            "Reports whether the CLIPn backend ran, failed, or fell back to PCA diagnostic output."
+        )
     if "pseudo-anchor" in lowered or "moa" in lowered:
-        return "Summarises pseudo-anchor or MOA-style labels. Treat these as hypotheses unless supported by controls and replicate consistency."
-    return "Preview of the linked output table. Use the full TSV/Parquet file for downstream analysis."
+        return (
+            "Summarises pseudo-anchor or MOA-style labels. Treat these as hypotheses unless"
+            " supported by controls and replicate consistency."
+        )
+    return (
+        "Preview of the linked output table. Use the full TSV/Parquet file for downstream analysis."
+    )
 
 
 def _status_badge(*, name: str, table: pd.DataFrame) -> str:
     """Return a small status badge inferred from common validation columns.
 
-    Parameters
-    ----------
-    name : str
-        Name identifying the requested option, component, or output.
-    table : pd.DataFrame
-        Input table used by the operation.
+    Args:
+        name: Name identifying the requested option, component, or output.
+        table: Input table used by the operation.
 
-    Returns
-    -------
-    str
-        HTML badge summarising pass, warning, failure, or informational status inferred from recognised validation columns.
+    Returns:
+        HTML badge summarising pass, warning, failure, or informational status inferred from
+        recognised validation columns.
     """
     if table.empty:
         return "<span class='badge muted'>empty</span>"
     status_cols = [
         column
         for column in table.columns
-        if str(column).lower() in {"status", "backend_run"}
+        if str(column).lower() in {"status", "backend_run", "decision", "passed"}
     ]
     text_values = []
     for column in status_cols:
         text_values.extend(table[column].dropna().astype(str).str.lower().tolist())
     if any(
-        value in {"failed", "error", "not_run"} or "fail" in value
+        "fail" in value
+        or "warn" in value
+        or value
+        in {
+            "error",
+            "invalid",
+            "not_run",
+            "unmatched",
+            "duplicate_key",
+            "review",
+            "false",
+            "unseen_label",
+            "no_candidates",
+            "no_usable_features",
+            "no_query_measurements",
+            "missing_label_or_block",
+        }
         for value in text_values
     ):
         return "<span class='badge warn'>review</span>"
-    if any(value in {"ok", "success", "tested"} for value in text_values):
+    if text_values and all(
+        value in {"ok", "success", "tested", "pass", "passed", "scored", "true"}
+        or value.startswith("ok_")
+        for value in text_values
+    ):
         return "<span class='badge ok'>ok</span>"
     return "<span class='badge muted'>table</span>"
 
@@ -138,78 +181,81 @@ def _make_table_block(
     table_path: Optional[Path] = None,
     output_dir: Optional[Path] = None,
     max_rows: int = 50,
+    embed_table: bool = False,
 ) -> str:
     """Render an HTML section for a table.
 
-    Parameters
-    ----------
-    name : str
-        Name identifying the requested option, component, or output.
-    table : pd.DataFrame
-        Input table used by the operation.
-    table_path : Optional[Path]
-        Path to the input table displayed or linked in the report.
-    output_dir : Optional[Path]
-        Directory where generated tables, plots, logs, and audit files are
-        written.
-    max_rows : int
-        Maximum number of rows retained or displayed.
+    Args:
+        name: Name identifying the requested option, component, or output.
+        table: Input table used by the operation.
+        table_path: Path to the input table displayed or linked in the report.
+        output_dir: Directory where generated tables, plots, logs, and audit files are written.
+        embed_table: Include the full supplied table as a downloadable gzip TSV.
+        max_rows: Maximum number of rows retained or displayed.
 
-    Returns
-    -------
-    str
-        Complete HTML fragment containing the table heading, help text, preview, download link, and any status badge.
+    Returns:
+        Complete HTML fragment containing the table heading, help text, preview, download link, and
+        any status badge.
     """
     escaped = html.escape(name)
     anchor = _make_anchor(name)
     row_note = ""
     if table.shape[0] > max_rows:
-        row_note = (
-            f"<p class='note'>Showing first {max_rows} of {table.shape[0]} rows.</p>"
-        )
+        row_note = f"<p class='note'>Showing first {max_rows} of {table.shape[0]} rows.</p>"
     link_block = ""
-    if table_path is not None:
-        href = _normalise_relative_path(
-            path=Path(table_path), base_dir=output_dir or Path.cwd()
-        )
+    if embed_table:
+        raw = table.to_csv(sep="\t", index=False).encode("utf-8")
+        encoded = base64.b64encode(gzip.compress(raw, mtime=0)).decode("ascii")
         link_block = (
-            f"<p class='note'><a href='{html.escape(href)}'>Open full table</a></p>"
+            f"<p><a download='{anchor}.tsv.gz' href='data:application/gzip;base64,{encoded}'>"
+            "Download full TSV.GZ</a></p>"
         )
+    elif table_path is not None:
+        href = _normalise_relative_path(path=Path(table_path), base_dir=output_dir or Path.cwd())
+        link_block = f"<p class='note'><a href='{html.escape(href)}'>Open full table</a></p>"
     help_text = html.escape(_table_help_text(name=name, table=table))
     badge = _status_badge(name=name, table=table)
     return (
         f"<section id='{anchor}' class='table-section'>"
-        f"<details open><summary><strong>{escaped}</strong> "
-        f"<span class='pill'>{table.shape[0]} rows × {table.shape[1]} columns</span> {badge}</summary>"
+        f"<details><summary><strong>{escaped}</strong> "
+        f"<span class='pill'>{table.shape[0]} rows × {table.shape[1]} columns</span>"
+        f" {badge}</summary>"
         f"<p class='help'>{help_text}</p>"
-        f"{row_note}{link_block}{data_frame_to_html_table(data_frame=table, max_rows=max_rows)}</details></section>"
+        f"{row_note}{link_block}<div"
+        f" class='scroll'>{data_frame_to_html_table(data_frame=table, max_rows=max_rows)}"
+        "</div></details></section>"
     )
 
 
-def _copy_asset_if_requested(
-    path: Path, assets_dir: Optional[Path]
-) -> tuple[Path, str]:
+def _copy_asset_if_requested(path: Path, assets_dir: Optional[Path]) -> tuple[Path, str]:
     """Copy an asset and return both copied path and report-relative link.
 
-    Parameters
-    ----------
-    path : Path
-        Path to the input or output resource handled by the function.
-    assets_dir : Optional[Path]
-        Directory containing or receiving assets resources.
+    Args:
+        path: Path to the input or output resource handled by the function.
+        assets_dir: Directory containing or receiving assets resources.
 
-    Returns
-    -------
-    tuple[Path, str]
-        Tuple containing the copied or original asset path and the link text that should be embedded in the report.
+    Returns:
+        Tuple containing the copied or original asset path and the link text that should be
+        embedded in the report.
     """
-    if assets_dir is None or not path.exists():
+    if assets_dir is None or not path.is_file():
         return path, path.name
-    assets_dir.mkdir(parents=True, exist_ok=True)
-    target = assets_dir / path.name
-    if path.resolve() != target.resolve():
-        shutil.copy2(src=path, dst=target)
-    return target, f"{assets_dir.name}/{target.name}"
+    base = assets_dir.parent.resolve()
+    original = path.resolve()
+    if path.suffix.lower() in {".html", ".htm"}:
+        # A stage report owns links relative to its original directory.
+        if original.parent != base and ("report" in path.stem.lower() or path.stem == "index"):
+            return path, _normalise_relative_path(path=path, base_dir=base)
+    try:
+        relative = original.relative_to(base)
+    except ValueError:
+        folder = hashlib.sha256(str(original.parent).encode()).hexdigest()[:12]
+        relative = Path(folder) / path.name
+    target = assets_dir / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if original != target.resolve():
+        shutil.copy2(src=original, dst=target)
+    return target, _normalise_relative_path(path=target, base_dir=base)
 
 
 def _make_plot_block(
@@ -217,81 +263,84 @@ def _make_plot_block(
     path: Path,
     assets_dir: Optional[Path] = None,
     max_inline_svg_bytes: int = DEFAULT_MAX_INLINE_SVG_BYTES,
+    output_dir: Optional[Path] = None,
 ) -> str:
     """Render an HTML section for a plot path.
 
-    Parameters
-    ----------
-    path : Path
-        Path to the input or output resource handled by the function.
-    assets_dir : Optional[Path]
-        Directory containing or receiving assets resources.
-    max_inline_svg_bytes : int
-        Maximum SVG size that may be embedded directly in an HTML report.
+    Args:
+        path: Path to the input or output resource handled by the function.
+        assets_dir: Directory containing or receiving assets resources.
+        output_dir: Report directory used to resolve links when copying is disabled.
+        max_inline_svg_bytes: Maximum SVG size that may be embedded directly in an HTML report.
 
-    Returns
-    -------
-    str
+    Returns:
         Complete HTML fragment embedding or linking the supplied plot asset.
     """
     path = Path(path)
     display_path, href = _copy_asset_if_requested(path=path, assets_dir=assets_dir)
     title = html.escape(path.stem.replace("_", " "))
     context = html.escape(path.parent.name.replace("_", " "))
-    href_escaped = html.escape(href)
-    if (
-        path.suffix.lower() == ".svg"
-        and path.exists()
-        and path.stat().st_size <= max_inline_svg_bytes
-    ):
-        svg_text = path.read_text(encoding="utf-8", errors="replace")
-        return (
-            f"<section class='plot'><h3>{title}</h3><p class='note'>From: {context}</p>"
-            f"<p class='note'><a href='{href_escaped}'>Open SVG file</a></p>"
-            f"<div class='svg-plot'>{svg_text}</div></section>"
-        )
-    if path.suffix.lower() == ".svg" and path.exists():
-        return (
-            f"<section class='plot'><h3>{title}</h3><p class='note'>From: {context}</p>"
-            f"<p class='note'>Large SVG not embedded to keep the report readable.</p>"
-            f"<p><a href='{href_escaped}'>Open SVG file</a></p></section>"
-        )
-    if path.suffix.lower() in {".html", ".htm"}:
-        return f"<section class='plot'><h3>{title}</h3><p class='note'>From: {context}</p><p><a href='{href_escaped}'>Open interactive HTML output</a></p></section>"
-    return f"<section class='plot'><h3>{title}</h3><p class='note'>From: {context}</p><p><a href='{href_escaped}'>{html.escape(display_path.name)}</a></p></section>"
+    if path.stem == "index":
+        title = context
+        context = html.escape(path.parent.parent.name.replace("_", " "))
+        if path.parent.name == "analysis" and path.parent.parent.name.startswith("seed_"):
+            title = html.escape(path.parent.parent.parent.name.replace("_", " "))
+    if assets_dir is None and output_dir is not None:
+        href = _normalise_relative_path(path=path, base_dir=output_dir)
+    url = html.escape(href, quote=True)
+    preview = ""
+    if path.is_file() and path.suffix.lower() in {".svg", ".png", ".jpg", ".jpeg"}:
+        source = url
+        if path.suffix.lower() == ".svg" and path.stat().st_size <= max_inline_svg_bytes:
+            source = "data:image/svg+xml;base64," + base64.b64encode(path.read_bytes()).decode(
+                "ascii"
+            )
+        preview = f"<img loading='lazy' src='{source}' alt='{title}'>"
+    label = (
+        "Open interactive HTML output"
+        if path.suffix.lower() in {".htm", ".html"}
+        else "Open " + html.escape(display_path.name)
+    )
+    return (
+        f"<article class='plot'><h3>{title}</h3><p class='note'>{context}</p>{preview}"
+        f"<a href='{url}'>{label}</a></article>"
+    )
 
 
 def _summary_cards(summary_tables: Mapping[str, pd.DataFrame]) -> str:
     """Create compact cards from recognised summary tables.
 
-    Parameters
-    ----------
-    summary_tables : Mapping[str, pd.DataFrame]
-        Mapping of report section names to summary tables.
+    Args:
+        summary_tables: Mapping of report section names to summary tables.
 
-    Returns
-    -------
-    str
-        HTML cards containing selected high-level counts and quality metrics extracted from recognised summary tables.
+    Returns:
+        HTML cards containing selected high-level counts and quality metrics extracted from
+        recognised summary tables.
     """
-    cards = []
-    for name, table in summary_tables.items():
-        if table.empty:
-            continue
-        if {"item", "value"}.issubset(table.columns):
-            for _, row in table.head(10).iterrows():
-                cards.append(
-                    f"<div class='card'><div class='card-label'>{html.escape(str(row['item']))}</div>"
-                    f"<div class='card-value'>{html.escape(str(row['value']))}</div></div>"
-                )
-            break
-    if not cards:
-        return ""
-    return (
-        "<section><h2>Key summary values</h2><div class='card-grid'>"
-        + "".join(cards)
-        + "</div></section>"
+    preferred = ["run summary", "profile build summary", "preprocessing summary"]
+    ranked = sorted(
+        summary_tables,
+        key=lambda name: next(
+            (i for i, key in enumerate(preferred) if key == name.lower().replace("_", " ")), 9
+        ),
     )
+    cards = []
+    for name in ranked:
+        table = summary_tables[name]
+        if {"item", "value"}.issubset(table):
+            for item, value in table[["item", "value"]].itertuples(index=False, name=None):
+                if str(value) == "nan" or len(str(value)) > 35:
+                    continue
+                cards.append(
+                    "<div class='card'><div"
+                    f" class='card-label'>{html.escape(str(item).replace('_', ' '))}</div><div"
+                    f" class='card-value'>{html.escape(str(value))}</div></div>"
+                )
+                if len(cards) == 8:
+                    break
+            if cards:
+                break
+    return "<div class='card-grid'>" + "".join(cards) + "</div>" if cards else ""
 
 
 def _result_map(
@@ -303,21 +352,13 @@ def _result_map(
 ) -> str:
     """Create a plain-language map of the report contents.
 
-    Parameters
-    ----------
-    summary_tables : Mapping[str, pd.DataFrame]
-        Mapping of report section names to summary tables.
-    plot_paths : Sequence[Path]
-        Paths of plots to include in the generated report.
-    table_paths : Optional[Mapping[str, Path]]
-        Input table paths to load and include in the report.
-    output_dir : Path
-        Directory where generated tables, plots, logs, and audit files are
-        written.
+    Args:
+        summary_tables: Mapping of report section names to summary tables.
+        plot_paths: Paths of plots to include in the generated report.
+        table_paths: Input table paths to load and include in the report.
+        output_dir: Directory where generated tables, plots, logs, and audit files are written.
 
-    Returns
-    -------
-    str
+    Returns:
         HTML list mapping report sections to their principal outputs and intended interpretation.
     """
     rows = []
@@ -325,9 +366,7 @@ def _result_map(
         href = f"#{_make_anchor(name)}"
         source = ""
         if table_paths and name in table_paths:
-            source = _normalise_relative_path(
-                path=Path(table_paths[name]), base_dir=output_dir
-            )
+            source = _normalise_relative_path(path=Path(table_paths[name]), base_dir=output_dir)
         rows.append(
             {
                 "section": name,
@@ -355,7 +394,8 @@ def _result_map(
         note = f"<p class='note'>Showing first 200 of {len(rows)} mapped outputs.</p>"
     return (
         "<section><h2>Result map</h2>"
-        "<p>This section lists the main tables and plots included in this report, with links back to the full files where available.</p>"
+        "<p>This section lists the main tables and plots included in this report, with links back"
+        " to the full files where available.</p>"
         f"{note}{data_frame_to_html_table(data_frame=data_frame, max_rows=200)}</section>"
     )
 
@@ -368,18 +408,12 @@ def discover_plot_paths(
 ) -> list[Path]:
     """Discover plot and interactive-output files below a results directory.
 
-    Parameters
-    ----------
-    root_dir : Path
-        Directory containing or receiving root resources.
-    output_html : Optional[Path]
-        Path of the HTML report to create.
-    max_plots : int
-        Maximum number of plots included in the report.
+    Args:
+        root_dir: Directory containing or receiving root resources.
+        output_html: Path of the HTML report to create.
+        max_plots: Maximum number of plots included in the report.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         List containing the generated values in deterministic order.
     """
     root_dir = Path(root_dir)
@@ -406,15 +440,17 @@ def discover_plot_paths(
 def _quick_reading_guide() -> str:
     """Return a short report-reading guide.
 
-    Returns
-    -------
-    str
-        HTML guidance describing a recommended order for reviewing QC, preprocessing, biological, and latent results.
+    Returns:
+        HTML guidance describing a recommended order for reviewing QC, preprocessing, biological,
+        and latent results.
     """
     items = [
         "Start with metadata validation and profile-build summary before trusting any biology.",
         "Use preprocessing summaries to check how much data was removed or imputed.",
-        "Compare replicate consistency and batch association before choosing a normalisation strategy.",
+        (
+            "Compare replicate consistency and batch association before choosing a normalisation"
+            " strategy."
+        ),
         "Use PCA/UMAP/neighbour plots as the first biological sanity check.",
         "Treat ML, SHAP, CLIPn and MOA outputs as interpretation layers, not proof on their own.",
     ]
@@ -434,38 +470,26 @@ def make_html_report(
     warnings: Optional[Sequence[str]] = None,
     max_table_rows: int = 50,
     copy_assets: bool = True,
+    embed_tables: bool = False,
     max_inline_svg_bytes: int = DEFAULT_MAX_INLINE_SVG_BYTES,
 ) -> Path:
     """Create an HTML analysis report.
 
-    Parameters
-    ----------
-    title : str
-        Human-readable title used in the generated plot or report.
-    output_path : Path
-        Path where the generated output is written.
-    summary_tables : Optional[Mapping[str, pd.DataFrame]]
-        Mapping of report section names to summary tables.
-    plot_paths : Optional[Sequence[Path]]
-        Paths of plots to include in the generated report.
-    table_paths : Optional[Mapping[str, Path]]
-        Input table paths to load and include in the report.
-    narrative : Optional[str]
-        Narrative text included in the generated report.
-    methods_text : Optional[str]
-        Methods description included in the generated report.
-    warnings : Optional[Sequence[str]]
-        Warning messages included in the generated report.
-    max_table_rows : int
-        Maximum number of rows displayed from each report table.
-    copy_assets : bool
-        Whether report image and stylesheet assets are copied beside the HTML file.
-    max_inline_svg_bytes : int
-        Maximum SVG size that may be embedded directly in an HTML report.
+    Args:
+        title: Human-readable title used in the generated plot or report.
+        output_path: Path where the generated output is written.
+        summary_tables: Mapping of report section names to summary tables.
+        plot_paths: Paths of plots to include in the generated report.
+        table_paths: Input table paths to load and include in the report.
+        narrative: Narrative text included in the generated report.
+        methods_text: Methods description included in the generated report.
+        warnings: Warning messages included in the generated report.
+        max_table_rows: Maximum number of rows displayed from each report table.
+        embed_tables: Include full supplied tables as compressed downloads within the HTML file.
+        copy_assets: Whether report image and stylesheet assets are copied beside the HTML file.
+        max_inline_svg_bytes: Maximum SVG size that may be embedded directly in an HTML report.
 
-    Returns
-    -------
-    Path
+    Returns:
         Resolved filesystem path.
     """
     output_path = Path(output_path)
@@ -475,10 +499,8 @@ def make_html_report(
     plot_paths = list(plot_paths or [])
     table_paths = table_paths or {}
     assets_dir = output_path.parent / "report_assets" if copy_assets else None
-    warning_blocks = "".join(
-        f"<div class='notice'>{html.escape(str(warning))}</div>"
-        for warning in (warnings or [])
-    )
+    if max_table_rows < 1:
+        raise ValueError("max_table_rows must be positive.")
     table_toc = "".join(
         f"<li><a href='#{_make_anchor(name)}'>{html.escape(name)}</a></li>"
         for name in summary_tables
@@ -490,6 +512,7 @@ def make_html_report(
             table_path=table_paths.get(name),
             output_dir=output_dir,
             max_rows=max_table_rows,
+            embed_table=embed_tables,
         )
         for name, table in summary_tables.items()
     )
@@ -497,14 +520,11 @@ def make_html_report(
         _make_plot_block(
             path=Path(path),
             assets_dir=assets_dir,
+            output_dir=output_dir,
             max_inline_svg_bytes=max_inline_svg_bytes,
         )
         for path in plot_paths
     )
-    if not plot_blocks:
-        plot_blocks = (
-            "<p class='note'>No plots were supplied or discovered for this report.</p>"
-        )
     methods_block = ""
     if methods_text:
         paragraphs = "".join(
@@ -512,7 +532,7 @@ def make_html_report(
             for paragraph in methods_text.split("\n\n")
             if paragraph.strip()
         )
-        methods_block = f"<section><h2>Methods explained</h2>{paragraphs}</section>"
+        methods_block = paragraphs
     cards = _summary_cards(summary_tables)
     result_map = _result_map(
         summary_tables=summary_tables,
@@ -520,55 +540,62 @@ def make_html_report(
         table_paths=table_paths,
         output_dir=output_dir,
     )
-    document = f"""<!DOCTYPE html>
-<html lang="en-GB">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{html.escape(title)}</title>
-<style>
-body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; line-height: 1.55; margin: 0; background: #f7f7f7; color: #222; }}
-header {{ background: linear-gradient(135deg, #263238, #455a64); color: white; padding: 2rem 3rem; }}
-main {{ max-width: 1280px; margin: auto; background: white; padding: 2rem 3rem; }}
-h2 {{ border-bottom: 2px solid #ddd; padding-bottom: 0.3rem; margin-top: 2rem; }}
-table {{ border-collapse: collapse; width: 100%; font-size: 0.86rem; margin-top: 0.8rem; }}
-th, td {{ border: 1px solid #d8d8d8; padding: 0.35rem 0.5rem; text-align: left; vertical-align: top; }}
-th {{ background: #eceff1; position: sticky; top: 0; }}
-summary {{ cursor: pointer; margin: 0.8rem 0; }}
-.plot, .table-section {{ margin: 1rem 0 2rem 0; padding: 1rem; border: 1px solid #e0e0e0; background: #fafafa; border-radius: 0.5rem; }}
-.svg-plot svg {{ max-width: 100%; height: auto; background: white; }}
-.notice {{ background: #fff8e1; border-left: 5px solid #f9a825; padding: 1rem; margin: 1rem 0; }}
-.note {{ color: #555; }}
-.pill {{ background: #eceff1; border-radius: 999px; padding: 0.15rem 0.55rem; font-size: 0.78rem; color: #455a64; }}
-.card-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.8rem; margin: 1rem 0; }}
-.card {{ border: 1px solid #d8d8d8; border-radius: 0.5rem; padding: 0.8rem; background: #fafafa; }}
-.card-label {{ color: #555; font-size: 0.82rem; }}
-.card-value {{ font-size: 1.2rem; font-weight: 650; margin-top: 0.2rem; word-break: break-word; }}
-.toc, .guide {{ background: #f5f5f5; padding: 1rem; border-radius: 0.5rem; }}
-.help {{ color: #444; margin: 0.4rem 0 0.7rem 0; }}
-.badge {{ border-radius: 999px; padding: 0.12rem 0.45rem; font-size: 0.72rem; margin-left: 0.35rem; }}
-.badge.ok {{ background: #e8f5e9; color: #1b5e20; }}
-.badge.warn {{ background: #fff3e0; color: #e65100; }}
-.badge.muted {{ background: #eeeeee; color: #555; }}
-.plot-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 1rem; }}
-</style>
-</head>
-<body>
-<header><h1>{html.escape(title)}</h1><p>Generated by CPATK.</p></header>
-<main>
-<section><h2>Summary</h2><div class='notice'>{html.escape(narrative or "CPATK report generated successfully.")}</div>{warning_blocks}</section>
-{cards}
-{_quick_reading_guide()}
-{ml_nn_method_guide_html()}
-{result_map}
-{methods_block}
-<section class='toc'><h2>Table index</h2><ul>{table_toc}</ul></section>
-<section><h2>Summary tables</h2>{table_blocks}</section>
-<section id='plots-and-interactive-outputs'><h2>Plots and interactive outputs</h2><div class='plot-grid'>{plot_blocks}</div></section>
-</main>
-</body>
-</html>
-"""
+    evidence = []
+    for name, table in summary_tables.items():
+        if (
+            {"top1", "expected"}.issubset(table)
+            and len(table.columns) >= 3
+            and 0 < len(table) <= 25
+            and table.iloc[:, 0].is_unique
+        ):
+            bars = []
+            for _, row in table.head(25).iterrows():
+                obs, exp = pd.to_numeric(pd.Series([row["top1"], row["expected"]]), errors="coerce")
+                if 0 <= obs <= 1 and 0 <= exp <= 1:
+                    bars.append((str(row.iloc[0]), float(obs), float(exp)))
+            if bars:
+                evidence.append((name, _make_anchor(name), bars))
+    comparisons = []
+    metric_columns = [
+        "raw_validation_top1_mean",
+        "pca_validation_top1_mean",
+        "native_validation_top1_mean",
+    ]
+    for name, table in summary_tables.items():
+        if {"scenario", *metric_columns}.issubset(table):
+            for _, row in table.head(30).iterrows():
+                rates = pd.to_numeric(row[metric_columns], errors="coerce")
+                if rates.between(0, 1).all():
+                    comparisons.append((str(row["scenario"]).replace("_", " "), rates.tolist()))
+            break
+    resources = files("cpatk.resources")
+    template = Environment(autoescape=True).from_string(
+        resources.joinpath("report.html").read_text(encoding="utf-8")
+    )
+    flags = [
+        (name, _make_anchor(name))
+        for name, table in summary_tables.items()
+        if "badge warn" in _status_badge(name=name, table=table)
+    ]
+    document = template.render(
+        title=title,
+        version=__version__,
+        narrative=narrative,
+        css=resources.joinpath("report.css").read_text(encoding="utf-8"),
+        js=resources.joinpath("report.js").read_text(encoding="utf-8"),
+        cards=cards,
+        flags=flags,
+        warnings=list(warnings or []),
+        evidence=evidence,
+        comparisons=comparisons,
+        toc=table_toc,
+        tables=table_blocks,
+        plots=plot_blocks,
+        methods=methods_block,
+        guide=_quick_reading_guide(),
+        result_map=result_map,
+        model_guide=ml_nn_method_guide_html(),
+    )
     output_path.write_text(data=document, encoding="utf-8")
     return output_path
 
@@ -576,28 +603,44 @@ summary {{ cursor: pointer; margin: 0.8rem 0; }}
 def default_methods_text() -> str:
     """Return default report text explaining CPATK analysis concepts.
 
-    Returns
-    -------
-    str
-        HTML methods narrative explaining the standard CPATK preprocessing, classical, validation, and optional latent analyses.
+    Returns:
+        HTML methods narrative explaining the standard CPATK preprocessing, classical, validation,
+        and optional latent analyses.
     """
     return (
-        "CPATK separates metadata from numeric Cell Painting features using an auditable column-role table. "
-        "By default, obvious provenance and QC columns such as image identifiers, file names, checksums, execution times, "
-        "object counts and image dimensions are not treated as biological morphology features unless explicitly requested.\n\n"
-        "The report is a map into the results folder, not a replacement for the full outputs. Small previews are shown in the HTML. "
-        "The full TSV or Parquet files should be used for downstream analysis and archiving.\n\n"
-        "Preprocessing applies feature-level and profile-level QC before imputation. After all CellProfiler tables have been merged, rows whose observed retained feature values are all zero are removed by default, because these usually represent failed/empty profiles rather than valid morphology. For CLIPn, missing/NA/non-finite values are the problem; real zero values are audited but kept by default. Median imputation is the default because "
-        "it is robust and avoids borrowing structure across treatments. Group-median, mean, zero and KNN imputation are available, "
-        "but KNN imputation should be used cautiously because it can smooth real batch or perturbation structure.\n\n"
-        "Optional control/reference normalisation can centre profiles against reference wells such as DMSO within each plate or batch. "
-        "This is often useful in Cell Painting, but it is disabled by default because it depends on correctly annotated controls and an appropriate design.\n\n"
-        "Classical analysis uses PCA, optional UMAP and t-SNE, pairwise distances, nearest neighbours and clustering. "
-        "These methods provide a non-AI analysis route and are also important QC before any AI/CLIPn workflow. MOA analysis can be run on the classical preprocessed feature space and, optionally, on a CLIPn latent space; the latter is labelled separately because it answers a different question.\n\n"
-        "Replicate reproducibility is assessed by within-group profile correlations. Neighbour stability and cluster stability are assessed by bootstrap resampling. "
-        "Cluster permutation testing compares the observed silhouette score with scores obtained after feature-wise permutation, which helps determine whether clustering is stronger than expected from marginal feature distributions alone.\n\n"
-        "MOA classification can be performed using centroid similarity, KNN and supervised machine-learning models such as random forests, extra trees, gradient boosting, logistic regression and calibrated linear SVMs. "
-        "Prediction confidence should be interpreted alongside class size, replicate consistency, cross-validation performance and possible batch effects.\n\n"
-        "Feature attribution is provided by permutation importance and, when available, SHAP. Permutation importance asks how much held-out classifier performance drops when a feature is shuffled. "
-        "SHAP provides model-specific local/global attribution, but it is still a model explanation rather than proof of biological causality."
+        "CPATK separates metadata from numeric Cell Painting features using an auditable"
+        " column-role table. By default, obvious provenance and QC columns such as image"
+        " identifiers, file names, checksums, execution times, object counts and image dimensions"
+        " are not treated as biological morphology features unless explicitly requested.\n\nThe"
+        " report is a map into the results folder, not a replacement for the full outputs. Small"
+        " previews are shown in the HTML. The full TSV or Parquet files should be used for"
+        " downstream analysis and archiving.\n\nPreprocessing applies feature-level and"
+        " profile-level QC before imputation. After all CellProfiler tables have been merged, rows"
+        " whose observed retained feature values are all zero are removed by default, because these"
+        " usually represent failed/empty profiles rather than valid morphology. For CLIPn,"
+        " missing/NA/non-finite values are the problem; real zero values are audited but kept by"
+        " default. Median imputation is the default because it is robust and avoids borrowing"
+        " structure across treatments. Group-median, mean, zero and KNN imputation are available,"
+        " but KNN imputation should be used cautiously because it can smooth real batch or"
+        " perturbation structure.\n\nOptional control/reference normalisation can centre profiles"
+        " against reference wells such as DMSO within each plate or batch. This is often useful in"
+        " Cell Painting, but it is disabled by default because it depends on correctly annotated"
+        " controls and an appropriate design.\n\nClassical analysis uses PCA, optional UMAP and"
+        " t-SNE, pairwise distances, nearest neighbours and clustering. These methods provide a"
+        " non-AI analysis route and are also important QC before any AI/CLIPn workflow. MOA"
+        " analysis can be run on the classical preprocessed feature space and, optionally, on a"
+        " CLIPn latent space; the latter is labelled separately because it answers a different"
+        " question.\n\nReplicate reproducibility is assessed by within-group profile correlations."
+        " Neighbour stability and cluster stability are assessed by bootstrap resampling. Cluster"
+        " permutation testing compares the observed silhouette score with scores obtained after"
+        " feature-wise permutation, which helps determine whether clustering is stronger than"
+        " expected from marginal feature distributions alone.\n\nMOA classification can be"
+        " performed using centroid similarity, KNN and supervised machine-learning models such as"
+        " random forests, extra trees, gradient boosting, logistic regression and calibrated linear"
+        " SVMs. Prediction confidence should be interpreted alongside class size, replicate"
+        " consistency, cross-validation performance and possible batch effects.\n\nFeature"
+        " attribution is provided by permutation importance and, when available, SHAP. Permutation"
+        " importance asks how much held-out classifier performance drops when a feature is"
+        " shuffled. SHAP provides model-specific local/global attribution, but it is still a model"
+        " explanation rather than proof of biological causality."
     )

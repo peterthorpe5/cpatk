@@ -70,22 +70,14 @@ except Exception as exc:  # pragma: no cover - exercised in broken HPC environme
 def require_sklearn_stack(*, purpose: str) -> None:
     """Raise a clear error when the SciPy/scikit-learn stack cannot import.
 
-    Parameters
-    ----------
-    purpose : str
-        Human-readable description used to provide a clear dependency or
-        validation error.
+    Args:
+        purpose: Human-readable description used to provide a clear dependency or validation error.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
 
-
-    Raises
-    ------
-    ImportError
-        If a required optional dependency is unavailable.
+    Raises:
+        ImportError: If a required optional dependency is unavailable.
     """
     if SKLEARN_IMPORT_ERROR is not None:
         raise ImportError(
@@ -223,9 +215,7 @@ class LatentAdapterConfig:
     remove_all_zero_features: bool = True
     drop_rows_with_any_zero: bool = False
     zero_policy: str = "keep"
-    zero_epsilon: float = (
-        1e-8  # Deprecated compatibility field; zeros are not replaced.
-    )
+    zero_epsilon: float = 1e-8  # Deprecated compatibility field; zeros are not replaced.
     allow_pca_fallback: bool = False
     native_positive_column: Optional[str] = None
     native_hidden_dims: list[int] = field(default_factory=lambda: [512, 256])
@@ -273,22 +263,19 @@ class LatentAdapterConfig:
     n_threads: int = 1
 
 
-# Backward-compatible configuration alias for code written before v0.2.36.
+# Configuration alias used by existing callers.
 ClipnAdapterConfig = LatentAdapterConfig
 
 
 def check_clipn_backend(*, backend_module: str = "clipn") -> pd.DataFrame:
     """Check whether a latent backend module can be imported.
 
-    Parameters
-    ----------
-    backend_module : str
-        Importable Python module implementing the selected latent backend.
+    Args:
+        backend_module: Importable Python module implementing the selected latent backend.
 
-    Returns
-    -------
-    pd.DataFrame
-        One-row backend availability table containing the module name, import status, module path, and diagnostic message.
+    Returns:
+        One-row backend availability table containing the module name, import status, module path,
+        and diagnostic message.
     """
     if str(backend_module).lower() in {"cpatk_contrastive", "native_contrastive"}:
         return get_native_contrastive_status()
@@ -327,28 +314,20 @@ def collect_clipn_backend_provenance(
 ) -> pd.DataFrame:
     """Collect runtime provenance for a CLIPn adapter run.
 
-            The output is intentionally table-shaped so it can be written directly into
-            results folders and HTML reports.  It records enough information to tell
-            whether a latent space came from a real CLIPn backend run, a PCA fallback,
-            CPU execution or a CUDA-backed run.
+    The output is intentionally table-shaped so it can be written directly into results folders and
+    HTML reports. It records enough information to tell whether a latent space came from a real
+    CLIPn backend run, a PCA fallback, CPU execution or a CUDA-backed run.
 
-    Parameters
-    ----------
-    backend_module : str
-        Importable Python module implementing the selected latent backend.
-    backend_run : str
-        Status describing whether the requested backend completed successfully.
-    pca_fallback_used : bool
-        Whether PCA was used because the requested latent backend could not run.
-    loss_table : Optional[pd.DataFrame]
-        Training-loss history with one row per recorded optimisation interval.
-    training_summary : Optional[pd.DataFrame]
-        One-row or per-run table summarising model training.
+    Args:
+        backend_module: Importable Python module implementing the selected latent backend.
+        backend_run: Status describing whether the requested backend completed successfully.
+        pca_fallback_used: Whether PCA was used because the requested latent backend could not run.
+        loss_table: Training-loss history with one row per recorded optimisation interval.
+        training_summary: One-row or per-run table summarising model training.
 
-    Returns
-    -------
-    pd.DataFrame
-        One-row provenance table recording backend identity, run status, fallback use, Python environment, package versions, and visible accelerator information.
+    Returns:
+        One-row provenance table recording backend identity, run status, fallback use, Python
+        environment, package versions, and visible accelerator information.
     """
     torch_version = "not_imported"
     torch_cuda_available: object = "not_imported"
@@ -372,11 +351,7 @@ def collect_clipn_backend_provenance(
         torch_cuda_available = "unknown"
         torch_cuda_device_count = "unknown"
 
-    n_loss_rows = (
-        int(loss_table.shape[0])
-        if loss_table is not None and not loss_table.empty
-        else 0
-    )
+    n_loss_rows = int(loss_table.shape[0]) if loss_table is not None and not loss_table.empty else 0
     final_loss = float("nan")
     min_loss = float("nan")
     loss_source_column = "unavailable"
@@ -420,12 +395,8 @@ def collect_clipn_backend_provenance(
             explicit_values[output_names[1]] = float(values.min())
         final_train_loss = explicit_values.get("final_train_loss", float("nan"))
         minimum_train_loss = explicit_values.get("minimum_train_loss", float("nan"))
-        final_validation_loss = explicit_values.get(
-            "final_validation_loss", float("nan")
-        )
-        minimum_validation_loss = explicit_values.get(
-            "minimum_validation_loss", float("nan")
-        )
+        final_validation_loss = explicit_values.get("final_validation_loss", float("nan"))
+        minimum_validation_loss = explicit_values.get("minimum_validation_loss", float("nan"))
         final_monitor_loss = explicit_values.get("final_monitor_loss", float("nan"))
         minimum_monitor_loss = explicit_values.get("minimum_monitor_loss", float("nan"))
 
@@ -473,16 +444,12 @@ def collect_clipn_backend_provenance(
 def save_clipn_config(*, config: LatentAdapterConfig, path: Path) -> Path:
     """Save CLIPn adapter configuration as JSON.
 
-    Parameters
-    ----------
-    config : LatentAdapterConfig
-        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
-    path : Path
-        Path to the input or output resource handled by the function.
+    Args:
+        config: Adapter configuration defining backend selection, feature alignment, preprocessing,
+            training, validation, holdout, device, and output settings.
+        path: Path to the input or output resource handled by the function.
 
-    Returns
-    -------
-    Path
+    Returns:
         Resolved filesystem path.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -493,14 +460,10 @@ def save_clipn_config(*, config: LatentAdapterConfig, path: Path) -> Path:
 def load_clipn_config(*, path: Path) -> LatentAdapterConfig:
     """Load CLIPn adapter configuration from JSON.
 
-    Parameters
-    ----------
-    path : Path
-        Path to the input or output resource handled by the function.
+    Args:
+        path: Path to the input or output resource handled by the function.
 
-    Returns
-    -------
-    LatentAdapterConfig
+    Returns:
         Object of type ``LatentAdapterConfig`` representing the output of ``LatentAdapterConfig``.
     """
     data = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -510,16 +473,11 @@ def load_clipn_config(*, path: Path) -> LatentAdapterConfig:
 def save_model_pickle(*, model: object, path: Path) -> Path:
     """Save a Python model object using pickle.
 
-    Parameters
-    ----------
-    model : object
-        Fitted model or encoder used for prediction or transformation.
-    path : Path
-        Path to the input or output resource handled by the function.
+    Args:
+        model: Fitted model or encoder used for prediction or transformation.
+        path: Path to the input or output resource handled by the function.
 
-    Returns
-    -------
-    Path
+    Returns:
         Resolved filesystem path.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -531,38 +489,26 @@ def save_model_pickle(*, model: object, path: Path) -> Path:
 def load_model_pickle(*, path: Path) -> object:
     """Load a Python model object using pickle.
 
-    Parameters
-    ----------
-    path : Path
-        Path to the input or output resource handled by the function.
+    Args:
+        path: Path to the input or output resource handled by the function.
 
-    Returns
-    -------
-    object
-        Canonicalised scalar representing the output of ``pickle.load``; the concrete type depends on the supplied value.
+    Returns:
+        Canonicalised scalar representing the output of ``pickle.load``; the concrete type depends
+        on the supplied value.
     """
     with Path(path).open(mode="rb") as handle:
         return pickle.load(file=handle)
 
 
-def _find_first_column(
-    data_frame: pd.DataFrame, candidates: Sequence[str]
-) -> Optional[str]:
+def _find_first_column(data_frame: pd.DataFrame, candidates: Sequence[str]) -> Optional[str]:
     """Return the first candidate column found by case-insensitive matching.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table containing the metadata and feature values used by the
-        operation.
-    candidates : Sequence[str]
-        Ordered candidate values examined by the function.
+    Args:
+        data_frame: Input table containing the metadata and feature values used by the operation.
+        candidates: Ordered candidate values examined by the function.
 
-    Returns
-    -------
-    Optional[str]
-        Resolved result, or None when no valid result is available under the
-        documented conditions.
+    Returns:
+        Resolved result, or None when no valid result is available under the documented conditions.
     """
     lookup = {str(column).strip().lower(): column for column in data_frame.columns}
     for candidate in candidates:
@@ -580,23 +526,15 @@ def standardise_clipn_metadata(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Standardise common metadata columns needed by CLIPn workflows.
 
-            The function is non-destructive: original columns are kept and canonical
-            aliases are added when needed.
+    The function is non-destructive: original columns are kept and canonical aliases are added when
+    needed.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table containing the metadata and feature values used by the
-        operation.
-    dataset_name : str
-        Name assigned to the dataset in combined outputs and provenance tables.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        data_frame: Input table containing the metadata and feature values used by the operation.
+        dataset_name: Name assigned to the dataset in combined outputs and provenance tables.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame]
+    Returns:
         Tuple containing, in order, the transformed output, and the metadata-alias report.
     """
     output, column_report = normalise_column_names(data_frame=data_frame)
@@ -664,9 +602,7 @@ def standardise_clipn_metadata(
     output["Dataset"] = dataset_name
     output["Sample"] = np.arange(output.shape[0], dtype=int)
     if logger is not None:
-        logger.info(
-            "[%s] Standardised metadata for CLIPn: %s", dataset_name, output.shape
-        )
+        logger.info("[%s] Standardised metadata for CLIPn: %s", dataset_name, output.shape)
     alias_report = pd.concat(
         [
             column_report.assign(dataset=dataset_name),
@@ -687,33 +623,21 @@ def split_single_dataset_by_group(
 ) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
     """Split one table into two CLIPn datasets without splitting compounds.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table to split.
-    group_column : str
-        Column used to keep related rows together, usually ``cpd_id`` or
-        ``Metadata_Compound``.
-    random_state : int
-        Random seed for reproducible group assignment.
-    split_names : tuple[str, str]
-        Names to use for the two output datasets.
+    Args:
+        data_frame: Input table to split.
+        group_column: Column used to keep related rows together, usually ``cpd_id`` or
+            ``Metadata_Compound``.
+        random_state: Random seed for reproducible group assignment.
+        split_names: Names to use for the two output datasets.
 
-    Returns
-    -------
-    tuple[dict[str, pd.DataFrame], pd.DataFrame]
+    Returns:
         Two datasets and a group-to-split report.
 
-
-    Raises
-    ------
-    ValueError
-        If the grouping column is missing or has fewer than two groups.
+    Raises:
+        ValueError: If the grouping column is missing or has fewer than two groups.
     """
     if group_column not in data_frame.columns:
-        raise ValueError(
-            f"Cannot split single CLIPn dataset; missing group column: {group_column}"
-        )
+        raise ValueError(f"Cannot split single CLIPn dataset; missing group column: {group_column}")
     groups = sorted(data_frame[group_column].dropna().astype(str).unique().tolist())
     if len(groups) < 2:
         raise ValueError(
@@ -748,22 +672,15 @@ def split_single_dataset_by_group(
 def validate_clipn_dataset_count(*, datasets: Mapping[str, pd.DataFrame]) -> None:
     """Require at least two non-empty datasets for CLIPn integration.
 
-    Parameters
-    ----------
-    datasets : Mapping[str, pd.DataFrame]
-        Collection of dataset tables or dataset descriptors to process.
+    Args:
+        datasets: Collection of dataset tables or dataset descriptors to process.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     non_empty = [name for name, table in datasets.items() if not table.empty]
     if len(non_empty) < 2:
@@ -782,24 +699,20 @@ def remove_zero_only_clipn_profiles(
 ) -> tuple[pd.DataFrame, list[str], int, int]:
     """Remove all-zero rows/features before CLIPn imputation.
 
-            These filters remove profiles or features that contain no signal at all.
-            This is an empty-signal QC step, not a CLIPn requirement to remove
-            literal zeros. Real zero values are audited later by
-            ``apply_clipn_zero_policy`` and are kept by default.
+    These filters remove profiles or features that contain no signal at all. This is an
+    empty-signal QC step, not a CLIPn requirement to remove literal zeros. Real zero values are
+    audited later by ``apply_clipn_zero_policy`` and are kept by default.
 
-    Parameters
-    ----------
-    table : pd.DataFrame
-        Input table used by the operation.
-    feature_cols : Sequence[str]
-        Ordered feature-column names used to construct the numeric matrix.
-    config : LatentAdapterConfig
-        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+    Args:
+        table: Input table used by the operation.
+        feature_cols: Ordered feature-column names used to construct the numeric matrix.
+        config: Adapter configuration defining backend selection, feature alignment, preprocessing,
+            training, validation, holdout, device, and output settings.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, list[str], int, int]
-        Tuple containing the filtered profile table, retained feature names, number of all-zero features removed, number of all-zero profiles removed, and number of profiles removed by the configured any-zero policy.
+    Returns:
+        Tuple containing the filtered profile table, retained feature names, number of all-zero
+        features removed, number of all-zero profiles removed, and number of profiles removed by
+        the configured any-zero policy.
     """
     output = table.copy()
     features = list(feature_cols)
@@ -808,9 +721,7 @@ def remove_zero_only_clipn_profiles(
     rows_dropped_any_zero = 0
     if features and config.remove_all_zero_features:
         zero_feature_mask = output[features].fillna(0.0).eq(0.0).all(axis=0)
-        dropped_features = (
-            zero_feature_mask[zero_feature_mask].index.astype(str).tolist()
-        )
+        dropped_features = zero_feature_mask[zero_feature_mask].index.astype(str).tolist()
         features = [feature for feature in features if feature not in dropped_features]
         output = output.drop(columns=dropped_features, errors="ignore")
     if features and config.remove_all_zero_rows:
@@ -835,42 +746,29 @@ def apply_clipn_zero_policy(
 ) -> tuple[pd.DataFrame, list[str], pd.DataFrame]:
     """Apply the final CLIPn literal-zero policy after imputation/scaling.
 
-            CLIPn can accept literal zeros, but it cannot accept missing, NaN or
-            non-finite values.  This function therefore audits zeros after
-            imputation/scaling but leaves them unchanged by default.  Strict row
-            dropping and error-on-zero modes remain available for legacy/debugging
-            checks, but they are not recommended for general Cell Painting matrices.
+    CLIPn can accept literal zeros, but it cannot accept missing, NaN or non-finite values. This
+    function therefore audits zeros after imputation/scaling but leaves them unchanged by default.
+    Strict row dropping and error-on-zero modes remain available for legacy/debugging checks, but
+    they are not recommended for general Cell Painting matrices.
 
-    Parameters
-    ----------
-    table : pd.DataFrame
-        Input table used by the operation.
-    feature_cols : Sequence[str]
-        Ordered feature-column names used to construct the numeric matrix.
-    config : LatentAdapterConfig
-        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        table: Input table used by the operation.
+        feature_cols: Ordered feature-column names used to construct the numeric matrix.
+        config: Adapter configuration defining backend selection, feature alignment, preprocessing,
+            training, validation, holdout, device, and output settings.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, list[str], pd.DataFrame]
-        Tuple containing, in order, the transformed output, the numeric feature matrix, and the audit report.
+    Returns:
+        Tuple containing, in order, the transformed output, the numeric feature matrix, and the
+        audit report.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     output = table.copy()
     features = [feature for feature in feature_cols if feature in output.columns]
-    policy = (
-        "drop_rows"
-        if config.drop_rows_with_any_zero
-        else str(config.zero_policy).lower()
-    )
+    policy = "drop_rows" if config.drop_rows_with_any_zero else str(config.zero_policy).lower()
     if policy not in {"drop_rows", "keep", "error"}:
         raise ValueError(f"Unsupported CLIPn zero_policy: {config.zero_policy}")
     if not features:
@@ -945,24 +843,16 @@ def read_datasets_manifest(
 ) -> pd.DataFrame:
     """Read a dataset manifest with columns ``dataset`` and ``path``.
 
-    Parameters
-    ----------
-    path : Path | str
-        Path to the input or output resource handled by the function.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        path: Path to the input or output resource handled by the function.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Data frame read from a dataset manifest with columns ``dataset`` and ``path``.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     manifest = read_table(path=path, logger=logger)
     lowered = {str(column).lower(): column for column in manifest.columns}
@@ -973,9 +863,7 @@ def read_datasets_manifest(
         rename[lowered["file"]] = "path"
     if rename:
         manifest = manifest.rename(columns=rename)
-    missing = [
-        column for column in ["dataset", "path"] if column not in manifest.columns
-    ]
+    missing = [column for column in ["dataset", "path"] if column not in manifest.columns]
     if missing:
         raise ValueError(f"Dataset manifest is missing required columns: {missing}")
     manifest = manifest.loc[:, ["dataset", "path"]].copy()
@@ -991,17 +879,11 @@ def load_clipn_datasets(
 ) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
     """Load and metadata-standardise named datasets for CLIPn.
 
-    Parameters
-    ----------
-    dataset_paths : Mapping[str, Path | str]
-        Filesystem paths for dataset.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        dataset_paths: Filesystem paths for dataset.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    tuple[dict[str, pd.DataFrame], pd.DataFrame]
+    Returns:
         Tuple containing, in order, the dataset-to-table mapping, and the metadata-alias report.
     """
     datasets: dict[str, pd.DataFrame] = {}
@@ -1015,23 +897,17 @@ def load_clipn_datasets(
         )
         datasets[str(name)] = table
         reports.append(report)
-    alias_report = (
-        pd.concat(reports, ignore_index=True, sort=False) if reports else pd.DataFrame()
-    )
+    alias_report = pd.concat(reports, ignore_index=True, sort=False) if reports else pd.DataFrame()
     return datasets, alias_report
 
 
 def is_metadata_like_column(column: str) -> bool:
     """Return whether a column should be excluded from CLIPn features.
 
-    Parameters
-    ----------
-    column : str
-        Column name used by the operation.
+    Args:
+        column: Column name used by the operation.
 
-    Returns
-    -------
-    bool
+    Returns:
         True when the requested condition is satisfied; otherwise False.
     """
     if column in TECHNICAL_COLUMNS:
@@ -1046,18 +922,12 @@ def infer_clipn_feature_columns(
 ) -> list[str]:
     """Infer numeric CLIPn features while excluding metadata and QC columns.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table containing the metadata and feature values used by the
-        operation.
-    metadata_columns : Optional[Sequence[str]]
-        Names of metadata columns that must be retained and excluded from
-        numeric feature calculations.
+    Args:
+        data_frame: Input table containing the metadata and feature values used by the operation.
+        metadata_columns: Names of metadata columns that must be retained and excluded from numeric
+            feature calculations.
 
-    Returns
-    -------
-    list[str]
+    Returns:
         List containing the generated values in deterministic order.
     """
     metadata_set = {str(column) for column in (metadata_columns or [])}
@@ -1081,28 +951,19 @@ def align_dataset_features(
 ):
     """Align multiple datasets to a shared numeric feature set.
 
-    Parameters
-    ----------
-    datasets : Mapping[str, pd.DataFrame]
-        Collection of dataset tables or dataset descriptors to process.
-    feature_columns : Optional[Sequence[str]]
-        Names of the numeric feature columns to include in the calculation.
-    metadata_columns : Optional[Sequence[str]]
-        Names of metadata columns that must be retained and excluded from
-        numeric feature calculations.
-    return_feature_report : bool
-        Audit or report table describing return feature.
+    Args:
+        datasets: Collection of dataset tables or dataset descriptors to process.
+        feature_columns: Names of the numeric feature columns to include in the calculation.
+        metadata_columns: Names of metadata columns that must be retained and excluded from numeric
+            feature calculations.
+        return_feature_report: Audit or report table describing return feature.
 
-    Returns
-    -------
-    tuple[dict[str, pd.DataFrame], pd.DataFrame] | tuple[dict[str, pd.DataFrame], pd.DataFrame, pd.DataFrame]
+    Returns:
         Tuple containing, in order, the aligned, and the summary table.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if not datasets:
         raise ValueError("At least one dataset is required.")
@@ -1124,9 +985,7 @@ def align_dataset_features(
     else:
         features = [column for column in feature_columns if column in intersection]
     if not features:
-        raise ValueError(
-            "No shared numeric feature columns were found across datasets."
-        )
+        raise ValueError("No shared numeric feature columns were found across datasets.")
     aligned = {
         name: table.loc[:, features].apply(pd.to_numeric, errors="coerce").copy()
         for name, table in datasets.items()
@@ -1150,8 +1009,7 @@ def align_dataset_features(
                 "feature": feature,
                 "in_shared_intersection": feature in intersection,
                 **{
-                    f"present_in_{name}": feature in values
-                    for name, values in feature_sets.items()
+                    f"present_in_{name}": feature in values for name, values in feature_sets.items()
                 },
             }
             for feature in sorted(union)
@@ -1171,28 +1029,19 @@ def clean_impute_and_scale_aligned(
 ) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
     """Clean non-finite values, impute/scale and prepare CLIPn-safe matrices.
 
-    Parameters
-    ----------
-    aligned : Mapping[str, pd.DataFrame]
-        Mapping of dataset names to feature-aligned profile tables.
-    metadata : Mapping[str, pd.DataFrame]
-        Metadata table aligned to the feature matrix rows.
-    config : LatentAdapterConfig
-        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        aligned: Mapping of dataset names to feature-aligned profile tables.
+        metadata: Metadata table aligned to the feature matrix rows.
+        config: Adapter configuration defining backend selection, feature alignment, preprocessing,
+            training, validation, holdout, device, and output settings.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    tuple[dict[str, pd.DataFrame], pd.DataFrame]
+    Returns:
         Tuple containing, in order, the cleaned data frame, and the summary table.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     combined = []
     for name, features in aligned.items():
@@ -1244,9 +1093,7 @@ def clean_impute_and_scale_aligned(
         if logger is not None:
             logger.error(message)
         raise ValueError(message)
-    empty_datasets = [
-        name for name in aligned if int((table["Dataset"] == name).sum()) == 0
-    ]
+    empty_datasets = [name for name in aligned if int((table["Dataset"] == name).sum()) == 0]
     if empty_datasets:
         message = (
             "One or more CLIPn datasets have no samples after filtering: "
@@ -1256,9 +1103,7 @@ def clean_impute_and_scale_aligned(
         if logger is not None:
             logger.error(message)
         raise ValueError(message)
-    n_missing_before = (
-        int(table[feature_cols].isna().sum().sum()) if feature_cols else 0
-    )
+    n_missing_before = int(table[feature_cols].isna().sum().sum()) if feature_cols else 0
     if config.imputation_method == "none":
         pass
     elif config.imputation_method == "knn":
@@ -1267,17 +1112,11 @@ def clean_impute_and_scale_aligned(
         table.loc[:, feature_cols] = imputer.fit_transform(table[feature_cols])
     elif config.imputation_method in {"median", "mean"}:
         strategy = config.imputation_method
-        group_columns = [
-            c for c in config.imputation_group_columns if c in table.columns
-        ]
+        group_columns = [c for c in config.imputation_group_columns if c in table.columns]
         if group_columns:
-            for _, idx in table.groupby(
-                group_columns, dropna=False, sort=False
-            ).groups.items():
+            for _, idx in table.groupby(group_columns, dropna=False, sort=False).groups.items():
                 block = table.loc[idx, feature_cols]
-                fill_values = (
-                    block.median(axis=0) if strategy == "median" else block.mean(axis=0)
-                )
+                fill_values = block.median(axis=0) if strategy == "median" else block.mean(axis=0)
                 table.loc[idx, feature_cols] = block.fillna(fill_values)
         fill_values = (
             table[feature_cols].median(axis=0)
@@ -1290,9 +1129,7 @@ def clean_impute_and_scale_aligned(
     n_missing_after = int(table[feature_cols].isna().sum().sum()) if feature_cols else 0
 
     if config.scaling_method != "none" and feature_cols:
-        scaler_cls = (
-            RobustScaler if config.scaling_method == "robust" else StandardScaler
-        )
+        scaler_cls = RobustScaler if config.scaling_method == "robust" else StandardScaler
         scaler = scaler_cls()
         table.loc[:, feature_cols] = scaler.fit_transform(table[feature_cols])
 
@@ -1314,9 +1151,7 @@ def clean_impute_and_scale_aligned(
         [
             {
                 "item": "shared_features_before_missingness_filter",
-                "value": int(len(aligned[next(iter(aligned))].columns))
-                if aligned
-                else 0,
+                "value": int(len(aligned[next(iter(aligned))].columns)) if aligned else 0,
             },
             {
                 "item": "features_dropped_for_missingness",
@@ -1345,9 +1180,7 @@ def clean_impute_and_scale_aligned(
     )
     summary = pd.concat([summary, zero_policy_report], ignore_index=True, sort=False)
     if logger is not None:
-        logger.info(
-            "CLIPn preprocessing summary: %s", summary.to_dict(orient="records")
-        )
+        logger.info("CLIPn preprocessing summary: %s", summary.to_dict(orient="records"))
     return cleaned, summary
 
 
@@ -1358,17 +1191,14 @@ def encode_labels_for_clipn(
 ) -> tuple[dict[str, np.ndarray], LabelEncoder, pd.DataFrame]:
     """Encode the configured label column globally across datasets.
 
-    Parameters
-    ----------
-    datasets : Mapping[str, pd.DataFrame]
-        Collection of dataset tables or dataset descriptors to process.
-    config : LatentAdapterConfig
-        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+    Args:
+        datasets: Collection of dataset tables or dataset descriptors to process.
+        config: Adapter configuration defining backend selection, feature alignment, preprocessing,
+            training, validation, holdout, device, and output settings.
 
-    Returns
-    -------
-    tuple[dict[str, np.ndarray], LabelEncoder, pd.DataFrame]
-        Tuple containing per-dataset encoded label arrays, the fitted label encoder, and an audit table combining profile-level labels with the global code mapping.
+    Returns:
+        Tuple containing per-dataset encoded label arrays, the fitted label encoder, and an audit
+        table combining profile-level labels with the global code mapping.
     """
     require_sklearn_stack(purpose="CLIPn label encoding")
     labels = []
@@ -1405,9 +1235,7 @@ def encode_labels_for_clipn(
     return (
         encoded,
         encoder,
-        pd.concat(
-            [pd.DataFrame.from_records(rows), mapping], ignore_index=True, sort=False
-        ),
+        pd.concat([pd.DataFrame.from_records(rows), mapping], ignore_index=True, sort=False),
     )
 
 
@@ -1418,16 +1246,12 @@ def make_metadata_table(
 ) -> pd.DataFrame:
     """Return row-level metadata aligned to the original dataset rows.
 
-    Parameters
-    ----------
-    datasets : Mapping[str, pd.DataFrame]
-        Collection of dataset tables or dataset descriptors to process.
-    config : LatentAdapterConfig
-        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+    Args:
+        datasets: Collection of dataset tables or dataset descriptors to process.
+        config: Adapter configuration defining backend selection, feature alignment, preprocessing,
+            training, validation, holdout, device, and output settings.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Data frame containing row-level metadata aligned to the original dataset rows.
     """
     requested = config.metadata_columns or [
@@ -1441,36 +1265,27 @@ def make_metadata_table(
     ]
     records = []
     for name, table in datasets.items():
-        meta = pd.DataFrame(
-            {"Dataset": name, "Sample": np.arange(table.shape[0], dtype=int)}
-        )
+        meta = pd.DataFrame({"Dataset": name, "Sample": np.arange(table.shape[0], dtype=int)})
         for column in requested:
             if column in table.columns and column not in meta.columns:
                 meta[column] = table[column].to_numpy()
         records.append(meta)
-    return (
-        pd.concat(records, ignore_index=True, sort=False) if records else pd.DataFrame()
-    )
+    return pd.concat(records, ignore_index=True, sort=False) if records else pd.DataFrame()
 
 
 def _resolve_backend_class(config: LatentAdapterConfig) -> type:
     """Find a CLIPn-compatible model class.
 
-    Parameters
-    ----------
-    config : LatentAdapterConfig
-        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+    Args:
+        config: Adapter configuration defining backend selection, feature alignment, preprocessing,
+            training, validation, holdout, device, and output settings.
 
-    Returns
-    -------
-    type
+    Returns:
         Object of type ``type`` representing the output of ``getattr``.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     module = importlib.import_module(name=config.backend_module)
     if config.model_class is not None:
@@ -1491,14 +1306,10 @@ def _resolve_backend_class(config: LatentAdapterConfig) -> type:
 def _safe_model_eval(model: object) -> None:
     """Put CLIPn wrapper or inner torch module in eval mode when possible.
 
-    Parameters
-    ----------
-    model : object
-        Fitted model or encoder used for prediction or transformation.
+    Args:
+        model: Fitted model or encoder used for prediction or transformation.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
     """
     for candidate in [model, getattr(model, "model", None)]:
@@ -1512,16 +1323,11 @@ def _safe_model_eval(model: object) -> None:
 def _normalise_latent(latent: np.ndarray, eps: float = 1e-12) -> np.ndarray:
     """Row-wise L2 normalise a latent matrix.
 
-    Parameters
-    ----------
-    latent : np.ndarray
-        Numeric latent representation with one row per input profile.
-    eps : float
-        Small positive constant used to prevent unstable numerical operations.
+    Args:
+        latent: Numeric latent representation with one row per input profile.
+        eps: Small positive constant used to prevent unstable numerical operations.
 
-    Returns
-    -------
-    np.ndarray
+    Returns:
         NumPy array containing the calculated values.
     """
     values = np.asarray(latent, dtype=float)
@@ -1540,24 +1346,16 @@ def _predict_clipn_model(
 ) -> dict[int, np.ndarray]:
     """Predict latent arrays, using row chunks for large matrices.
 
-    Parameters
-    ----------
-    model : object
-        Fitted model or encoder used for prediction or transformation.
-    data_dict : Mapping[int, np.ndarray]
-        Mapping of dataset names to numeric matrices supplied to the backend.
-    predict_method : str
-        Prediction method exposed by the selected external backend.
-    chunk_rows : int
-        Number of rows passed to the backend in each prediction chunk.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        model: Fitted model or encoder used for prediction or transformation.
+        data_dict: Mapping of dataset names to numeric matrices supplied to the backend.
+        predict_method: Prediction method exposed by the selected external backend.
+        chunk_rows: Number of rows passed to the backend in each prediction chunk.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    dict[int, np.ndarray]
-        Mapping from dataset index to the latent array predicted for that dataset, with chunk outputs concatenated in original row order.
+    Returns:
+        Mapping from dataset index to the latent array predicted for that dataset, with chunk
+        outputs concatenated in original row order.
     """
     method = getattr(model, predict_method)
     output: dict[int, list[np.ndarray]] = {key: [] for key in data_dict}
@@ -1586,38 +1384,26 @@ def _build_indexed_arrays(
 ) -> tuple[dict[int, np.ndarray], dict[int, np.ndarray], dict[int, str]]:
     """Build integer-keyed CLIPn input dictionaries.
 
-    Parameters
-    ----------
-    cleaned : Mapping[str, pd.DataFrame]
-        Mapping of dataset names to cleaned, feature-aligned profile matrices.
-    labels : Mapping[str, np.ndarray]
-        One-dimensional labels aligned to the input rows.
-    reference_names : Optional[Sequence[str]]
-        Names used to identify reference.
+    Args:
+        cleaned: Mapping of dataset names to cleaned, feature-aligned profile matrices.
+        labels: One-dimensional labels aligned to the input rows.
+        reference_names: Names used to identify reference.
 
-    Returns
-    -------
-    tuple[dict[int, np.ndarray], dict[int, np.ndarray], dict[int, str]]
+    Returns:
         Tuple containing, in order, the data dict, the label dict, and the mapping.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     names = list(cleaned.keys())
     if reference_names is not None:
         ref_set = set(reference_names)
         names = [name for name in names if name in ref_set]
         if not names:
-            raise ValueError(
-                "No configured reference_names were present in the datasets."
-            )
+            raise ValueError("No configured reference_names were present in the datasets.")
     mapping = {index: name for index, name in enumerate(names)}
-    data_dict = {
-        index: cleaned[name].to_numpy(dtype=float) for index, name in mapping.items()
-    }
+    data_dict = {index: cleaned[name].to_numpy(dtype=float) for index, name in mapping.items()}
     label_dict = {
         index: np.asarray(labels[name], dtype=int)[: data_dict[index].shape[0]]
         for index, name in mapping.items()
@@ -1634,54 +1420,38 @@ def _latent_to_table(
 ) -> pd.DataFrame:
     """Convert latent dict to a tidy table with metadata.
 
-    Parameters
-    ----------
-    latent_by_dataset : Mapping[int, np.ndarray]
-        Mapping of dataset names to predicted latent matrices.
-    dataset_mapping : Mapping[int, str]
-        Table mapping combined latent rows back to source datasets and samples.
-    metadata : pd.DataFrame
-        Metadata table aligned to the feature matrix rows.
-    config : LatentAdapterConfig
-        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+    Args:
+        latent_by_dataset: Mapping of dataset names to predicted latent matrices.
+        dataset_mapping: Table mapping combined latent rows back to source datasets and samples.
+        metadata: Metadata table aligned to the feature matrix rows.
+        config: Adapter configuration defining backend selection, feature alignment, preprocessing,
+            training, validation, holdout, device, and output settings.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Converted table containing latent dict to a tidy table with metadata.
     """
     frames = []
     for key, latent in latent_by_dataset.items():
         name = dataset_mapping[key]
-        latent_values = (
-            _normalise_latent(latent) if config.normalise_latent else np.asarray(latent)
-        )
+        latent_values = _normalise_latent(latent) if config.normalise_latent else np.asarray(latent)
         latent_cols = [f"latent_{idx + 1}" for idx in range(latent_values.shape[1])]
         frame = pd.DataFrame(latent_values, columns=latent_cols)
         frame.insert(0, "Dataset", name)
         frame.insert(1, "Sample", np.arange(frame.shape[0], dtype=int))
         frames.append(frame)
-    latent_table = (
-        pd.concat(frames, ignore_index=True, sort=False) if frames else pd.DataFrame()
-    )
+    latent_table = pd.concat(frames, ignore_index=True, sort=False) if frames else pd.DataFrame()
     if not latent_table.empty and not metadata.empty:
-        latent_table = latent_table.merge(
-            metadata, on=["Dataset", "Sample"], how="left"
-        )
+        latent_table = latent_table.merge(metadata, on=["Dataset", "Sample"], how="left")
     return latent_table
 
 
 def _loss_to_float_list(loss: object) -> list[float]:
     """Convert backend loss output to a list of floats when possible.
 
-    Parameters
-    ----------
-    loss : object
-        Loss history returned by the latent backend.
+    Args:
+        loss: Loss history returned by the latent backend.
 
-    Returns
-    -------
-    list[float]
+    Returns:
         List containing the generated values in deterministic order.
     """
     if isinstance(loss, (list, tuple, np.ndarray, pd.Series)):
@@ -1711,32 +1481,22 @@ def _fit_clipn_with_training_policy(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Fit the backend using fixed epochs or conservative loss-plateau stopping.
 
-            Most CLIPn backends expose only a ``fit(X, y, lr, epochs)`` hook and do not
-            provide a validation callback. CPATK therefore uses fixed epochs by default.
-            If early stopping is enabled, it trains the same model in short chunks and
-            stops when the reported training loss has not improved by ``min_delta`` for
-            ``patience`` reported loss rows. This is not a validation-loss guarantee;
-            the report states that clearly.
+    Most CLIPn backends expose only a ``fit(X, y, lr, epochs)`` hook and do not provide a
+    validation callback. CPATK therefore uses fixed epochs by default. If early stopping is
+    enabled, it trains the same model in short chunks and stops when the reported training loss has
+    not improved by ``min_delta`` for ``patience`` reported loss rows. This is not a
+    validation-loss guarantee; the report states that clearly.
 
-    Parameters
-    ----------
-    model : object
-        Fitted model or encoder used for prediction or transformation.
-    fit_method : str
-        Training method exposed by the selected external backend.
-    train_x : Mapping[int, np.ndarray]
-        Mapping of dataset names to training feature matrices.
-    train_y : Mapping[int, np.ndarray]
-        Mapping of dataset names to encoded training labels.
-    config : LatentAdapterConfig
-        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        model: Fitted model or encoder used for prediction or transformation.
+        fit_method: Training method exposed by the selected external backend.
+        train_x: Mapping of dataset names to training feature matrices.
+        train_y: Mapping of dataset names to encoded training labels.
+        config: Adapter configuration defining backend selection, feature alignment, preprocessing,
+            training, validation, holdout, device, and output settings.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame]
+    Returns:
         Tuple containing, in order, the loss table, and the training summary.
     """
     fit = getattr(model, fit_method)
@@ -1787,7 +1547,8 @@ def _fit_clipn_with_training_policy(
             if not loss_values:
                 if logger is not None:
                     logger.warning(
-                        "CLIPn backend returned no numeric loss values during fit call %d; continuing until max epochs.",
+                        "CLIPn backend returned no numeric loss values during fit call %d;"
+                        " continuing until max epochs.",
                         fit_call,
                     )
                 continue
@@ -1815,9 +1576,7 @@ def _fit_clipn_with_training_policy(
         if best_epoch is not None:
             summary["best_epoch"] = int(best_epoch)
             summary["best_loss"] = float(best_loss)
-    loss_table = pd.DataFrame.from_records(
-        records, columns=["epoch", "loss", "fit_call"]
-    )
+    loss_table = pd.DataFrame.from_records(records, columns=["epoch", "loss", "fit_call"])
     if not loss_table.empty and "loss" in loss_table.columns:
         losses = pd.to_numeric(loss_table["loss"], errors="coerce").dropna()
         summary["reported_loss_rows"] = int(loss_table.shape[0])
@@ -1837,17 +1596,15 @@ def _native_config_from_clipn_config(
 ) -> NativeContrastiveConfig:
     """Translate the shared adapter config into native contrastive config.
 
-    Parameters
-    ----------
-    config : LatentAdapterConfig
-        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
-    heldout_positive_values : Optional[Sequence[str]]
-        Labels reserved from model fitting and used for external validation.
+    Args:
+        config: Adapter configuration defining backend selection, feature alignment, preprocessing,
+            training, validation, holdout, device, and output settings.
+        heldout_positive_values: Labels reserved from model fitting and used for external
+            validation.
 
-    Returns
-    -------
-    NativeContrastiveConfig
-        Object of type ``NativeContrastiveConfig`` representing the output of ``NativeContrastiveConfig``.
+    Returns:
+        Object of type ``NativeContrastiveConfig`` representing the output of
+        ``NativeContrastiveConfig``.
     """
     return NativeContrastiveConfig(
         latent_dim=int(config.latent_dim),
@@ -1867,8 +1624,7 @@ def _native_config_from_clipn_config(
         eval_batches=int(config.native_eval_batches),
         steps_per_epoch=(
             None
-            if config.native_steps_per_epoch is None
-            or int(config.native_steps_per_epoch) <= 0
+            if config.native_steps_per_epoch is None or int(config.native_steps_per_epoch) <= 0
             else int(config.native_steps_per_epoch)
         ),
         random_state=int(config.random_state),
@@ -1877,21 +1633,13 @@ def _native_config_from_clipn_config(
         normalise_latent=bool(config.normalise_latent),
         encode_chunk_size=int(config.native_encode_chunk_size),
         n_threads=int(config.n_threads),
-        domain_column=(
-            str(config.native_domain_column) if config.native_domain_column else None
-        ),
-        cross_domain_positive_fraction=float(
-            config.native_cross_domain_positive_fraction
-        ),
+        domain_column=(str(config.native_domain_column) if config.native_domain_column else None),
+        cross_domain_positive_fraction=float(config.native_cross_domain_positive_fraction),
         feature_dropout_fraction=float(config.native_feature_dropout_fraction),
         gaussian_noise_std=float(config.native_gaussian_noise_std),
         domain_aware_validation=bool(config.native_domain_aware_validation),
-        heldout_positive_values=[
-            str(value) for value in (heldout_positive_values or [])
-        ],
-        ignored_positive_values=[
-            str(value) for value in config.native_ignore_positive_values
-        ],
+        heldout_positive_values=[str(value) for value in (heldout_positive_values or [])],
+        ignored_positive_values=[str(value) for value in config.native_ignore_positive_values],
     )
 
 
@@ -1904,22 +1652,16 @@ def fit_cpatk_contrastive_backend(
 ) -> tuple[pd.DataFrame, object, pd.DataFrame, pd.DataFrame, dict[str, pd.DataFrame]]:
     """Fit the CPATK-native contrastive backend and return adapter-shaped output.
 
-    Parameters
-    ----------
-    cleaned : Mapping[str, pd.DataFrame]
-        Mapping of dataset names to cleaned, feature-aligned profile matrices.
-    metadata : pd.DataFrame
-        Metadata table aligned to the feature matrix rows.
-    config : LatentAdapterConfig
-        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        cleaned: Mapping of dataset names to cleaned, feature-aligned profile matrices.
+        metadata: Metadata table aligned to the feature matrix rows.
+        config: Adapter configuration defining backend selection, feature alignment, preprocessing,
+            training, validation, holdout, device, and output settings.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, object, pd.DataFrame, pd.DataFrame, dict[str, pd.DataFrame]]
-        Tuple containing, in order, the latent-profile table, the fitted model, the training loss, the training summary, and the extra tables.
+    Returns:
+        Tuple containing, in order, the latent-profile table, the fitted model, the training loss,
+        the training summary, and the extra tables.
     """
     native_config = _native_config_from_clipn_config(config=config)
     result = fit_native_contrastive_backend(
@@ -1929,12 +1671,10 @@ def fit_cpatk_contrastive_backend(
         logger=logger,
     )
     extra_tables = {
-        "contrastive_learning_positive_label_report": (result.positive_label_report),
+        "contrastive_learning_positive_label_report": result.positive_label_report,
         "contrastive_learning_split_report": result.split_report,
         "contrastive_learning_split_membership": result.split_membership,
-        "contrastive_learning_validation_to_train_summary": (
-            result.validation_to_train_summary
-        ),
+        "contrastive_learning_validation_to_train_summary": result.validation_to_train_summary,
         "contrastive_learning_validation_to_train_neighbours": (
             result.validation_to_train_neighbours
         ),
@@ -1959,29 +1699,20 @@ def fit_clipn_backend(
 ) -> tuple[pd.DataFrame, object, pd.DataFrame, pd.DataFrame]:
     """Fit/project a compatible CLIPn backend and return latent table.
 
-    Parameters
-    ----------
-    cleaned : Mapping[str, pd.DataFrame]
-        Mapping of dataset names to cleaned, feature-aligned profile matrices.
-    labels : Mapping[str, np.ndarray]
-        One-dimensional labels aligned to the input rows.
-    metadata : pd.DataFrame
-        Metadata table aligned to the feature matrix rows.
-    config : LatentAdapterConfig
-        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        cleaned: Mapping of dataset names to cleaned, feature-aligned profile matrices.
+        labels: One-dimensional labels aligned to the input rows.
+        metadata: Metadata table aligned to the feature matrix rows.
+        config: Adapter configuration defining backend selection, feature alignment, preprocessing,
+            training, validation, holdout, device, and output settings.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, object, pd.DataFrame, pd.DataFrame]
-        Tuple containing, in order, the latent-profile table, the fitted model, the loss table, and the training summary.
+    Returns:
+        Tuple containing, in order, the latent-profile table, the fitted model, the loss table, and
+        the training summary.
     """
     model_class = _resolve_backend_class(config=config)
-    reference_names = (
-        config.reference_names if config.mode == "reference_only" else None
-    )
+    reference_names = config.reference_names if config.mode == "reference_only" else None
     train_x, train_y, train_mapping = _build_indexed_arrays(
         cleaned=cleaned,
         labels=labels,
@@ -2008,9 +1739,7 @@ def fit_clipn_backend(
                     model.model.encoders[new_key] = model.model.encoders[reference_key]
         except Exception as exc:
             if logger is not None:
-                logger.warning(
-                    "Could not extend CLIPn encoders for projection: %s", exc
-                )
+                logger.warning("Could not extend CLIPn encoders for projection: %s", exc)
     latent = _predict_clipn_model(
         model=model,
         data_dict=all_x,
@@ -2034,19 +1763,15 @@ def fit_pca_fallback(
 ) -> tuple[pd.DataFrame, PCA, pd.DataFrame]:
     """Fit a PCA fallback to produce backend-neutral diagnostic output.
 
-    Parameters
-    ----------
-    cleaned : Mapping[str, pd.DataFrame]
-        Mapping of dataset names to cleaned, feature-aligned profile matrices.
-    metadata : pd.DataFrame
-        Metadata table aligned to the feature matrix rows.
-    config : LatentAdapterConfig
-        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+    Args:
+        cleaned: Mapping of dataset names to cleaned, feature-aligned profile matrices.
+        metadata: Metadata table aligned to the feature matrix rows.
+        config: Adapter configuration defining backend selection, feature alignment, preprocessing,
+            training, validation, holdout, device, and output settings.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, PCA, pd.DataFrame]
-        Tuple containing, in order, the latent feature matrix, the fitted model, and the PCA explained-variance table.
+    Returns:
+        Tuple containing, in order, the latent feature matrix, the fitted model, and the PCA
+        explained-variance table.
     """
     names = list(cleaned.keys())
     matrix = pd.concat([cleaned[name] for name in names], ignore_index=True, sort=False)
@@ -2086,26 +1811,19 @@ def calculate_latent_diagnostics(
 ) -> dict[str, pd.DataFrame]:
     """Calculate backend-neutral latent-space diagnostics.
 
-    Parameters
-    ----------
-    latent_table : pd.DataFrame
-        Table containing latent coordinates and aligned profile metadata.
-    config : LatentAdapterConfig
-        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+    Args:
+        latent_table: Table containing latent coordinates and aligned profile metadata.
+        config: Adapter configuration defining backend selection, feature alignment, preprocessing,
+            training, validation, holdout, device, and output settings.
 
-    Returns
-    -------
-    dict[str, pd.DataFrame]
-        Mapping of named outputs with keys including ``latent_variance``, ``nearest_neighbours``, ``latent_diagnostic_summary``.
+    Returns:
+        Mapping of named outputs with keys including ``latent_variance``, ``nearest_neighbours``,
+        ``latent_diagnostic_summary``.
     """
-    latent_cols = [
-        column for column in latent_table.columns if str(column).startswith("latent_")
-    ]
+    latent_cols = [column for column in latent_table.columns if str(column).startswith("latent_")]
     if not latent_cols or latent_table.shape[0] < 2:
         return {
-            "latent_diagnostic_status": pd.DataFrame(
-                [{"message": "Insufficient latent data."}]
-            )
+            "latent_diagnostic_status": pd.DataFrame([{"message": "Insufficient latent data."}])
         }
     X = latent_table[latent_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
     variance = X.var(axis=0, ddof=1).reset_index()
@@ -2123,9 +1841,7 @@ def calculate_latent_diagnostics(
     distances, indices = nn.kneighbors(X, return_distance=True)
     rows = []
     id_col = config.id_column if config.id_column in latent_table.columns else None
-    label_col = (
-        config.label_column if config.label_column in latent_table.columns else None
-    )
+    label_col = config.label_column if config.label_column in latent_table.columns else None
     for i in range(X.shape[0]):
         rank = 0
         for j, distance in zip(indices[i], distances[i]):
@@ -2147,9 +1863,7 @@ def calculate_latent_diagnostics(
             if label_col:
                 row["Query_label"] = latent_table.iloc[i].get(label_col)
                 row["Neighbour_label"] = latent_table.iloc[j].get(label_col)
-                row["same_label"] = bool(
-                    str(row["Query_label"]) == str(row["Neighbour_label"])
-                )
+                row["same_label"] = bool(str(row["Query_label"]) == str(row["Neighbour_label"]))
             rows.append(row)
             if rank >= k:
                 break
@@ -2204,11 +1918,7 @@ def calculate_latent_diagnostics(
         ignored_values = normalise_positive_value_set(
             values=getattr(config, "native_ignore_positive_values", [])
         )
-        if (
-            ignored_values
-            and "Query_id" in top1.columns
-            and "Neighbour_id" in top1.columns
-        ):
+        if ignored_values and "Query_id" in top1.columns and "Neighbour_id" in top1.columns:
             query_not_ignored = ~top1["Query_id"].map(
                 lambda value: normalise_positive_value(value=value) in ignored_values
             )
@@ -2219,9 +1929,7 @@ def calculate_latent_diagnostics(
             if bool(real_mask.any()):
                 non_ignored_observed = float(top1.loc[real_mask, "same_id"].mean())
                 non_ignored_ids = top1.loc[real_mask, "Query_id"].astype(str).to_numpy()
-                non_ignored_expected = expected_random_same_label_rate(
-                    labels=non_ignored_ids
-                )
+                non_ignored_expected = expected_random_same_label_rate(labels=non_ignored_ids)
                 non_ignored_fold, non_ignored_adjusted = chance_corrected_rate(
                     observed=non_ignored_observed,
                     expected=non_ignored_expected,
@@ -2256,9 +1964,7 @@ def calculate_latent_diagnostics(
         metrics.append(
             {
                 "metric": "nearest_neighbour_same_label_rate",
-                "value": float(
-                    neighbours.loc[neighbours["rank"] == 1, "same_label"].mean()
-                ),
+                "value": float(neighbours.loc[neighbours["rank"] == 1, "same_label"].mean()),
             }
         )
     if "Dataset" in latent_table.columns and latent_table["Dataset"].nunique() > 1:
@@ -2266,9 +1972,7 @@ def calculate_latent_diagnostics(
         same_dataset = top1_dataset["Query_Dataset"].astype(str) == top1_dataset[
             "Neighbour_Dataset"
         ].astype(str)
-        dataset_values = (
-            latent_table["Dataset"].fillna("missing").astype(str).to_numpy()
-        )
+        dataset_values = latent_table["Dataset"].fillna("missing").astype(str).to_numpy()
         expected_same_dataset = expected_random_same_label_rate(labels=dataset_values)
         dataset_fold, dataset_adjusted = chance_corrected_rate(
             observed=float(same_dataset.mean()),
@@ -2315,10 +2019,7 @@ def calculate_latent_diagnostics(
                 n_candidates = int(candidate_mask.sum())
                 if n_candidates > 0:
                     expected_values.append(
-                        float(
-                            (id_series.loc[candidate_mask] == query_id).sum()
-                            / n_candidates
-                        )
+                        float((id_series.loc[candidate_mask] == query_id).sum() / n_candidates)
                     )
             cross_dataset_expected = (
                 float(np.mean(expected_values)) if expected_values else float("nan")
@@ -2362,9 +2063,7 @@ def calculate_latent_diagnostics(
                 try:
                     require_sklearn_stack(purpose="latent diagnostics")
                     score = silhouette_score(X, labels, metric=config.distance_metric)
-                    metrics.append(
-                        {"metric": f"silhouette_{col}", "value": float(score)}
-                    )
+                    metrics.append({"metric": f"silhouette_{col}", "value": float(score)})
                 except Exception:
                     pass
     summary = pd.DataFrame.from_records(metrics)
@@ -2383,22 +2082,17 @@ def diagnose_latent_space_quality(
 ) -> pd.DataFrame:
     """Create interpretation warnings for latent-space diagnostics.
 
-            These warnings are deliberately conservative.  They are not used to fail
-            a run; they tell users when the latent embedding should be treated as a
-            technical visualisation rather than strong biological evidence.
+    These warnings are deliberately conservative. They are not used to fail a run; they tell users
+    when the latent embedding should be treated as a technical visualisation rather than strong
+    biological evidence.
 
-    Parameters
-    ----------
-    diagnostic_summary : pd.DataFrame
-        Table containing latent-space quality and leakage diagnostics.
-    config : LatentAdapterConfig
-        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
-    backend_module : str
-        Importable Python module implementing the selected latent backend.
+    Args:
+        diagnostic_summary: Table containing latent-space quality and leakage diagnostics.
+        config: Adapter configuration defining backend selection, feature alignment, preprocessing,
+            training, validation, holdout, device, and output settings.
+        backend_module: Importable Python module implementing the selected latent backend.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Data frame containing interpretation warnings for latent-space diagnostics.
     """
     if diagnostic_summary is None or diagnostic_summary.empty:
@@ -2433,8 +2127,8 @@ def diagnose_latent_space_quality(
                 "severity": "warning",
                 "diagnostic": "low_same_id_retrieval",
                 "message": (
-                    "Nearest-neighbour retrieval of the same compound/id is low. "
-                    "Use the latent embedding cautiously and prioritise classical CPATK diagnostics."
+                    "Nearest-neighbour retrieval of the same compound/id is low. Use the latent"
+                    " embedding cautiously and prioritise classical CPATK diagnostics."
                 ),
             }
         )
@@ -2495,8 +2189,9 @@ def diagnose_latent_space_quality(
                 "severity": "warning",
                 "diagnostic": "dataset_structure_exceeds_label_structure",
                 "message": (
-                    "Dataset/source separation is stronger than the configured biological label separation. "
-                    "Do not treat the latent space as primarily biological without supporting diagnostics."
+                    "Dataset/source separation is stronger than the configured biological label"
+                    " separation. Do not treat the latent space as primarily biological without"
+                    " supporting diagnostics."
                 ),
             }
         )
@@ -2506,32 +2201,27 @@ def diagnose_latent_space_quality(
                 "backend_module": backend_module,
                 "severity": "info",
                 "diagnostic": "latent_diagnostics_no_major_warning",
-                "message": "No major latent-space warning was triggered by the current simple diagnostic rules.",
+                "message": (
+                    "No major latent-space warning was triggered by the current simple diagnostic"
+                    " rules."
+                ),
             }
         )
     return pd.DataFrame.from_records(records)
 
 
-def diagnose_feature_alignment_quality(
-    *, feature_summary: pd.DataFrame
-) -> pd.DataFrame:
+def diagnose_feature_alignment_quality(*, feature_summary: pd.DataFrame) -> pd.DataFrame:
     """Warn when shared-feature alignment suggests missing compartments/blocks.
 
-            The native contrastive backend can be useful under ordinary batch effects,
-            but the v0.2.31 synthetic validation showed that source-linked missing
-            compartments are a serious failure mode. This diagnostic flags cases where
-            the shared feature intersection is a small fraction of the feature union or
-            where one dataset contributes many fewer candidate features than another.
+    This diagnostic flags cases where the shared feature intersection is a small fraction of the
+    feature union or where one dataset contributes many fewer candidate features than another.
 
-    Parameters
-    ----------
-    feature_summary : pd.DataFrame
-        Table summarising feature presence and alignment across datasets.
+    Args:
+        feature_summary: Table summarising feature presence and alignment across datasets.
 
-    Returns
-    -------
-    pd.DataFrame
-        Diagnostic table describing shared-feature retention, source-specific feature loss, and warnings consistent with missing compartments or feature blocks.
+    Returns:
+        Diagnostic table describing shared-feature retention, source-specific feature loss, and
+        warnings consistent with missing compartments or feature blocks.
     """
     if feature_summary is None or feature_summary.empty:
         return pd.DataFrame.from_records(
@@ -2553,9 +2243,7 @@ def diagnose_feature_alignment_quality(
     ):
         union_estimates = frame["n_candidate_features"] + frame["n_missing_from_union"]
         union_size = (
-            float(np.nanmax(union_estimates))
-            if not union_estimates.empty
-            else float("nan")
+            float(np.nanmax(union_estimates)) if not union_estimates.empty else float("nan")
         )
         shared_size = (
             float(np.nanmax(frame["n_shared_features"]))
@@ -2563,14 +2251,10 @@ def diagnose_feature_alignment_quality(
             else float("nan")
         )
         retained_fraction = (
-            shared_size / union_size
-            if np.isfinite(union_size) and union_size > 0
-            else float("nan")
+            shared_size / union_size if np.isfinite(union_size) and union_size > 0 else float("nan")
         )
         max_missing_fraction = float(
-            np.nanmax(
-                frame["n_missing_from_union"] / union_estimates.replace(0, np.nan)
-            )
+            np.nanmax(frame["n_missing_from_union"] / union_estimates.replace(0, np.nan))
         )
         if np.isfinite(retained_fraction) and retained_fraction < 0.70:
             records.append(
@@ -2579,8 +2263,9 @@ def diagnose_feature_alignment_quality(
                     "diagnostic": "low_shared_feature_fraction",
                     "value": retained_fraction,
                     "message": (
-                        "The shared feature intersection is less than 70% of the apparent feature union. "
-                        "This can indicate missing compartments or source-specific feature blocks, which are a known risk for latent contrastive learning."
+                        "The shared feature intersection is less than 70% of the apparent feature"
+                        " union. This can indicate missing compartments or source-specific feature"
+                        " blocks, which are a known risk for latent contrastive learning."
                     ),
                 }
             )
@@ -2591,8 +2276,9 @@ def diagnose_feature_alignment_quality(
                     "diagnostic": "source_linked_missing_feature_blocks",
                     "value": max_missing_fraction,
                     "message": (
-                        "At least one dataset is missing more than 20% of the apparent feature union. "
-                        "Check whether compartments/features are source-linked before interpreting the latent space."
+                        "At least one dataset is missing more than 20% of the apparent feature"
+                        " union. Check whether compartments/features are source-linked before"
+                        " interpreting the latent space."
                     ),
                 }
             )
@@ -2610,14 +2296,11 @@ def diagnose_feature_alignment_quality(
 def make_latent_backend_policy_table(*, config: LatentAdapterConfig) -> pd.DataFrame:
     """Return a one-row table explaining the latent backend selection policy.
 
-    Parameters
-    ----------
-    config : LatentAdapterConfig
-        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
+    Args:
+        config: Adapter configuration defining backend selection, feature alignment, preprocessing,
+            training, validation, holdout, device, and output settings.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Data frame containing a one-row table explaining the latent backend selection policy.
     """
     backend = str(config.backend_module)
@@ -2648,36 +2331,24 @@ def write_latent_plots(
 ) -> list[Path]:
     """Write PCA/UMAP-like plots from latent dimensions.
 
-    Parameters
-    ----------
-    latent_table : pd.DataFrame
-        Table containing latent coordinates and aligned profile metadata.
-    output_dir : Path
-        Directory where generated tables, plots, logs, and audit files are
-        written.
-    config : LatentAdapterConfig
-        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        latent_table: Table containing latent coordinates and aligned profile metadata.
+        output_dir: Directory where generated tables, plots, logs, and audit files are written.
+        config: Adapter configuration defining backend selection, feature alignment, preprocessing,
+            training, validation, holdout, device, and output settings.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    list[Path]
+    Returns:
         List containing the generated values in deterministic order.
     """
-    latent_cols = [
-        column for column in latent_table.columns if str(column).startswith("latent_")
-    ]
+    latent_cols = [column for column in latent_table.columns if str(column).startswith("latent_")]
     if len(latent_cols) < 2:
         return []
     plot_dir = output_dir / "plots"
     plot_dir.mkdir(parents=True, exist_ok=True)
     namespace = latent_backend_namespace(backend_module=config.backend_module)
     display_name = (
-        "CPATK contrastive learning"
-        if namespace == "contrastive_learning"
-        else "External CLIPn"
+        "CPATK contrastive learning" if namespace == "contrastive_learning" else "External CLIPn"
     )
     X = latent_table[latent_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
     metadata = latent_table.drop(columns=latent_cols, errors="ignore")
@@ -2693,9 +2364,9 @@ def write_latent_plots(
                 metadata=metadata,
                 x_column="x",
                 y_column="y",
-                colour_column=config.label_column
-                if config.label_column in metadata.columns
-                else "Dataset",
+                colour_column=(
+                    config.label_column if config.label_column in metadata.columns else "Dataset"
+                ),
                 output_path_base=plot_dir / f"{namespace}_latent_pca",
                 title=f"{display_name} latent PCA",
                 logger=logger,
@@ -2716,9 +2387,7 @@ def write_latent_plots(
     # compilation.  For very small smoke-test-sized data, a second PCA embedding
     # is more useful and avoids slow optional dependency startup.
     if X.shape[0] >= 10:
-        embedding = run_umap_or_pca(
-            features=X, logger=logger, random_state=config.random_state
-        )
+        embedding = run_umap_or_pca(features=X, logger=logger, random_state=config.random_state)
         embedding_label = f"{display_name} latent UMAP/PCA"
     else:
         embedding, _ = run_pca(
@@ -2734,9 +2403,9 @@ def write_latent_plots(
             metadata=metadata,
             x_column=x_col,
             y_column=y_col,
-            colour_column=config.label_column
-            if config.label_column in metadata.columns
-            else "Dataset",
+            colour_column=(
+                config.label_column if config.label_column in metadata.columns else "Dataset"
+            ),
             output_path_base=plot_dir / f"{namespace}_latent_umap_or_pca",
             title=embedding_label,
             logger=logger,
@@ -2750,9 +2419,9 @@ def write_latent_plots(
             metadata=metadata,
             x_column=x_col,
             y_column=y_col,
-            colour_column=config.label_column
-            if config.label_column in metadata.columns
-            else "Dataset",
+            colour_column=(
+                config.label_column if config.label_column in metadata.columns else "Dataset"
+            ),
             output_path=plot_dir / f"{namespace}_latent_interactive.html",
             title=f"Interactive {display_name} latent embedding",
             logger=logger,
@@ -2765,21 +2434,14 @@ def write_latent_plots(
     return [path for path in written if path.exists()]
 
 
-def diagnose_training_curve(
-    *, loss_table: pd.DataFrame, backend_module: str
-) -> pd.DataFrame:
+def diagnose_training_curve(*, loss_table: pd.DataFrame, backend_module: str) -> pd.DataFrame:
     """Return warning rows for suspicious latent-backend training curves.
 
-    Parameters
-    ----------
-    loss_table : pd.DataFrame
-        Training-loss history with one row per recorded optimisation interval.
-    backend_module : str
-        Importable Python module implementing the selected latent backend.
+    Args:
+        loss_table: Training-loss history with one row per recorded optimisation interval.
+        backend_module: Importable Python module implementing the selected latent backend.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Data frame containing warning rows for suspicious latent-backend training curves.
     """
     if loss_table is None or loss_table.empty:
@@ -2794,9 +2456,7 @@ def diagnose_training_curve(
             ]
         )
     loss_columns = [
-        column
-        for column in ["loss", "train_loss", "monitor_loss"]
-        if column in loss_table.columns
+        column for column in ["loss", "train_loss", "monitor_loss"] if column in loss_table.columns
     ]
     if not loss_columns:
         return pd.DataFrame.from_records(
@@ -2805,7 +2465,10 @@ def diagnose_training_curve(
                     "backend_module": backend_module,
                     "severity": "info",
                     "diagnostic": "no_standard_loss_column",
-                    "message": "Training table was written, but no standard loss column was available for diagnostics.",
+                    "message": (
+                        "Training table was written, but no standard loss column was available for"
+                        " diagnostics."
+                    ),
                 }
             ]
         )
@@ -2823,8 +2486,9 @@ def diagnose_training_curve(
                     "severity": "warning",
                     "diagnostic": f"{column}_all_zero",
                     "message": (
-                        f"The reported {column} curve is zero from the first recorded epoch. "
-                        "Treat this as a suspicious backend diagnostic rather than evidence of a well-trained latent model."
+                        f"The reported {column} curve is zero from the first recorded epoch. Treat"
+                        " this as a suspicious backend diagnostic rather than evidence of a"
+                        " well-trained latent model."
                     ),
                 }
             )
@@ -2835,30 +2499,23 @@ def diagnose_training_curve(
                     "severity": "warning",
                     "diagnostic": f"{column}_starts_at_zero",
                     "message": (
-                        f"The reported {column} starts at zero. Check whether the backend is reporting a meaningful loss."
+                        f"The reported {column} starts at zero. Check whether the backend is"
+                        " reporting a meaningful loss."
                     ),
                 }
             )
     return pd.DataFrame.from_records(records)
 
 
-def _first_present_column(
-    *, table: pd.DataFrame, candidates: Sequence[str]
-) -> Optional[str]:
+def _first_present_column(*, table: pd.DataFrame, candidates: Sequence[str]) -> Optional[str]:
     """Return the first candidate column present in a table.
 
-    Parameters
-    ----------
-    table : pd.DataFrame
-        Input table used by the operation.
-    candidates : Sequence[str]
-        Ordered candidate values examined by the function.
+    Args:
+        table: Input table used by the operation.
+        candidates: Ordered candidate values examined by the function.
 
-    Returns
-    -------
-    Optional[str]
-        Resolved result, or None when no valid result is available under the
-        documented conditions.
+    Returns:
+        Resolved result, or None when no valid result is available under the documented conditions.
     """
     for column in candidates:
         if column in table.columns:
@@ -2869,14 +2526,10 @@ def _first_present_column(
 def _safe_boolean_rate(values: pd.Series) -> float:
     """Return the mean of a boolean series, or NaN when unavailable.
 
-    Parameters
-    ----------
-    values : pd.Series
-        Input values to transform, compare, or encode.
+    Args:
+        values: Input values to transform, compare, or encode.
 
-    Returns
-    -------
-    float
+    Returns:
         Floating-point value representing the output of ``mean``.
     """
     if values is None or values.empty:
@@ -2896,37 +2549,25 @@ def calculate_compound_holdout_embedding_metrics(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Evaluate a latent table from a whole-compound holdout fit.
 
-            Whole-compound holdout asks a stricter question than ordinary row-level
-            validation. The held-out compounds are excluded from supervised training,
-            then encoded by the trained model. Because those compound labels are absent
-            from the training set, same-compound retrieval against the training set is
-            impossible. Instead this function reports whether held-out replicates still
-            cohere with one another, and whether held-out profiles retrieve similar
-            labels/classes from the training set when such labels are available.
+    Whole-compound holdout asks a stricter question than ordinary row-level validation. The
+    held-out compounds are excluded from supervised training, then encoded by the trained model.
+    Because those compound labels are absent from the training set, same-compound retrieval against
+    the training set is impossible. Instead this function reports whether held-out replicates still
+    cohere with one another, and whether held-out profiles retrieve similar labels/classes from the
+    training set when such labels are available.
 
-    Parameters
-    ----------
-    latent_table : pd.DataFrame
-        Table containing latent coordinates and aligned profile metadata.
-    holdout_values : Sequence[str]
-        Values used to define or configure holdout.
-    holdout_column : str
-        Name of the column containing holdout.
-    label_column : str
-        Column containing the class or biological labels used by the
-        analysis.
-    distance_metric : str
-        Metric used to quantify distance.
-    threads : int
-        Number of CPU threads made available to supported numerical
-        operations.
-    repeat_index : int
-        Zero-based or one-based identifier of the validation repeat.
+    Args:
+        latent_table: Table containing latent coordinates and aligned profile metadata.
+        holdout_values: Values used to define or configure holdout.
+        holdout_column: Name of the column containing holdout.
+        label_column: Column containing the class or biological labels used by the analysis.
+        distance_metric: Metric used to quantify distance.
+        threads: Number of CPU threads made available to supported numerical operations.
+        repeat_index: Zero-based or one-based identifier of the validation repeat.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame]
-        Tuple containing, in order, the data frame built from the record table, and the nearest-neighbour table.
+    Returns:
+        Tuple containing, in order, the data frame built from the record table, and the
+        nearest-neighbour table.
     """
     require_sklearn_stack(purpose="compound-holdout latent validation")
     latent_columns = [
@@ -2975,11 +2616,7 @@ def calculate_compound_holdout_embedding_metrics(
         ],
     )
     label_column = label_column if label_column in latent_table.columns else ""
-    X = (
-        latent_table.loc[:, latent_columns]
-        .apply(pd.to_numeric, errors="coerce")
-        .fillna(0.0)
-    )
+    X = latent_table.loc[:, latent_columns].apply(pd.to_numeric, errors="coerce").fillna(0.0)
     records = [
         {
             "repeat": int(repeat_index),
@@ -3018,40 +2655,26 @@ def calculate_compound_holdout_embedding_metrics(
                 "query_index": int(query_index),
                 "neighbour_index": neighbour_index,
                 "distance": float(distances[query_pos, 1]),
-                "Query_holdout_group": latent_table.iloc[query_index].get(
-                    holdout_column
-                ),
-                "Neighbour_holdout_group": latent_table.iloc[neighbour_index].get(
-                    holdout_column
-                ),
+                "Query_holdout_group": latent_table.iloc[query_index].get(holdout_column),
+                "Neighbour_holdout_group": latent_table.iloc[neighbour_index].get(holdout_column),
             }
             row["same_holdout_group"] = bool(
                 str(row["Query_holdout_group"]) == str(row["Neighbour_holdout_group"])
             )
             if label_column:
                 row["Query_label"] = latent_table.iloc[query_index].get(label_column)
-                row["Neighbour_label"] = latent_table.iloc[neighbour_index].get(
-                    label_column
-                )
-                row["same_label"] = bool(
-                    str(row["Query_label"]) == str(row["Neighbour_label"])
-                )
+                row["Neighbour_label"] = latent_table.iloc[neighbour_index].get(label_column)
+                row["same_label"] = bool(str(row["Query_label"]) == str(row["Neighbour_label"]))
             if "Dataset" in latent_table.columns:
                 row["Query_Dataset"] = latent_table.iloc[query_index].get("Dataset")
-                row["Neighbour_Dataset"] = latent_table.iloc[neighbour_index].get(
-                    "Dataset"
-                )
+                row["Neighbour_Dataset"] = latent_table.iloc[neighbour_index].get("Dataset")
                 row["same_dataset"] = bool(
                     str(row["Query_Dataset"]) == str(row["Neighbour_Dataset"])
                 )
             if batch_column:
                 row["Query_batch"] = latent_table.iloc[query_index].get(batch_column)
-                row["Neighbour_batch"] = latent_table.iloc[neighbour_index].get(
-                    batch_column
-                )
-                row["same_batch"] = bool(
-                    str(row["Query_batch"]) == str(row["Neighbour_batch"])
-                )
+                row["Neighbour_batch"] = latent_table.iloc[neighbour_index].get(batch_column)
+                row["same_batch"] = bool(str(row["Query_batch"]) == str(row["Neighbour_batch"]))
             rows.append(row)
         internal = pd.DataFrame.from_records(rows)
         neighbour_rows.append(internal)
@@ -3090,9 +2713,7 @@ def calculate_compound_holdout_embedding_metrics(
                 {
                     "repeat": int(repeat_index),
                     "metric": "heldout_internal_top1_same_label_rate",
-                    "value": _safe_boolean_rate(
-                        internal.get("same_label", pd.Series(dtype=bool))
-                    ),
+                    "value": _safe_boolean_rate(internal.get("same_label", pd.Series(dtype=bool))),
                 },
                 {
                     "repeat": int(repeat_index),
@@ -3104,9 +2725,7 @@ def calculate_compound_holdout_embedding_metrics(
                 {
                     "repeat": int(repeat_index),
                     "metric": "heldout_internal_top1_same_batch_rate",
-                    "value": _safe_boolean_rate(
-                        internal.get("same_batch", pd.Series(dtype=bool))
-                    ),
+                    "value": _safe_boolean_rate(internal.get("same_batch", pd.Series(dtype=bool))),
                 },
             ]
         )
@@ -3116,7 +2735,10 @@ def calculate_compound_holdout_embedding_metrics(
                 "repeat": int(repeat_index),
                 "metric": "heldout_internal_status",
                 "value": np.nan,
-                "message": "Fewer than three held-out rows were available for internal nearest-neighbour validation.",
+                "message": (
+                    "Fewer than three held-out rows were available for internal nearest-neighbour"
+                    " validation."
+                ),
             }
         )
     if int(holdout_mask.sum()) >= 1 and int(train_mask.sum()) >= 2:
@@ -3140,44 +2762,28 @@ def calculate_compound_holdout_embedding_metrics(
                 "query_index": int(query_index),
                 "neighbour_index": neighbour_index,
                 "distance": float(distances[query_pos, 0]),
-                "Query_holdout_group": latent_table.iloc[query_index].get(
-                    holdout_column
-                ),
-                "Neighbour_holdout_group": latent_table.iloc[neighbour_index].get(
-                    holdout_column
-                ),
+                "Query_holdout_group": latent_table.iloc[query_index].get(holdout_column),
+                "Neighbour_holdout_group": latent_table.iloc[neighbour_index].get(holdout_column),
                 "same_holdout_group": False,
             }
             if label_column:
                 row["Query_label"] = latent_table.iloc[query_index].get(label_column)
-                row["Neighbour_label"] = latent_table.iloc[neighbour_index].get(
-                    label_column
-                )
-                row["same_label"] = bool(
-                    str(row["Query_label"]) == str(row["Neighbour_label"])
-                )
+                row["Neighbour_label"] = latent_table.iloc[neighbour_index].get(label_column)
+                row["same_label"] = bool(str(row["Query_label"]) == str(row["Neighbour_label"]))
             if "Dataset" in latent_table.columns:
                 row["Query_Dataset"] = latent_table.iloc[query_index].get("Dataset")
-                row["Neighbour_Dataset"] = latent_table.iloc[neighbour_index].get(
-                    "Dataset"
-                )
+                row["Neighbour_Dataset"] = latent_table.iloc[neighbour_index].get("Dataset")
                 row["same_dataset"] = bool(
                     str(row["Query_Dataset"]) == str(row["Neighbour_Dataset"])
                 )
             if batch_column:
                 row["Query_batch"] = latent_table.iloc[query_index].get(batch_column)
-                row["Neighbour_batch"] = latent_table.iloc[neighbour_index].get(
-                    batch_column
-                )
-                row["same_batch"] = bool(
-                    str(row["Query_batch"]) == str(row["Neighbour_batch"])
-                )
+                row["Neighbour_batch"] = latent_table.iloc[neighbour_index].get(batch_column)
+                row["same_batch"] = bool(str(row["Query_batch"]) == str(row["Neighbour_batch"]))
             rows.append(row)
         to_train = pd.DataFrame.from_records(rows)
         neighbour_rows.append(to_train)
-        to_train_same_label = _safe_boolean_rate(
-            to_train.get("same_label", pd.Series(dtype=bool))
-        )
+        to_train_same_label = _safe_boolean_rate(to_train.get("same_label", pd.Series(dtype=bool)))
         to_train_expected_label = float("nan")
         to_train_label_fold = float("nan")
         to_train_label_adjusted = float("nan")
@@ -3187,16 +2793,13 @@ def calculate_compound_holdout_embedding_metrics(
             )
             candidate_counts = candidate_labels.value_counts()
             query_labels = (
-                latent_table.loc[holdout_mask, label_column]
-                .fillna("missing")
-                .astype(str)
+                latent_table.loc[holdout_mask, label_column].fillna("missing").astype(str)
             )
             if not query_labels.empty and not candidate_labels.empty:
                 to_train_expected_label = float(
                     np.mean(
                         [
-                            candidate_counts.get(value, 0)
-                            / max(1, candidate_labels.shape[0])
+                            candidate_counts.get(value, 0) / max(1, candidate_labels.shape[0])
                             for value in query_labels
                         ]
                     )
@@ -3237,16 +2840,16 @@ def calculate_compound_holdout_embedding_metrics(
                 {
                     "repeat": int(repeat_index),
                     "metric": "heldout_to_train_top1_same_batch_rate",
-                    "value": _safe_boolean_rate(
-                        to_train.get("same_batch", pd.Series(dtype=bool))
-                    ),
+                    "value": _safe_boolean_rate(to_train.get("same_batch", pd.Series(dtype=bool))),
                 },
                 {
                     "repeat": int(repeat_index),
                     "metric": "heldout_to_train_mean_distance",
-                    "value": float(to_train["distance"].mean())
-                    if "distance" in to_train.columns
-                    else np.nan,
+                    "value": (
+                        float(to_train["distance"].mean())
+                        if "distance" in to_train.columns
+                        else np.nan
+                    ),
                 },
             ]
         )
@@ -3269,32 +2872,21 @@ def select_unique_holdout_groups(
 ) -> list[str]:
     """Select a reproducible holdout set that differs across repeats when possible.
 
-    Parameters
-    ----------
-    eligible_groups : Sequence[str]
-        Group labels that satisfy all holdout eligibility criteria.
-    n_holdout : int
-        Number of holdout used by the operation.
-    repeat_index : int
-        Zero-based or one-based identifier of the validation repeat.
-    base_seed : int
-        Base random seed from which deterministic repeat-specific seeds are derived.
-    previous_selections : Optional[set[tuple[str, ...]]]
-        Set of holdout selections already used in earlier repeats.
-    max_attempts : int
-        Maximum deterministic redraw attempts used to find a holdout selection not used by an earlier repeat.
+    Args:
+        eligible_groups: Group labels that satisfy all holdout eligibility criteria.
+        n_holdout: Number of holdout used by the operation.
+        repeat_index: Zero-based or one-based identifier of the validation repeat.
+        base_seed: Base random seed from which deterministic repeat-specific seeds are derived.
+        previous_selections: Set of holdout selections already used in earlier repeats.
+        max_attempts: Maximum deterministic redraw attempts used to find a holdout selection not
+            used by an earlier repeat.
 
-    Returns
-    -------
-    list[str]
+    Returns:
         List containing the generated values in deterministic order.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     groups = sorted({str(value) for value in eligible_groups})
     if n_holdout < 1 or n_holdout >= len(groups):
@@ -3324,32 +2916,17 @@ def select_unique_holdout_groups(
 def backend_run_succeeded(*, run_status: pd.DataFrame) -> bool:
     """Return whether a latent run-status table records backend success.
 
-    Parameters
-    ----------
-    run_status : pd.DataFrame
-        Run-status table produced by a latent backend. The table must contain
-        a ``backend_run`` column; any row equal to ``"success"`` after
-        whitespace and case normalisation is treated as a successful run.
+    Args:
+        run_status: Run-status table produced by a latent backend. The table must contain a
+            ``backend_run`` column; any row equal to ``"success"`` after whitespace and case
+            normalisation is treated as a successful run.
 
-    Returns
-    -------
-    bool
+    Returns:
         True when the requested condition is satisfied; otherwise False.
     """
-    if (
-        run_status is None
-        or run_status.empty
-        or "backend_run" not in run_status.columns
-    ):
+    if run_status is None or run_status.empty or "backend_run" not in run_status.columns:
         return False
-    return bool(
-        run_status["backend_run"]
-        .astype(str)
-        .str.strip()
-        .str.lower()
-        .eq("success")
-        .any()
-    )
+    return bool(run_status["backend_run"].astype(str).str.strip().str.lower().eq("success").any())
 
 
 def run_native_compound_holdout_validation(
@@ -3361,22 +2938,16 @@ def run_native_compound_holdout_validation(
 ) -> dict[str, pd.DataFrame]:
     """Run repeated whole-compound holdout validation for the native backend.
 
-    Parameters
-    ----------
-    cleaned : Mapping[str, pd.DataFrame]
-        Mapping of dataset names to cleaned, feature-aligned profile matrices.
-    metadata : pd.DataFrame
-        Metadata table aligned to the feature matrix rows.
-    config : LatentAdapterConfig
-        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        cleaned: Mapping of dataset names to cleaned, feature-aligned profile matrices.
+        metadata: Metadata table aligned to the feature matrix rows.
+        config: Adapter configuration defining backend selection, feature alignment, preprocessing,
+            training, validation, holdout, device, and output settings.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    dict[str, pd.DataFrame]
-        Named tables containing eligible-group audits, repeat-specific selections, training summaries, retrieval neighbours, and compound-holdout performance metrics.
+    Returns:
+        Named tables containing eligible-group audits, repeat-specific selections, training
+        summaries, retrieval neighbours, and compound-holdout performance metrics.
     """
     if str(config.backend_module).lower() not in {
         "cpatk_contrastive",
@@ -3389,15 +2960,15 @@ def run_native_compound_holdout_validation(
                         "repeat": 0,
                         "metric": "compound_holdout_status",
                         "value": np.nan,
-                        "message": "Compound holdout validation is only implemented for cpatk_contrastive.",
+                        "message": (
+                            "Compound holdout validation is only implemented for cpatk_contrastive."
+                        ),
                     }
                 ]
             )
         }
     holdout_column = str(
-        config.compound_holdout_column
-        or config.native_positive_column
-        or config.id_column
+        config.compound_holdout_column or config.native_positive_column or config.id_column
     )
     if holdout_column not in metadata.columns:
         return {
@@ -3413,9 +2984,7 @@ def run_native_compound_holdout_validation(
             )
         }
     values = metadata[holdout_column].fillna("missing").astype(str)
-    ignored_values = normalise_positive_value_set(
-        values=config.native_ignore_positive_values
-    )
+    ignored_values = normalise_positive_value_set(values=config.native_ignore_positive_values)
     holdout_excluded_values = (
         normalise_positive_value_set(values=config.compound_holdout_excluded_values)
         | ignored_values
@@ -3450,9 +3019,7 @@ def run_native_compound_holdout_validation(
         group_report["n_profiles"] >= int(max(2, config.compound_holdout_min_profiles))
     ) & (~group_report["excluded_from_holdout"])
     eligible = (
-        group_report.loc[group_report["eligible_for_holdout"], "holdout_group"]
-        .astype(str)
-        .tolist()
+        group_report.loc[group_report["eligible_for_holdout"], "holdout_group"].astype(str).tolist()
     )
     if len(eligible) < 3:
         return {
@@ -3463,7 +3030,10 @@ def run_native_compound_holdout_validation(
                         "repeat": 0,
                         "metric": "compound_holdout_status",
                         "value": np.nan,
-                        "message": "Fewer than three eligible repeated compounds/groups were available for whole-group holdout.",
+                        "message": (
+                            "Fewer than three eligible repeated compounds/groups were available for"
+                            " whole-group holdout."
+                        ),
                     }
                 ]
             ),
@@ -3499,9 +3069,7 @@ def run_native_compound_holdout_validation(
             config=config,
             heldout_positive_values=heldout_values,
         )
-        native_config.random_state = int(config.compound_holdout_seed) + int(
-            repeat_index
-        )
+        native_config.random_state = int(config.compound_holdout_seed) + int(repeat_index)
         result = fit_native_contrastive_backend(
             cleaned=cleaned,
             metadata=metadata,
@@ -3536,23 +3104,16 @@ def run_native_compound_holdout_validation(
                     "heldout_group": value,
                     "n_profiles": int(counts.get(value, 0)),
                     "selection_is_unique_across_repeats": bool(selection_is_unique),
-                    "selection_seed": int(config.compound_holdout_seed)
-                    + int(repeat_index) * 1009,
-                    "holdout_excluded_values": ";".join(
-                        sorted(holdout_excluded_values)
-                    ),
+                    "selection_seed": int(config.compound_holdout_seed) + int(repeat_index) * 1009,
+                    "holdout_excluded_values": ";".join(sorted(holdout_excluded_values)),
                     "holdout_max_profiles_per_group": (
-                        int(maximum_profiles)
-                        if maximum_profiles is not None
-                        else np.nan
+                        int(maximum_profiles) if maximum_profiles is not None else np.nan
                     ),
                 }
             )
     outputs = {
         "compound_holdout_validation_group_report": group_report,
-        "compound_holdout_validation_selection_report": pd.DataFrame.from_records(
-            selection_rows
-        ),
+        "compound_holdout_validation_selection_report": pd.DataFrame.from_records(selection_rows),
         "compound_holdout_validation_summary": pd.concat(
             summary_tables, ignore_index=True, sort=False
         ),
@@ -3572,22 +3133,17 @@ def run_native_compound_holdout_validation(
     return outputs
 
 
-def latent_backend_namespace(
-    *, backend_module: str, pca_fallback_used: bool = False
-) -> str:
+def latent_backend_namespace(*, backend_module: str, pca_fallback_used: bool = False) -> str:
     """Return the user-facing output namespace for a latent backend.
 
-    Parameters
-    ----------
-    backend_module : str
-        Importable Python module implementing the selected latent backend.
-    pca_fallback_used : bool
-        Whether PCA was used because the requested latent backend could not run.
+    Args:
+        backend_module: Importable Python module implementing the selected latent backend.
+        pca_fallback_used: Whether PCA was used because the requested latent backend could not run.
 
-    Returns
-    -------
-    str
-        Output namespace: ``contrastive_learning`` for the native backend, ``external_clipn`` for published CLIPn, ``latent_pca_fallback`` for fallback output, or a sanitised external-backend namespace.
+    Returns:
+        Output namespace: ``contrastive_learning`` for the native backend, ``external_clipn`` for
+        published CLIPn, ``latent_pca_fallback`` for fallback output, or a sanitised
+        external-backend namespace.
     """
     if pca_fallback_used:
         return "latent_pca_fallback"
@@ -3607,23 +3163,16 @@ def _rename_latent_output_tables(
 ) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
     """Rename legacy CLIPn-shaped table keys to backend-specific names.
 
-    Parameters
-    ----------
-    tables : Mapping[str, pd.DataFrame]
-        Mapping of table names to tabular results.
-    namespace : str
-        User-facing output namespace associated with the selected backend.
+    Args:
+        tables: Mapping of table names to tabular results.
+        namespace: User-facing output namespace associated with the selected backend.
 
-    Returns
-    -------
-    tuple[dict[str, pd.DataFrame], pd.DataFrame]
+    Returns:
         Tuple containing, in order, the renamed, and the data frame built from the rows.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     renamed: dict[str, pd.DataFrame] = {}
     rows: list[dict[str, str]] = []
@@ -3672,26 +3221,17 @@ def run_latent_workflow(
 ) -> Mapping[str, pd.DataFrame]:
     """Run the full CPATK latent embedding workflow.
 
-    Parameters
-    ----------
-    datasets : Mapping[str, pd.DataFrame]
-        Collection of dataset tables or dataset descriptors to process.
-    output_dir : Path
-        Directory where generated tables, plots, logs, and audit files are
-        written.
-    config : LatentAdapterConfig
-        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
-    save_model_path : Optional[Path]
-        Optional path used to serialise the fitted model; no model is saved when omitted.
+    Args:
+        datasets: Collection of dataset tables or dataset descriptors to process.
+        output_dir: Directory where generated tables, plots, logs, and audit files are written.
+        config: Adapter configuration defining backend selection, feature alignment, preprocessing,
+            training, validation, holdout, device, and output settings.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
+        save_model_path: Optional path used to serialise the fitted model; no model is saved when
+            omitted.
 
-    Returns
-    -------
-    Mapping[str, pd.DataFrame]
-        Mapping containing the generated results keyed by their documented
-        names.
+    Returns:
+        Mapping containing the generated results keyed by their documented names.
     """
     output_dir.mkdir(parents=True, exist_ok=True)
     save_clipn_config(config=config, path=output_dir / "latent_adapter_config.json")
@@ -3708,13 +3248,9 @@ def run_latent_workflow(
         config=config,
         logger=logger,
     )
-    labels, label_encoder, label_report = encode_labels_for_clipn(
-        datasets=datasets, config=config
-    )
+    labels, label_encoder, label_report = encode_labels_for_clipn(datasets=datasets, config=config)
     status = check_clipn_backend(backend_module=config.backend_module)
-    feature_alignment_warnings = diagnose_feature_alignment_quality(
-        feature_summary=feature_summary
-    )
+    feature_alignment_warnings = diagnose_feature_alignment_quality(feature_summary=feature_summary)
     output_tables: dict[str, pd.DataFrame] = {
         "latent_backend_policy": make_latent_backend_policy_table(config=config),
         "clipn_status": status,
@@ -3818,9 +3354,11 @@ def run_latent_workflow(
                     "training_policy": "not_run",
                     "requested_max_epochs": int(config.epochs),
                     "early_stopping_enabled": bool(config.early_stopping),
-                    "stopping_reason": str(run_status["backend_run"].iloc[0])
-                    if "backend_run" in run_status.columns
-                    else "unknown",
+                    "stopping_reason": (
+                        str(run_status["backend_run"].iloc[0])
+                        if "backend_run" in run_status.columns
+                        else "unknown"
+                    ),
                 }
             ]
         )
@@ -3831,9 +3369,7 @@ def run_latent_workflow(
     if not training_diagnostics.empty:
         output_tables["clipn_training_diagnostics"] = training_diagnostics
         suspicious = (
-            training_diagnostics.loc[
-                training_diagnostics["severity"].eq("warning"), "message"
-            ]
+            training_diagnostics.loc[training_diagnostics["severity"].eq("warning"), "message"]
             .astype(str)
             .tolist()
         )
@@ -3848,21 +3384,23 @@ def run_latent_workflow(
         pca_fallback_used = True
         output_tables["pca_fallback_explained_variance"] = fallback_info
         warnings.append(
-            "PCA fallback was used because trained latent output was unavailable. This is a diagnostic fallback, not a learned contrastive or CLIPn latent space."
+            "PCA fallback was used because trained latent output was unavailable. This is a"
+            " diagnostic fallback, not a learned contrastive or CLIPn latent space."
         )
     output_tables["clipn_backend_provenance"] = collect_clipn_backend_provenance(
         backend_module=config.backend_module,
-        backend_run=str(run_status["backend_run"].iloc[0])
-        if "backend_run" in run_status.columns
-        else "unknown",
+        backend_run=(
+            str(run_status["backend_run"].iloc[0])
+            if "backend_run" in run_status.columns
+            else "unknown"
+        ),
         pca_fallback_used=pca_fallback_used,
         loss_table=loss_table,
         training_summary=training_summary,
     )
     if (
         bool(config.run_compound_holdout_validation)
-        and str(config.backend_module).lower()
-        in {"cpatk_contrastive", "native_contrastive"}
+        and str(config.backend_module).lower() in {"cpatk_contrastive", "native_contrastive"}
         and str(run_status["backend_run"].iloc[0]) == "success"
     ):
         try:
@@ -3878,9 +3416,7 @@ def run_latent_workflow(
             )
             if not holdout_summary.empty:
                 low_internal = holdout_summary.loc[
-                    holdout_summary["metric"].eq(
-                        "heldout_internal_top1_same_compound_rate"
-                    )
+                    holdout_summary["metric"].eq("heldout_internal_top1_same_compound_rate")
                     & (pd.to_numeric(holdout_summary["value"], errors="coerce") < 0.25)
                 ]
                 high_leakage = holdout_summary.loc[
@@ -3899,37 +3435,32 @@ def run_latent_workflow(
                     )
                 if not high_leakage.empty:
                     warnings.append(
-                        "Whole-compound holdout validation showed high same-dataset/source retrieval. "
-                        "This suggests residual batch/source structure in held-out compounds."
+                        "Whole-compound holdout validation showed high same-dataset/source"
+                        " retrieval. This suggests residual batch/source structure in held-out"
+                        " compounds."
                     )
         except Exception as exc:
             if logger is not None:
                 logger.exception("Compound holdout validation failed.")
             warnings.append(f"Compound holdout validation failed: {exc}")
-            output_tables["compound_holdout_validation_summary"] = (
-                pd.DataFrame.from_records(
-                    [
-                        {
-                            "repeat": 0,
-                            "metric": "compound_holdout_status",
-                            "value": np.nan,
-                            "message": str(exc),
-                        }
-                    ]
-                )
+            output_tables["compound_holdout_validation_summary"] = pd.DataFrame.from_records(
+                [
+                    {
+                        "repeat": 0,
+                        "metric": "compound_holdout_status",
+                        "value": np.nan,
+                        "message": str(exc),
+                    }
+                ]
             )
     if not latent_table.empty:
         output_tables["clipn_latent"] = latent_table
         if not loss_table.empty:
             output_tables["clipn_training_loss"] = loss_table
-        latent_diagnostics = calculate_latent_diagnostics(
-            latent_table=latent_table, config=config
-        )
+        latent_diagnostics = calculate_latent_diagnostics(latent_table=latent_table, config=config)
         output_tables.update(latent_diagnostics)
         latent_quality = diagnose_latent_space_quality(
-            diagnostic_summary=latent_diagnostics.get(
-                "latent_diagnostic_summary", pd.DataFrame()
-            ),
+            diagnostic_summary=latent_diagnostics.get("latent_diagnostic_summary", pd.DataFrame()),
             config=config,
             backend_module=config.backend_module,
         )
@@ -3986,20 +3517,25 @@ def run_latent_workflow(
         summary_tables=output_tables,
         plot_paths=plot_paths,
         narrative=(
-            "This report summarises the optional latent embedding workflow. The adapter first harmonises "
-            "features across datasets, cleans non-finite values, handles missing data, scales "
-            "features, removes only empty all-zero rows/features as QC, audits literal zeros without changing them, and then runs the selected latent backend. If the backend "
-            "is unavailable, the report records the reason and preserves all preprocessing audits. Single-dataset splits are software validation checks, not true multi-dataset integration benchmarks."
+            "This report summarises the optional latent embedding workflow. The adapter first"
+            " harmonises features across datasets, cleans non-finite values, handles missing data,"
+            " scales features, removes only empty all-zero rows/features as QC, audits literal"
+            " zeros without changing them, and then runs the selected latent backend. If the"
+            " backend is unavailable, the report records the reason and preserves all preprocessing"
+            " audits. Single-dataset splits are software validation checks, not true multi-dataset"
+            " integration benchmarks."
         ),
         warnings=warnings,
         methods_text=(
-            "Latent embedding is treated as an optional integration layer. CPATK uses its native "
-            "supervised contrastive backend by default and runs the published external CLIPn package "
-            "only when that backend is explicitly requested. CPATK freezes the shared feature "
-            "intersection before model fitting to prevent accidental feature-order drift between "
-            "datasets and requires at least two non-empty datasets. Metadata and encoded labels are excluded from the input feature matrix. "
-            "Latent-space diagnostics are descriptive checks of replicate, class and dataset "
-            "structure; they should be interpreted alongside the non-AI CPATK workflow. CPATK reports backend provenance so that PCA fallback output is not mistaken for true latent-backend biology."
+            "Latent embedding is treated as an optional integration layer. CPATK uses its native"
+            " supervised contrastive backend by default and runs the published external CLIPn"
+            " package only when that backend is explicitly requested. CPATK freezes the shared"
+            " feature intersection before model fitting to prevent accidental feature-order drift"
+            " between datasets and requires at least two non-empty datasets. Metadata and encoded"
+            " labels are excluded from the input feature matrix. Latent-space diagnostics are"
+            " descriptive checks of replicate, class and dataset structure; they should be"
+            " interpreted alongside the non-AI CPATK workflow. CPATK reports backend provenance so"
+            " that PCA fallback output is not mistaken for true latent-backend biology."
         ),
     )
     return output_tables
@@ -4013,25 +3549,18 @@ def _create_legacy_output_links(
 ) -> None:
     """Create compatibility hard links for deprecated result filenames.
 
-    Links are created only when callers explicitly use
-    :func:`run_clipn_workflow`. The normal native CLI and
-    :func:`run_latent_workflow` write only the unambiguous
-    ``contrastive_learning`` namespace.
+    Links are created only when callers explicitly use :func:`run_clipn_workflow`. The normal
+    native CLI and :func:`run_latent_workflow` write only the unambiguous ``contrastive_learning``
+    namespace.
 
-    Parameters
-    ----------
-    output_dir : Path
-        Directory containing the current workflow result files.
-    output_tables : Mapping[str, pd.DataFrame]
-        Current result tables keyed by their user-facing output names.
-    aliases : Mapping[str, pd.DataFrame]
-        Deprecated result keys mapped to the same in-memory table objects.
+    Args:
+        output_dir: Directory containing the current workflow result files.
+        output_tables: Current result tables keyed by their user-facing output names.
+        aliases: Deprecated result keys mapped to the same in-memory table objects.
 
-    Returns
-    -------
-    None
-        Compatibility links are created in ``output_dir`` when their source
-        files can be identified.
+    Returns:
+        Compatibility links are created in ``output_dir`` when their source files can be
+        identified.
     """
     import os
 
@@ -4062,9 +3591,7 @@ def _create_legacy_output_links(
         if destination.exists():
             continue
         candidates = sorted(
-            path
-            for path in output_dir.glob(source_pattern)
-            if path.name != destination_name
+            path for path in output_dir.glob(source_pattern) if path.name != destination_name
         )
         if not candidates:
             continue
@@ -4082,24 +3609,17 @@ def run_clipn_workflow(*args, **kwargs):
     """Run the legacy CLIPn-named workflow with in-memory result aliases.
 
     This compatibility wrapper delegates all computation and file writing to
-    :func:`run_latent_workflow`. It then adds references under the historical
-    ``clipn_*`` and ``latent_*`` result keys so older Python callers continue
-    to work. Compatibility hard links are created without duplicating file contents.
+    :func:`run_latent_workflow`. It then adds references under the historical ``clipn_*`` and
+    ``latent_*`` result keys so older Python callers continue to work. Compatibility hard links are
+    created without duplicating file contents.
 
-    Parameters
-    ----------
-    *args : object
-        Positional arguments forwarded unchanged to
-        :func:`run_latent_workflow`.
-    **kwargs : object
-        Keyword arguments forwarded unchanged to
-        :func:`run_latent_workflow`.
+    Args:
+        *args: Positional arguments forwarded unchanged to :func:`run_latent_workflow`.
+        **kwargs: Keyword arguments forwarded unchanged to :func:`run_latent_workflow`.
 
-    Returns
-    -------
-    dict[str, pd.DataFrame]
-        Workflow result tables using the current namespace plus deprecated
-        in-memory aliases for historical result keys.
+    Returns:
+        Workflow result tables using the current namespace plus deprecated in-memory aliases for
+        historical result keys.
     """
     output_tables = run_latent_workflow(*args, **kwargs)
     aliases: dict[str, pd.DataFrame] = {}
@@ -4188,21 +3708,14 @@ def run_clipn_adapter(
 ) -> Mapping[str, pd.DataFrame]:
     """Backward-compatible in-memory CLIPn adapter wrapper.
 
-    Parameters
-    ----------
-    datasets : Mapping[str, pd.DataFrame]
-        Collection of dataset tables or dataset descriptors to process.
-    config : LatentAdapterConfig
-        Adapter configuration defining backend selection, feature alignment, preprocessing, training, validation, holdout, device, and output settings.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        datasets: Collection of dataset tables or dataset descriptors to process.
+        config: Adapter configuration defining backend selection, feature alignment, preprocessing,
+            training, validation, holdout, device, and output settings.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    Mapping[str, pd.DataFrame]
-        Mapping containing the generated results keyed by their documented
-        names.
+    Returns:
+        Mapping containing the generated results keyed by their documented names.
     """
     status = check_clipn_backend(backend_module=config.backend_module)
     try:
@@ -4240,20 +3753,16 @@ def run_clipn_adapter(
             config=config,
             logger=logger,
         )
-        labels, _, label_report = encode_labels_for_clipn(
-            datasets=datasets, config=config
-        )
+        labels, _, label_report = encode_labels_for_clipn(datasets=datasets, config=config)
         if str(config.backend_module).lower() in {
             "cpatk_contrastive",
             "native_contrastive",
         }:
-            latent, _, loss_table, training_summary, extra_tables = (
-                fit_cpatk_contrastive_backend(
-                    cleaned=cleaned,
-                    metadata=metadata,
-                    config=config,
-                    logger=logger,
-                )
+            latent, _, loss_table, training_summary, extra_tables = fit_cpatk_contrastive_backend(
+                cleaned=cleaned,
+                metadata=metadata,
+                config=config,
+                logger=logger,
             )
         else:
             latent, _, loss_table, training_summary = fit_clipn_backend(
@@ -4280,9 +3789,7 @@ def run_clipn_adapter(
         if logger is not None:
             logger.warning("CLIPn adapter failed: %s", exc)
         failure = status.copy()
-        failure["message"] = (
-            f"Backend import succeeded but adapter execution failed: {exc}"
-        )
+        failure["message"] = f"Backend import succeeded but adapter execution failed: {exc}"
         return {
             "clipn_status": failure,
             "clipn_feature_summary": feature_summary,

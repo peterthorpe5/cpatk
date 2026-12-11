@@ -25,14 +25,11 @@ from cpatk.reproducibility import (
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line argument parser.
 
-    Returns
-    -------
-    argparse.ArgumentParser
-        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    Returns:
+        Argument parser configured with the command-line options, defaults, validation rules, and
+        help text for this command.
     """
-    parser = argparse.ArgumentParser(
-        description="Run CPATK reproducibility and stability checks."
-    )
+    parser = argparse.ArgumentParser(description="Run CPATK reproducibility and stability checks.")
     parser.add_argument("--input_table", required=True)
     parser.add_argument("--output_dir", required=True)
     parser.add_argument("--metadata_columns", default=None)
@@ -63,17 +60,13 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     """Run the command-line entry point.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
     """
     args = build_parser().parse_args()
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    logger = configure_logging(
-        log_file=output_dir / "stability.log", log_level=args.log_level
-    )
+    logger = configure_logging(log_file=output_dir / "stability.log", log_level=args.log_level)
     data_frame = read_table(path=args.input_table, logger=logger)
     metadata, features, _, _ = split_metadata_and_features(
         data_frame=data_frame,
@@ -113,13 +106,11 @@ def main() -> None:
         feature_fraction=args.feature_fraction,
         logger=logger,
     )
-    cluster_permutation, cluster_permutation_null = (
-        permutation_test_cluster_structure_detailed(
-            features=features,
-            n_clusters=args.n_clusters,
-            n_permutations=args.n_permutations,
-            logger=logger,
-        )
+    cluster_permutation, cluster_permutation_null = permutation_test_cluster_structure_detailed(
+        features=features,
+        n_clusters=args.n_clusters,
+        n_permutations=args.n_permutations,
+        logger=logger,
     )
     cluster_stability = bootstrap_cluster_stability(
         features=features,
@@ -162,9 +153,7 @@ def main() -> None:
         index=True,
         logger=logger,
     )
-    write_excel_workbook(
-        tables=tables, path=output_dir / "stability_summary.xlsx", logger=logger
-    )
+    write_excel_workbook(tables=tables, path=output_dir / "stability_summary.xlsx", logger=logger)
     plot_paths = []
     if consensus_matrix.shape[0] <= 250:
         plot_paths.extend(
@@ -178,8 +167,15 @@ def main() -> None:
         )
     if not args.disable_html_report:
         warnings = [
-            "Cluster permutation tests evaluate whether the observed clustering is stronger than a feature-shuffled null; they do not prove a uniquely correct biological cluster count.",
-            "Bootstrap and consensus summaries should be interpreted together with replicate reproducibility and known control behaviour.",
+            (
+                "Cluster permutation tests evaluate whether the observed clustering is stronger"
+                " than a feature-shuffled null; they do not prove a uniquely correct biological"
+                " cluster count."
+            ),
+            (
+                "Bootstrap and consensus summaries should be interpreted together with replicate"
+                " reproducibility and known control behaviour."
+            ),
         ]
         make_html_report(
             title="CPATK stability and reproducibility report",
@@ -187,13 +183,17 @@ def main() -> None:
             summary_tables=tables,
             plot_paths=plot_paths,
             narrative=(
-                "CPATK assessed replicate reproducibility, nearest-neighbour stability, K-means cluster stability, "
-                "feature-permutation evidence for cluster structure and consensus co-clustering."
+                "CPATK assessed replicate reproducibility, nearest-neighbour stability, K-means"
+                " cluster stability, feature-permutation evidence for cluster structure and"
+                " consensus co-clustering."
             ),
             methods_text=(
-                "Neighbour stability was estimated by repeatedly subsampling feature columns and comparing nearest-neighbour sets by Jaccard overlap. "
-                "Cluster stability was estimated by sample subsampling and adjusted Rand index against full-data K-means labels. "
-                "The cluster permutation test shuffled each feature independently across profiles to break coordinated morphology while preserving marginal feature distributions."
+                "Neighbour stability was estimated by repeatedly subsampling feature columns and"
+                " comparing nearest-neighbour sets by Jaccard overlap. Cluster stability was"
+                " estimated by sample subsampling and adjusted Rand index against full-data K-means"
+                " labels. The cluster permutation test shuffled each feature independently across"
+                " profiles to break coordinated morphology while preserving marginal feature"
+                " distributions."
             ),
             warnings=warnings,
         )

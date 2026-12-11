@@ -1,67 +1,58 @@
-name: CI
-
-on:
-  push:
-  pull_request:
-  workflow_dispatch:
-
+name: CPATK
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 
+env:
+  OMP_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  NUMEXPR_NUM_THREADS: "1"
+  MPLBACKEND: Agg
+
 jobs:
-  test:
+  core:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.9", "3.12"]
-    env:
-      OMP_NUM_THREADS: "1"
-      OPENBLAS_NUM_THREADS: "1"
-      MKL_NUM_THREADS: "1"
-      NUMEXPR_NUM_THREADS: "1"
+        python: ["3.9", "3.12"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: ${{ matrix.python }}
           cache: pip
-      - name: Install base package and test tools
+      - run: python -m pip install -e ".[test]"
+      - run: python -m pytest -q
+      - run: bash START_HERE.sh --output-dir runs/demo
+      - run: find . -type f -name '*.sh' -print0 | xargs -0 -n1 bash -n
+      - if: matrix.python == '3.12'
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -e ".[test]"
-      - name: Run base-install regression suite
-        run: python -m pytest -q
-      - name: Check shell syntax
-        run: find . -type f -name '*.sh' -print0 | xargs -0 -n1 bash -n
-      - name: Run static checks
-        if: matrix.python-version == '3.12'
-        run: |
-          ruff format --check cpatk tests/test_cpatk_v0_2_27.py tests/test_cpatk_v0_2_37.py tests/test_cpatk_v0_2_38.py
-          ruff check cpatk tests/test_cpatk_v0_2_27.py tests/test_cpatk_v0_2_37.py tests/test_cpatk_v0_2_38.py
-          pydocstyle --convention=numpy cpatk
-          python -m compileall -q cpatk tests
-      - name: Build release artefacts
-        if: matrix.python-version == '3.12'
-        run: python -m build
+          ruff check cpatk tests scripts
+          ruff format --check cpatk tests scripts
+          pydocstyle --convention=google cpatk scripts
+          python -m build
 
-  optional-contrastive-and-html:
+  full-function-audit:
     runs-on: ubuntu-latest
-    env:
-      OMP_NUM_THREADS: "1"
-      OPENBLAS_NUM_THREADS: "1"
-      MKL_NUM_THREADS: "1"
-      NUMEXPR_NUM_THREADS: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
-      - name: Install CPU PyTorch, Plotly and test tools
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install "torch>=2.0" --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install -e ".[interactive,test]"
-      - name: Run full optional-stack suite
-        run: python -m pytest -q
+      - run: python -m pip install "torch>=2" --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install -e ".[test,interactive,parquet]"
+      - run: |
+          python -m coverage run -m pytest -q --junitxml=pytest.xml
+          python -m coverage combine
+          python -m coverage json --show-contexts -o coverage.json
+          python scripts/check_function_coverage.py --coverage-json coverage.json --output runs/functions.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: function-coverage
+          path: |
+            pytest.xml
+            runs/functions.tsv

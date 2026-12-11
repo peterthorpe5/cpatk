@@ -24,28 +24,18 @@ def calculate_batch_centroid_distances(
 ) -> pd.DataFrame:
     """Calculate distances between batch centroids.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Numeric feature matrix.
-    metadata : pd.DataFrame
-        Metadata aligned to features.
-    batch_column : str
-        Batch/domain label column.
-    metric : str
-        Distance metric used by ``scipy.spatial.distance.cdist``.
+    Args:
+        features: Numeric feature matrix.
+        metadata: Metadata aligned to features.
+        batch_column: Batch/domain label column.
+        metric: Distance metric used by ``scipy.spatial.distance.cdist``.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Long-format centroid distance table.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if batch_column not in metadata.columns:
         raise ValueError(f"Batch column is missing: {batch_column}")
@@ -78,20 +68,13 @@ def calculate_metadata_association_with_pcs(
 ) -> pd.DataFrame:
     """Quantify one-variable-at-a-time association of metadata with PCs.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Numeric feature matrix.
-    metadata : pd.DataFrame
-        Metadata aligned to features.
-    columns_to_test : Sequence[str]
-        Metadata columns to test descriptively.
-    n_components : int
-        Number of principal components.
+    Args:
+        features: Numeric feature matrix.
+        metadata: Metadata aligned to features.
+        columns_to_test: Metadata columns to test descriptively.
+        n_components: Number of principal components.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Association table using eta-squared style variance ratios.
     """
     n_components = max(1, min(n_components, features.shape[0], features.shape[1]))
@@ -109,9 +92,7 @@ def calculate_metadata_association_with_pcs(
             between_ss = 0.0
             for _, index_values in labels.groupby(labels, dropna=False).groups.items():
                 group_values = values[list(index_values)]
-                between_ss += (
-                    len(group_values) * (np.nanmean(group_values) - grand_mean) ** 2
-                )
+                between_ss += len(group_values) * (np.nanmean(group_values) - grand_mean) ** 2
             eta_squared = between_ss / total_ss if total_ss > 0 else np.nan
             records.append(
                 {
@@ -141,34 +122,21 @@ def cross_validated_batch_prediction(
 ) -> pd.DataFrame:
     """Estimate whether batch/domain labels are predictable from profiles.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Numeric feature matrix.
-    metadata : pd.DataFrame
-        Metadata aligned to features.
-    batch_column : str
-        Batch/domain label column.
-    n_splits : int
-        Maximum cross-validation folds.
-    random_state : int
-        Random seed.
-    logger : Optional[logging.Logger]
-        Optional logger.
-    n_jobs : int
-        Number of jobs for the random forest and cross-validation.
+    Args:
+        features: Numeric feature matrix.
+        metadata: Metadata aligned to features.
+        batch_column: Batch/domain label column.
+        n_splits: Maximum cross-validation folds.
+        random_state: Random seed.
+        logger: Optional logger.
+        n_jobs: Number of jobs for the random forest and cross-validation.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Predictability summary.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if batch_column not in metadata.columns:
         raise ValueError(f"Batch column is missing: {batch_column}")
@@ -202,9 +170,7 @@ def cross_validated_batch_prediction(
     accuracy = accuracy_score(y_true=labels, y_pred=predicted)
     balanced = balanced_accuracy_score(y_true=labels, y_pred=predicted)
     if logger is not None:
-        logger.info(
-            "Batch prediction balanced accuracy for %s: %.3f", batch_column, balanced
-        )
+        logger.info("Batch prediction balanced accuracy for %s: %.3f", batch_column, balanced)
     return pd.DataFrame.from_records(
         [
             {
@@ -216,8 +182,9 @@ def cross_validated_batch_prediction(
                 "accuracy": float(accuracy),
                 "balanced_accuracy": float(balanced),
                 "interpretation": (
-                    "High cross-validated predictability suggests profiles contain strong batch/domain structure. "
-                    "This is diagnostic rather than proof of a technical artefact."
+                    "High cross-validated predictability suggests profiles contain strong"
+                    " batch/domain structure. This is diagnostic rather than proof of a technical"
+                    " artefact."
                 ),
             }
         ]

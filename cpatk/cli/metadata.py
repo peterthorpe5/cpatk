@@ -13,10 +13,9 @@ from cpatk.metadata_validation import run_metadata_validation_workflow
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line parser.
 
-    Returns
-    -------
-    argparse.ArgumentParser
-        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    Returns:
+        Argument parser configured with the command-line options, defaults, validation rules, and
+        help text for this command.
     """
     parser = argparse.ArgumentParser(
         description=(
@@ -24,9 +23,7 @@ def build_parser() -> argparse.ArgumentParser:
             "Writes formatted_metadata.tsv plus audit reports before profile building."
         )
     )
-    parser.add_argument(
-        "--metadata_table", required=True, help="Raw metadata or plate-map table."
-    )
+    parser.add_argument("--metadata_table", required=True, help="Raw metadata or plate-map table.")
     parser.add_argument(
         "--output_dir",
         required=True,
@@ -40,7 +37,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--merge_keys",
         default=None,
-        help="Optional comma-separated merge keys, for example Metadata_Source_Plate,Metadata_Source_Well.",
+        help=(
+            "Optional comma-separated merge keys, for example"
+            " Metadata_Source_Plate,Metadata_Source_Well."
+        ),
     )
     parser.add_argument(
         "--duplicate_policy",
@@ -56,12 +56,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--plate_column",
         default=None,
-        help="Explicit assay plate column in the main metadata table. Use this when the file also contains source/robot plate columns.",
+        help=(
+            "Explicit assay plate column in the main metadata table. Use this when the file also"
+            " contains source/robot plate columns."
+        ),
     )
     parser.add_argument(
         "--well_column",
         default=None,
-        help="Explicit assay well column in the main metadata table. This is the well column expected to match CellProfiler output.",
+        help=(
+            "Explicit assay well column in the main metadata table. This is the well column"
+            " expected to match CellProfiler output."
+        ),
     )
     parser.add_argument(
         "--source_plate_column",
@@ -76,12 +82,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--annotation_plate_column",
         default=None,
-        help="Explicit assay plate column in annotation tables, if different from the main metadata table.",
+        help=(
+            "Explicit assay plate column in annotation tables, if different from the main metadata"
+            " table."
+        ),
     )
     parser.add_argument(
         "--annotation_well_column",
         default=None,
-        help="Explicit assay well column in annotation tables, if different from the main metadata table.",
+        help=(
+            "Explicit assay well column in annotation tables, if different from the main metadata"
+            " table."
+        ),
     )
     parser.add_argument(
         "--annotation_source_plate_column",
@@ -96,7 +108,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--no_require_assay_keys",
         action="store_true",
-        help="Do not require the main metadata table to contain assay plate/well keys. Mainly for annotation-only audits.",
+        help=(
+            "Do not require the main metadata table to contain assay plate/well keys. Mainly for"
+            " annotation-only audits."
+        ),
     )
     parser.add_argument(
         "--log_level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR"]
@@ -107,9 +122,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     """Run the metadata validation command.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
     """
     args = build_parser().parse_args()

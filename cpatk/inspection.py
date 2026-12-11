@@ -20,18 +20,12 @@ def inspect_table_file(
 ) -> dict[str, pd.DataFrame]:
     """Inspect one table file.
 
-    Parameters
-    ----------
-    path : Union[str, Path]
-        Input table path.
-    max_preview_rows : int
-        Number of preview rows to keep.
-    logger : Optional[logging.Logger]
-        Optional logger.
+    Args:
+        path: Input table path.
+        max_preview_rows: Number of preview rows to keep.
+        logger: Optional logger.
 
-    Returns
-    -------
-    dict[str, pd.DataFrame]
+    Returns:
         Inspection tables.
     """
     data_frame = read_table(path=path, logger=logger)
@@ -58,16 +52,11 @@ def inspect_directory(
 ) -> dict[str, pd.DataFrame]:
     """Inspect all recognised tables in a directory.
 
-    Parameters
-    ----------
-    input_dir : Union[str, Path]
-        Directory to inspect.
-    logger : Optional[logging.Logger]
-        Optional logger.
+    Args:
+        input_dir: Directory to inspect.
+        logger: Optional logger.
 
-    Returns
-    -------
-    dict[str, pd.DataFrame]
+    Returns:
         Directory-level inspection tables.
     """
     inventory = list_supported_tables(input_dir=input_dir)

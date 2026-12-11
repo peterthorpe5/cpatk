@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77.0.3", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "cpatk"
-version = "0.2.38"
+version = "0.3.0"
 description = "Cell Painting Analysis Toolkit for generic high-content profiling, QC, classical analysis, optional AI integration, MOA classification and reporting."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -26,7 +26,7 @@ umap = ["umap-learn>=0.5"]
 parquet = ["pyarrow>=10.0"]
 shap = ["shap>=0.41"]
 contrastive = ["torch>=2.0"]
-test = ["pytest>=7,<9", "ruff>=0.6", "pydocstyle>=6.3", "build>=1.2"]
+test = ["pytest>=7,<9", "ruff>=0.6", "pydocstyle>=6.3", "build>=1.2", "coverage>=7.10"]
 all = [
     "plotly>=5.0",
     "umap-learn>=0.5",
@@ -42,6 +42,10 @@ Source = "https://github.com/peterthorpe5/cpatk"
 Issues = "https://github.com/peterthorpe5/cpatk/issues"
 
 [project.scripts]
+cpatk-run = "cpatk.project:main"
+cpatk-generate-assay = "cpatk.assay_examples:main"
+cpatk-validate-assays = "cpatk.assay_validation:main"
+cpatk-cell-health-example = "cpatk.cell_health:main"
 cpatk-inspect = "cpatk.cli.inspect:main"
 cpatk-preprocess = "cpatk.cli.preprocess:main"
 cpatk-build-profiles = "cpatk.cli.build_profiles:main"
@@ -74,11 +78,17 @@ include = ["cpatk*"]
 testpaths = ["tests"]
 
 [tool.ruff]
-line-length = 88
+line-length = 100
 target-version = "py39"
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F"]
+select = ["E", "W", "F", "I"]
 
 [tool.setuptools.package-data]
-cpatk = ["resources/*.tsv", "resources/*.md"]
+cpatk = ["resources/*.tsv", "resources/*.md", "resources/*.css", "resources/*.js", "resources/*.html"]
+
+[tool.coverage.run]
+source = ["cpatk", "scripts"]
+dynamic_context = "test_function"
+patch = ["subprocess"]
+parallel = true

@@ -17,23 +17,15 @@ def calculate_pairwise_distance_matrix(
 ) -> pd.DataFrame:
     """Calculate a pairwise distance matrix.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Numeric feature matrix.
-    metric : str
-        Distance metric accepted by scikit-learn.
-    n_jobs : int
-        Number of jobs for scikit-learn pairwise distance calculation.
+    Args:
+        features: Numeric feature matrix.
+        metric: Distance metric accepted by scikit-learn.
+        n_jobs: Number of jobs for scikit-learn pairwise distance calculation.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Square distance matrix.
     """
-    distances = pairwise_distances(
-        X=features, metric=metric, n_jobs=max(1, int(n_jobs))
-    )
+    distances = pairwise_distances(X=features, metric=metric, n_jobs=max(1, int(n_jobs)))
     return pd.DataFrame(data=distances, index=features.index, columns=features.index)
 
 
@@ -47,22 +39,14 @@ def calculate_nearest_neighbours(
 ) -> pd.DataFrame:
     """Create a nearest-neighbour table from a distance matrix.
 
-    Parameters
-    ----------
-    distance_matrix : pd.DataFrame
-        Square distance matrix.
-    metadata : Optional[pd.DataFrame]
-        Optional metadata table aligned to matrix rows.
-    id_column : Optional[str]
-        Optional metadata column used as profile labels.
-    n_neighbours : int
-        Number of neighbours per profile.
-    exclude_self : bool
-        Whether to exclude self-distances.
+    Args:
+        distance_matrix: Square distance matrix.
+        metadata: Optional metadata table aligned to matrix rows.
+        id_column: Optional metadata column used as profile labels.
+        n_neighbours: Number of neighbours per profile.
+        exclude_self: Whether to exclude self-distances.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Long-format nearest-neighbour table.
     """
     records = []
@@ -106,30 +90,19 @@ def summarise_neighbour_classes(
 ) -> pd.DataFrame:
     """Summarise class labels among nearest neighbours.
 
-    Parameters
-    ----------
-    neighbours : pd.DataFrame
-        Nearest-neighbour table.
-    metadata : pd.DataFrame
-        Metadata table indexed consistently with neighbour indices.
-    query_key : str
-        Query index column in the neighbour table.
-    neighbour_key : str
-        Neighbour index column in the neighbour table.
-    class_column : str
-        Metadata class column.
+    Args:
+        neighbours: Nearest-neighbour table.
+        metadata: Metadata table indexed consistently with neighbour indices.
+        query_key: Query index column in the neighbour table.
+        neighbour_key: Neighbour index column in the neighbour table.
+        class_column: Metadata class column.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Counts and fractions of neighbour classes per query.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if class_column not in metadata.columns:
         raise ValueError(f"Missing class column in metadata: {class_column}")

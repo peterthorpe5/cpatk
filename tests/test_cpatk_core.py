@@ -47,7 +47,12 @@ from cpatk.moa import (
     score_profiles_against_centroids,
     summarise_moa_predictions,
 )
-from cpatk.plotting import plot_embedding, plot_heatmap, plot_metric_by_group, write_interactive_embedding_html
+from cpatk.plotting import (
+    plot_embedding,
+    plot_heatmap,
+    plot_metric_by_group,
+    write_interactive_embedding_html,
+)
 from cpatk.preprocessing import (
     aggregate_profiles,
     impute_features,
@@ -102,7 +107,9 @@ class CpatkCoreTests(unittest.TestCase):
         self.assertIn("Nuclei_AreaShape_Area", features)
 
     def test_split_metadata_and_features_returns_expected_shapes(self) -> None:
-        metadata, features, metadata_names, feature_names = split_metadata_and_features(data_frame=self.table)
+        metadata, features, metadata_names, feature_names = split_metadata_and_features(
+            data_frame=self.table
+        )
         self.assertEqual(metadata.shape[0], self.table.shape[0])
         self.assertGreaterEqual(features.shape[1], 3)
         self.assertIn("Metadata_Well", metadata_names)
@@ -180,7 +187,9 @@ class CpatkCoreTests(unittest.TestCase):
 
     def test_remove_correlated_features(self) -> None:
         features = pd.DataFrame({"a": [1, 2, 3, 4], "b": [2, 4, 6, 8], "c": [1, 1, 2, 2]})
-        filtered, report = remove_correlated_features(features=features, max_absolute_correlation=0.99)
+        filtered, report = remove_correlated_features(
+            features=features, max_absolute_correlation=0.99
+        )
         self.assertLess(filtered.shape[1], features.shape[1])
         self.assertGreaterEqual(report.shape[0], 1)
 
@@ -221,7 +230,9 @@ class CpatkCoreTests(unittest.TestCase):
         matrix = calculate_pairwise_distance_matrix(features=imputed, metric="euclidean")
         neighbours = calculate_nearest_neighbours(distance_matrix=matrix, n_neighbours=2)
         metadata = self.metadata.copy()
-        summary = summarise_neighbour_classes(neighbours=neighbours, metadata=metadata, class_column="moa")
+        summary = summarise_neighbour_classes(
+            neighbours=neighbours, metadata=metadata, class_column="moa"
+        )
         self.assertIn("fraction_neighbours", summary.columns)
 
     def test_kmeans_clustering(self) -> None:
@@ -248,7 +259,9 @@ class CpatkCoreTests(unittest.TestCase):
     def test_cluster_summary(self) -> None:
         imputed = impute_features(features=self.features, method="median")
         clusters = run_kmeans(features=imputed, n_clusters=2)
-        summary = summarise_clusters(metadata=self.metadata, clusters=clusters["cluster"], group_columns=["moa"])
+        summary = summarise_clusters(
+            metadata=self.metadata, clusters=clusters["cluster"], group_columns=["moa"]
+        )
         self.assertIn("n_profiles", summary.columns)
 
     def test_pca(self) -> None:
@@ -264,14 +277,20 @@ class CpatkCoreTests(unittest.TestCase):
 
     def test_centroid_moa(self) -> None:
         imputed = impute_features(features=self.features, method="median")
-        centroids, summary = calculate_class_centroids(features=imputed, labels=self.metadata["moa"], min_class_size=1)
+        centroids, summary = calculate_class_centroids(
+            features=imputed, labels=self.metadata["moa"], min_class_size=1
+        )
         self.assertGreaterEqual(centroids.shape[0], 3)
         self.assertIn("n_profiles", summary.columns)
 
     def test_centroid_scores(self) -> None:
         imputed = impute_features(features=self.features, method="median")
-        centroids, _ = calculate_class_centroids(features=imputed, labels=self.metadata["moa"], min_class_size=1)
-        scores = score_profiles_against_centroids(query_features=imputed, centroids=centroids, top_n=2)
+        centroids, _ = calculate_class_centroids(
+            features=imputed, labels=self.metadata["moa"], min_class_size=1
+        )
+        scores = score_profiles_against_centroids(
+            query_features=imputed, centroids=centroids, top_n=2
+        )
         self.assertEqual(scores.groupby("query_index").size().iloc[0], 2)
 
     def test_knn_moa(self) -> None:
@@ -297,6 +316,7 @@ class CpatkCoreTests(unittest.TestCase):
             self.assertEqual(read_back.shape, self.table.shape)
             try:
                 import pyarrow  # type: ignore  # noqa: F401
+
                 parquet = write_table(data_frame=self.table, path=tmp / "table.parquet")
                 read_parquet = read_table(path=parquet)
                 self.assertEqual(read_parquet.shape, self.table.shape)
@@ -346,7 +366,9 @@ class CpatkCoreTests(unittest.TestCase):
             )
             self.assertTrue(all(path.exists() for path in paths))
             heat = pd.DataFrame([[1, 2], [3, 4]], index=["A", "B"], columns=["C", "D"])
-            heat_paths = plot_heatmap(matrix=heat, output_path_base=tmp / "heat", title="Heat", value_label="value")
+            heat_paths = plot_heatmap(
+                matrix=heat, output_path_base=tmp / "heat", title="Heat", value_label="value"
+            )
             self.assertTrue(all(path.exists() for path in heat_paths))
             metric_paths = plot_metric_by_group(
                 data_frame=pd.DataFrame({"group": ["a", "a", "b"], "metric": [1, 2, 3]}),

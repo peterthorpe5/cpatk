@@ -24,42 +24,27 @@ def aggregate_profile_table(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Aggregate profiles while preserving explicit replicate structure.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input profile table containing metadata and numeric measurements.
-    group_columns : Sequence[str]
-        Columns defining the desired output unit, for example source, plate,
-        well and compound for a replicate-preserving latent matrix.
-    feature_columns : Optional[Sequence[str]]
-        Optional explicit feature columns. When omitted, CPATK infers them.
-    metadata_columns : Optional[Sequence[str]]
-        Optional explicit metadata columns used during feature inference.
-    statistic : str
-        ``median`` or ``mean``.
-    minimum_rows_per_group : int
-        Minimum number of input profiles required for an output group.
-    preserve_metadata_columns : Optional[Sequence[str]]
-        Additional metadata columns preserved when constant within a group.
-    metadata_preservation_policy : str
-        Policy controlling how metadata that varies within aggregation
-        groups is handled.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        data_frame: Input profile table containing metadata and numeric measurements.
+        group_columns: Columns defining the desired output unit, for example source, plate, well
+            and compound for a replicate-preserving latent matrix.
+        feature_columns: Optional explicit feature columns. When omitted, CPATK infers them.
+        metadata_columns: Optional explicit metadata columns used during feature inference.
+        statistic: ``median`` or ``mean``.
+        minimum_rows_per_group: Minimum number of input profiles required for an output group.
+        preserve_metadata_columns: Additional metadata columns preserved when constant within a
+            group.
+        metadata_preservation_policy: Policy controlling how metadata that varies within
+            aggregation groups is handled.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame]
+    Returns:
         Tuple containing, in order, the aggregated profile table, and the aggregation audit table.
 
-    Raises
-    ------
-    TypeError
-        If an input has an unsupported type.
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        TypeError: If an input has an unsupported type.
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if not isinstance(data_frame, pd.DataFrame):
         raise TypeError("data_frame must be a pandas DataFrame.")
@@ -81,13 +66,9 @@ def aggregate_profile_table(
         )
 
     valid_groups = [column for column in group_columns if column in data_frame.columns]
-    missing_groups = [
-        column for column in group_columns if column not in data_frame.columns
-    ]
+    missing_groups = [column for column in group_columns if column not in data_frame.columns]
     if missing_groups:
-        raise ValueError(
-            "Aggregation group columns are missing: " + ", ".join(missing_groups)
-        )
+        raise ValueError("Aggregation group columns are missing: " + ", ".join(missing_groups))
     if not valid_groups:
         raise ValueError("At least one aggregation group column is required.")
 
@@ -101,9 +82,7 @@ def aggregate_profile_table(
             metadata_columns=inferred_metadata,
         )
     else:
-        selected_features = [
-            column for column in feature_columns if column in data_frame.columns
-        ]
+        selected_features = [column for column in feature_columns if column in data_frame.columns]
         missing_features = [
             column for column in feature_columns if column not in data_frame.columns
         ]
@@ -112,22 +91,17 @@ def aggregate_profile_table(
                 "Requested feature columns are missing: " + ", ".join(missing_features)
             )
     selected_features = [
-        column
-        for column in selected_features
-        if pd.api.types.is_numeric_dtype(data_frame[column])
+        column for column in selected_features if pd.api.types.is_numeric_dtype(data_frame[column])
     ]
     if not selected_features:
         raise ValueError("No numeric feature columns are available for aggregation.")
 
     grouped = data_frame.groupby(valid_groups, dropna=False, sort=False)
     counts = grouped.size().rename("n_input_profiles").reset_index()
-    eligible_counts = counts.loc[
-        counts["n_input_profiles"] >= int(minimum_rows_per_group)
-    ].copy()
+    eligible_counts = counts.loc[counts["n_input_profiles"] >= int(minimum_rows_per_group)].copy()
     if eligible_counts.empty:
         raise ValueError(
-            "No aggregation groups meet minimum_rows_per_group="
-            f"{minimum_rows_per_group}."
+            f"No aggregation groups meet minimum_rows_per_group={minimum_rows_per_group}."
         )
 
     numeric = data_frame.loc[:, valid_groups + selected_features].copy()
@@ -172,8 +146,7 @@ def aggregate_profile_table(
                 status = "fully_preserved"
             elif metadata_preservation_policy == "error":
                 raise ValueError(
-                    f"Metadata column '{column}' varies within {n_nonconstant} "
-                    "aggregation groups."
+                    f"Metadata column '{column}' varies within {n_nonconstant} aggregation groups."
                 )
             elif metadata_preservation_policy == "preserve_constant_groups":
                 constant = audit.loc[
@@ -210,9 +183,7 @@ def aggregate_profile_table(
                 "n_output_groups": int(aggregated.shape[0]),
                 "minimum_rows_per_group": int(minimum_rows_per_group),
                 "minimum_group_size": int(eligible_counts["n_input_profiles"].min()),
-                "median_group_size": float(
-                    eligible_counts["n_input_profiles"].median()
-                ),
+                "median_group_size": float(eligible_counts["n_input_profiles"].median()),
                 "maximum_group_size": int(eligible_counts["n_input_profiles"].max()),
                 "group_columns": ";".join(valid_groups),
                 "feature_columns": ";".join(selected_features),
@@ -251,10 +222,7 @@ def aggregate_profile_table(
             statistic,
             len(selected_features),
         )
-        if (
-            preservation_records
-            and aggregate_audit["metadata_preservation_warnings"].iloc[0]
-        ):
+        if preservation_records and aggregate_audit["metadata_preservation_warnings"].iloc[0]:
             logger.warning(
                 "Some requested metadata columns varied within aggregation groups. "
                 "The configured metadata-preservation policy was applied; see the "
@@ -272,28 +240,18 @@ def summarise_replicate_structure(
 ) -> pd.DataFrame:
     """Summarise whether an aggregated table supports contrastive positives.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table containing the metadata and feature values used by the
-        operation.
-    positive_column : str
-        Metadata column defining positive pairs for supervised contrastive
-        learning.
-    ignored_values : Optional[Sequence[str]]
-        Label values excluded from training, holdout selection, or summary
-        metrics.
+    Args:
+        data_frame: Input table containing the metadata and feature values used by the operation.
+        positive_column: Metadata column defining positive pairs for supervised contrastive
+            learning.
+        ignored_values: Label values excluded from training, holdout selection, or summary metrics.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Summary table describing whether an aggregated table supports contrastive positives.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if positive_column not in data_frame.columns:
         raise ValueError(f"positive_column is missing: {positive_column}")
@@ -305,18 +263,14 @@ def summarise_replicate_structure(
     counts = labels.value_counts(dropna=False)
     records: list[dict[str, object]] = []
     for label, count in counts.items():
-        normalised_label = " ".join(
-            str(label).strip().lower().replace("_", " ").split()
-        )
+        normalised_label = " ".join(str(label).strip().lower().replace("_", " ").split())
         records.append(
             {
                 "positive_label": str(label),
                 "normalised_positive_label": normalised_label,
                 "n_profiles": int(count),
                 "ignored": bool(normalised_label in ignored),
-                "has_positive_pair": bool(
-                    int(count) >= 2 and normalised_label not in ignored
-                ),
+                "has_positive_pair": bool(int(count) >= 2 and normalised_label not in ignored),
             }
         )
     report = pd.DataFrame.from_records(records)
@@ -329,7 +283,6 @@ def summarise_replicate_structure(
         report.loc[report["has_positive_pair"], "n_profiles"].sum()
     )
     report["fraction_profiles_in_repeated_trainable_labels"] = float(
-        report["n_profiles_in_repeated_trainable_labels"].iloc[0]
-        / max(1, data_frame.shape[0])
+        report["n_profiles_in_repeated_trainable_labels"].iloc[0] / max(1, data_frame.shape[0])
     )
     return report

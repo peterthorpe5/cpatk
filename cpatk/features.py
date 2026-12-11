@@ -75,6 +75,8 @@ DEFAULT_EXCLUDED_FEATURE_PREFIXES = (
 )
 
 DEFAULT_QC_NUMERIC_PATTERNS = (
+    "__n_objects",
+    "n_input_profiles",
     "count_",
     "mean_count_",
     "children_",
@@ -85,14 +87,10 @@ DEFAULT_QC_NUMERIC_PATTERNS = (
 def _normalise_text(value: object) -> str:
     """Return a lowercase alphanumeric-ish representation for matching.
 
-    Parameters
-    ----------
-    value : object
-        Input value to validate, normalise, or transform.
+    Args:
+        value: Input value to validate, normalise, or transform.
 
-    Returns
-    -------
-    str
+    Returns:
         Lower-case matching string with punctuation and repeated separators normalised.
     """
     return str(value).strip().lower().replace(" ", "_")
@@ -101,16 +99,11 @@ def _normalise_text(value: object) -> str:
 def parse_column_list(*, value: Optional[str]) -> Optional[List[str]]:
     """Parse a comma-, semicolon-, tab- or newline-separated column list.
 
-    Parameters
-    ----------
-    value : Optional[str]
-        Input value to validate, normalise, or transform.
+    Args:
+        value: Input value to validate, normalise, or transform.
 
-    Returns
-    -------
-    Optional[List[str]]
-        Resolved result, or None when no valid result is available under the
-        documented conditions.
+    Returns:
+        Resolved result, or None when no valid result is available under the documented conditions.
     """
     if value is None:
         return None
@@ -125,23 +118,16 @@ def parse_column_list(*, value: Optional[str]) -> Optional[List[str]]:
 def read_column_list_file(*, path: Optional[str]) -> Optional[List[str]]:
     """Read one column name per line from a text file when supplied.
 
-    Parameters
-    ----------
-    path : Optional[str]
-        Path to the input or output resource handled by the function.
+    Args:
+        path: Path to the input or output resource handled by the function.
 
-    Returns
-    -------
-    Optional[List[str]]
-        Resolved result, or None when no valid result is available under the
-        documented conditions.
+    Returns:
+        Resolved result, or None when no valid result is available under the documented conditions.
     """
     if not path:
         return None
     with open(path, "r", encoding="utf-8-sig") as handle:
-        lines = [
-            line.strip() for line in handle if line.strip() and not line.startswith("#")
-        ]
+        lines = [line.strip() for line in handle if line.strip() and not line.startswith("#")]
     return lines or None
 
 
@@ -153,31 +139,22 @@ def infer_metadata_columns(
 ) -> List[str]:
     """Infer likely metadata columns from names and data types.
 
-            Non-numeric columns are treated as metadata.  Numeric columns are treated as
-            metadata only when their names match known metadata patterns or when the user
-            explicitly requests them.  This prevents concentration/dose columns from
-            silently entering the image-feature matrix.
+    Non-numeric columns are treated as metadata. Numeric columns are treated as metadata only when
+    their names match known metadata patterns or when the user explicitly requests them. This
+    prevents concentration/dose columns from silently entering the image-feature matrix.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table containing the metadata and feature values used by the
-        operation.
-    additional_metadata_columns : Optional[Sequence[str]]
-        Additional columns to force into the metadata role during feature inference.
-    metadata_patterns : Sequence[str]
-        Regular-expression patterns used to identify metadata columns.
+    Args:
+        data_frame: Input table containing the metadata and feature values used by the operation.
+        additional_metadata_columns: Additional columns to force into the metadata role during
+            feature inference.
+        metadata_patterns: Regular-expression patterns used to identify metadata columns.
 
-    Returns
-    -------
-    List[str]
+    Returns:
         Ordered list containing the metadata column names.
     """
     metadata_columns: List[str] = []
     requested = set(additional_metadata_columns or [])
-    pattern = re.compile(
-        "|".join(re.escape(item) for item in metadata_patterns), re.IGNORECASE
-    )
+    pattern = re.compile("|".join(re.escape(item) for item in metadata_patterns), re.IGNORECASE)
     for column in data_frame.columns:
         column_text = _normalise_text(column)
         is_requested = column in requested
@@ -195,16 +172,11 @@ def looks_like_cellpainting_feature(
 ) -> bool:
     """Return whether a column name looks like a CellProfiler feature.
 
-    Parameters
-    ----------
-    column : str
-        Column name used by the operation.
-    feature_patterns : Sequence[str]
-        Regular-expression patterns used to identify feature columns.
+    Args:
+        column: Column name used by the operation.
+        feature_patterns: Regular-expression patterns used to identify feature columns.
 
-    Returns
-    -------
-    bool
+    Returns:
         True when the requested condition is satisfied; otherwise False.
     """
     column_text = _normalise_text(column)
@@ -219,18 +191,12 @@ def looks_like_excluded_numeric_column(
 ) -> tuple[bool, str]:
     """Classify numeric columns that should not be default analysis features.
 
-    Parameters
-    ----------
-    column : str
-        Column name used by the operation.
-    excluded_prefixes : Sequence[str]
-        Column-name prefixes that must not be treated as assay features.
-    qc_patterns : Sequence[str]
-        Regular-expression patterns used to identify quality-control columns.
+    Args:
+        column: Column name used by the operation.
+        excluded_prefixes: Column-name prefixes that must not be treated as assay features.
+        qc_patterns: Regular-expression patterns used to identify quality-control columns.
 
-    Returns
-    -------
-    tuple[bool, str]
+    Returns:
         Tuple containing, in order, the Boolean status, and the status or reason string.
     """
     column_text = _normalise_text(column)
@@ -253,29 +219,20 @@ def infer_feature_columns(
 ) -> List[str]:
     """Infer likely Cell Painting feature columns.
 
-            By default this selects numeric CellProfiler-style morphology/intensity
-            columns and excludes obvious identifiers, file/provenance fields, execution
-            times and object-count QC columns.  Users can always override this with an
-            explicit feature-column list.
+    By default this selects numeric CellProfiler-style morphology/intensity columns and excludes
+    obvious identifiers, file/provenance fields, execution times and object-count QC columns. Users
+    can always override this with an explicit feature-column list.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table containing the metadata and feature values used by the
-        operation.
-    metadata_columns : Optional[Sequence[str]]
-        Names of metadata columns that must be retained and excluded from
-        numeric feature calculations.
-    feature_patterns : Sequence[str]
-        Regular-expression patterns used to identify feature columns.
-    numeric_only : bool
-        Whether to retain only columns with numeric values.
-    include_qc_numeric : bool
-        Whether numeric QC and provenance columns may be included as analysis features.
+    Args:
+        data_frame: Input table containing the metadata and feature values used by the operation.
+        metadata_columns: Names of metadata columns that must be retained and excluded from numeric
+            feature calculations.
+        feature_patterns: Regular-expression patterns used to identify feature columns.
+        numeric_only: Whether to retain only columns with numeric values.
+        include_qc_numeric: Whether numeric QC and provenance columns may be included as analysis
+            features.
 
-    Returns
-    -------
-    List[str]
+    Returns:
         Ordered list containing the feature column names.
     """
     metadata_set = set(metadata_columns or [])
@@ -288,9 +245,7 @@ def infer_feature_columns(
         excluded, _ = looks_like_excluded_numeric_column(column=str(column))
         if excluded and not include_qc_numeric:
             continue
-        if looks_like_cellpainting_feature(
-            column=str(column), feature_patterns=feature_patterns
-        ):
+        if looks_like_cellpainting_feature(column=str(column), feature_patterns=feature_patterns):
             feature_columns.append(column)
 
     if not feature_columns:
@@ -316,27 +271,20 @@ def assign_column_roles(
 ) -> pd.DataFrame:
     """Create an auditable column-role table.
 
-            Returns a table explaining whether each column was treated as metadata,
-            feature, excluded numeric QC/provenance, or ignored non-feature content.
+    Returns a table explaining whether each column was treated as metadata, feature, excluded
+    numeric QC/provenance, or ignored non-feature content.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table containing the metadata and feature values used by the
-        operation.
-    metadata_columns : Optional[Sequence[str]]
-        Names of metadata columns that must be retained and excluded from
-        numeric feature calculations.
-    feature_columns : Optional[Sequence[str]]
-        Names of the numeric feature columns to include in the calculation.
-    additional_metadata_columns : Optional[Sequence[str]]
-        Additional columns to force into the metadata role during feature inference.
-    include_qc_numeric : bool
-        Whether numeric QC and provenance columns may be included as analysis features.
+    Args:
+        data_frame: Input table containing the metadata and feature values used by the operation.
+        metadata_columns: Names of metadata columns that must be retained and excluded from numeric
+            feature calculations.
+        feature_columns: Names of the numeric feature columns to include in the calculation.
+        additional_metadata_columns: Additional columns to force into the metadata role during
+            feature inference.
+        include_qc_numeric: Whether numeric QC and provenance columns may be included as analysis
+            features.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Data frame containing an auditable column-role table.
     """
     inferred_metadata = (
@@ -356,12 +304,8 @@ def assign_column_roles(
             include_qc_numeric=include_qc_numeric,
         )
     )
-    metadata_set = set(
-        column for column in inferred_metadata if column in data_frame.columns
-    )
-    feature_set = set(
-        column for column in inferred_features if column in data_frame.columns
-    )
+    metadata_set = set(column for column in inferred_metadata if column in data_frame.columns)
+    feature_set = set(column for column in inferred_features if column in data_frame.columns)
     records = []
     for column in data_frame.columns:
         series = data_frame[column]
@@ -407,25 +351,19 @@ def split_metadata_and_features(
 ) -> Tuple[pd.DataFrame, pd.DataFrame, List[str], List[str]]:
     """Split a table into metadata and numeric feature matrices.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table containing the metadata and feature values used by the
-        operation.
-    metadata_columns : Optional[Sequence[str]]
-        Names of metadata columns that must be retained and excluded from
-        numeric feature calculations.
-    feature_columns : Optional[Sequence[str]]
-        Names of the numeric feature columns to include in the calculation.
-    additional_metadata_columns : Optional[Sequence[str]]
-        Additional columns to force into the metadata role during feature inference.
-    include_qc_numeric : bool
-        Whether numeric QC and provenance columns may be included as analysis features.
+    Args:
+        data_frame: Input table containing the metadata and feature values used by the operation.
+        metadata_columns: Names of metadata columns that must be retained and excluded from numeric
+            feature calculations.
+        feature_columns: Names of the numeric feature columns to include in the calculation.
+        additional_metadata_columns: Additional columns to force into the metadata role during
+            feature inference.
+        include_qc_numeric: Whether numeric QC and provenance columns may be included as analysis
+            features.
 
-    Returns
-    -------
-    Tuple[pd.DataFrame, pd.DataFrame, List[str], List[str]]
-        Tuple containing, in order, the metadata table, the numeric feature matrix, the metadata column names, and the feature column names.
+    Returns:
+        Tuple containing, in order, the metadata table, the numeric feature matrix, the metadata
+        column names, and the feature column names.
     """
     if metadata_columns is None:
         metadata_columns = infer_metadata_columns(
@@ -433,9 +371,7 @@ def split_metadata_and_features(
             additional_metadata_columns=additional_metadata_columns,
         )
     else:
-        metadata_columns = [
-            column for column in metadata_columns if column in data_frame.columns
-        ]
+        metadata_columns = [column for column in metadata_columns if column in data_frame.columns]
 
     if feature_columns is None:
         feature_columns = infer_feature_columns(
@@ -444,29 +380,20 @@ def split_metadata_and_features(
             include_qc_numeric=include_qc_numeric,
         )
     else:
-        feature_columns = [
-            column for column in feature_columns if column in data_frame.columns
-        ]
+        feature_columns = [column for column in feature_columns if column in data_frame.columns]
 
     metadata = data_frame.loc[:, list(metadata_columns)].copy()
-    features = data_frame.loc[:, list(feature_columns)].apply(
-        pd.to_numeric, errors="coerce"
-    )
+    features = data_frame.loc[:, list(feature_columns)].apply(pd.to_numeric, errors="coerce")
     return metadata, features, list(metadata_columns), list(feature_columns)
 
 
 def make_column_inventory(*, data_frame: pd.DataFrame) -> pd.DataFrame:
     """Create a column-level inventory table.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table containing the metadata and feature values used by the
-        operation.
+    Args:
+        data_frame: Input table containing the metadata and feature values used by the operation.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Data frame containing a column-level inventory table.
     """
     records = []
@@ -485,34 +412,21 @@ def make_column_inventory(*, data_frame: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame.from_records(records)
 
 
-def validate_columns_present(
-    *, data_frame: pd.DataFrame, required_columns: Sequence[str]
-) -> None:
+def validate_columns_present(*, data_frame: pd.DataFrame, required_columns: Sequence[str]) -> None:
     """Raise an informative error if required columns are absent.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Input table containing the metadata and feature values used by the
-        operation.
-    required_columns : Sequence[str]
-        Column names that must be present for the operation to proceed.
+    Args:
+        data_frame: Input table containing the metadata and feature values used by the operation.
+        required_columns: Column names that must be present for the operation to proceed.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
-    missing = [
-        column for column in required_columns if column not in data_frame.columns
-    ]
+    missing = [column for column in required_columns if column not in data_frame.columns]
     if missing:
         raise ValueError(f"Missing required columns: {missing}")
 
@@ -520,14 +434,10 @@ def validate_columns_present(
 def summarise_feature_matrix(*, features: pd.DataFrame) -> pd.DataFrame:
     """Summarise a numeric feature matrix.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
+    Args:
+        features: Names of feature columns used in the calculation.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Summary table describing a numeric feature matrix.
     """
     records = []
@@ -539,25 +449,17 @@ def summarise_feature_matrix(*, features: pd.DataFrame) -> pd.DataFrame:
                 "feature": column,
                 "n_values": int(values.notna().sum()),
                 "missing_fraction": float(values.isna().mean()),
-                "mean": float(values.mean(skipna=True))
-                if values.notna().any()
-                else np.nan,
+                "mean": float(values.mean(skipna=True)) if values.notna().any() else np.nan,
                 "median": float(median) if values.notna().any() else np.nan,
-                "sd": float(values.std(skipna=True))
-                if values.notna().sum() > 1
-                else np.nan,
-                "variance": float(values.var(skipna=True))
-                if values.notna().sum() > 1
-                else np.nan,
-                "mad": float((values - median).abs().median(skipna=True))
-                if values.notna().any()
-                else np.nan,
-                "min": float(values.min(skipna=True))
-                if values.notna().any()
-                else np.nan,
-                "max": float(values.max(skipna=True))
-                if values.notna().any()
-                else np.nan,
+                "sd": float(values.std(skipna=True)) if values.notna().sum() > 1 else np.nan,
+                "variance": float(values.var(skipna=True)) if values.notna().sum() > 1 else np.nan,
+                "mad": (
+                    float((values - median).abs().median(skipna=True))
+                    if values.notna().any()
+                    else np.nan
+                ),
+                "min": float(values.min(skipna=True)) if values.notna().any() else np.nan,
+                "max": float(values.max(skipna=True)) if values.notna().any() else np.nan,
             }
         )
     return pd.DataFrame.from_records(records)

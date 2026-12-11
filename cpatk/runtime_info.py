@@ -17,14 +17,10 @@ from cpatk import __version__
 def _distribution_version(*, distribution_name: str) -> str:
     """Return an installed distribution version without importing it.
 
-    Parameters
-    ----------
-    distribution_name : str
-        Name understood by Python package metadata.
+    Args:
+        distribution_name: Name understood by Python package metadata.
 
-    Returns
-    -------
-    str
+    Returns:
         Installed version, or ``not_installed`` when unavailable.
     """
     try:
@@ -33,17 +29,16 @@ def _distribution_version(*, distribution_name: str) -> str:
         return "not_installed"
 
 
-def collect_runtime_info(*, working_directory: Optional[Path] = None) -> pd.DataFrame:
+def collect_runtime_info(
+    *, working_directory: Optional[Path] = None, check_device: bool = False
+) -> pd.DataFrame:
     """Collect deterministic runtime provenance for a CPATK analysis.
 
-    Parameters
-    ----------
-    working_directory : Optional[Path]
-        Directory to record. The current working directory is used by default.
+    Args:
+        check_device: Query the optional PyTorch runtime for CUDA and the active GPU.
+        working_directory: Directory to record. The current working directory is used by default.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Two-column table containing portable runtime keys and values.
     """
     resolved_directory = Path(working_directory or Path.cwd()).resolve()
@@ -71,6 +66,12 @@ def collect_runtime_info(*, working_directory: Optional[Path] = None) -> pd.Data
         "matplotlib",
         "plotly",
         "torch",
+        "pyarrow",
+        "umap-learn",
+        "phate",
+        "shap",
+        "openpyxl",
+        "jinja2",
     ]:
         records.append(
             {
@@ -79,5 +80,19 @@ def collect_runtime_info(*, working_directory: Optional[Path] = None) -> pd.Data
                     distribution_name=distribution_name,
                 ),
             }
+        )
+    if check_device:
+        try:
+            import torch
+
+            available = torch.cuda.is_available()
+            device = torch.cuda.get_device_name() if available else "cpu"
+        except (ImportError, OSError, RuntimeError) as error:
+            available, device = False, f"unavailable: {error}"
+        records.extend(
+            [
+                {"item": "torch_cuda_available", "value": str(available)},
+                {"item": "torch_device", "value": device},
+            ]
         )
     return pd.DataFrame.from_records(records, columns=["item", "value"])

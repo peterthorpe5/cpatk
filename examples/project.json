@@ -1,0 +1,9 @@
+{
+  "title": "My Cell Painting experiment",
+  "metadata": "metadata.tsv",
+  "sources": {"source_1": "raw/source_1"},
+  "image_keys": ["Metadata_Plate", "ImageNumber"],
+  "label": "cpd_id",
+  "block": "Metadata_Plate",
+  "exclude_labels": ["DMSO", "empty", "blank"]
+}

@@ -27,14 +27,10 @@ class AiAvailability:
 def check_backend_availability(*, backend_name: str = "clipn") -> AiAvailability:
     """Check whether an optional AI backend can be imported.
 
-    Parameters
-    ----------
-    backend_name : str
-        Python module name for the backend.
+    Args:
+        backend_name: Python module name for the backend.
 
-    Returns
-    -------
-    AiAvailability
+    Returns:
         Availability status and message.
     """
     try:
@@ -55,14 +51,10 @@ def check_backend_availability(*, backend_name: str = "clipn") -> AiAvailability
 def make_ai_status_table(*, backend_name: str = "clipn") -> pd.DataFrame:
     """Create a one-row table describing optional AI backend availability.
 
-    Parameters
-    ----------
-    backend_name : str
-        Backend module name.
+    Args:
+        backend_name: Backend module name.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         AI backend status table.
     """
     status = check_backend_availability(backend_name=backend_name)
@@ -85,26 +77,13 @@ def run_optional_clipn_placeholder(
 ) -> Dict[str, pd.DataFrame]:
     """Provide the compatibility entry point for optional CLIPn execution.
 
-    Parameters
-    ----------
-    input_tables : Dict[str, pd.DataFrame]
-        Named input tables.
-    config : Optional[Dict[str, Any]]
-        Optional CLIPn configuration.
-    logger : Optional[logging.Logger]
-        Optional logger.
+    Args:
+        input_tables: Named input tables.
+        config: Optional CLIPn configuration.
+        logger: Optional logger.
 
-    Returns
-    -------
-    Dict[str, pd.DataFrame]
+    Returns:
         Tables describing why CLIPn was or was not run.
-
-    Notes
-    -----
-    The first CPATK release keeps CLIPn integration optional and explicit.
-    This function is intentionally conservative so the package can be used
-    without AI dependencies. A future version can replace this with a concrete
-    adapter around the preferred CLIPn implementation.
     """
     status = check_backend_availability(backend_name="clipn")
     if logger is not None:
@@ -116,7 +95,10 @@ def run_optional_clipn_placeholder(
                 "backend_available": status.available,
                 "n_input_tables": len(input_tables),
                 "message": status.message,
-                "next_step": "Use cpatk classical workflow now; add configured CLIPn adapter in a later CPATK release.",
+                "next_step": (
+                    "Use cpatk-clipn for a configured external backend or cpatk-contrastive for the"
+                    " native encoder."
+                ),
             }
         ]
     )

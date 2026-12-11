@@ -14,14 +14,10 @@ def calculate_feature_qc(
 ) -> pd.DataFrame:
     """Calculate feature-level QC metrics.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Numeric feature matrix.
+    Args:
+        features: Numeric feature matrix.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Feature-level QC table.
     """
     records = []
@@ -34,16 +30,14 @@ def calculate_feature_qc(
                 "variance": float(values.var(skipna=True)),
                 "sd": float(values.std(skipna=True)),
                 "median": float(values.median(skipna=True)),
-                "mad": float(
-                    (values - values.median(skipna=True)).abs().median(skipna=True)
-                ),
+                "mad": float((values - values.median(skipna=True)).abs().median(skipna=True)),
                 "n_unique": int(values.nunique(dropna=True)),
                 "zero_fraction": float((values == 0).mean()) if len(values) else 0.0,
-                "finite_fraction": float(
-                    np.isfinite(values.to_numpy(dtype=float, copy=False)).mean()
-                )
-                if len(values)
-                else 0.0,
+                "finite_fraction": (
+                    float(np.isfinite(values.to_numpy(dtype=float, copy=False)).mean())
+                    if len(values)
+                    else 0.0
+                ),
                 "near_zero_variance": bool(values.var(skipna=True) <= 1e-12),
                 "all_missing": bool(values.notna().sum() == 0),
             }
@@ -58,16 +52,11 @@ def calculate_sample_qc(
 ) -> pd.DataFrame:
     """Calculate sample- or object-level QC metrics.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Numeric feature matrix.
-    metadata : Optional[pd.DataFrame]
-        Optional metadata to append to the QC table.
+    Args:
+        features: Numeric feature matrix.
+        metadata: Optional metadata to append to the QC table.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Row-level QC table.
     """
     qc = pd.DataFrame(
@@ -93,23 +82,14 @@ def select_features_by_qc(
 ) -> Tuple[List[str], pd.DataFrame]:
     """Select features passing missingness and variance thresholds.
 
-    Parameters
-    ----------
-    feature_qc : pd.DataFrame
-        Feature-level QC table from :func:`calculate_feature_qc`.
-    max_missing_fraction : float
-        Maximum allowed fraction of missing values.
-    min_variance : float
-        Minimum allowed variance.
-    min_unique_values : int
-        Minimum number of unique non-missing values.
-    max_zero_fraction : float
-        Maximum allowed fraction of exact zero values. Leave at 1.0 to
-        disable.
+    Args:
+        feature_qc: Feature-level QC table from :func:`calculate_feature_qc`.
+        max_missing_fraction: Maximum allowed fraction of missing values.
+        min_variance: Minimum allowed variance.
+        min_unique_values: Minimum number of unique non-missing values.
+        max_zero_fraction: Maximum allowed fraction of exact zero values. Leave at 1.0 to disable.
 
-    Returns
-    -------
-    Tuple[List[str], pd.DataFrame]
+    Returns:
         Selected feature names and feature QC table with status columns.
     """
     qc = feature_qc.copy()
@@ -136,16 +116,11 @@ def flag_samples_by_qc(
 ) -> pd.DataFrame:
     """Flag rows passing sample-level QC.
 
-    Parameters
-    ----------
-    sample_qc : pd.DataFrame
-        Sample-level QC table from :func:`calculate_sample_qc`.
-    max_missing_fraction : float
-        Maximum allowed row missingness.
+    Args:
+        sample_qc: Sample-level QC table from :func:`calculate_sample_qc`.
+        max_missing_fraction: Maximum allowed row missingness.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         QC table with pass/fail columns.
     """
     qc = sample_qc.copy()
@@ -161,16 +136,11 @@ def robust_z_score(
 ) -> pd.Series:
     """Calculate robust z-scores using median and MAD.
 
-    Parameters
-    ----------
-    values : pd.Series
-        Numeric values.
-    epsilon : float
-        Small constant to avoid division by zero.
+    Args:
+        values: Numeric values.
+        epsilon: Small constant to avoid division by zero.
 
-    Returns
-    -------
-    pd.Series
+    Returns:
         Robust z-scores.
     """
     numeric = pd.to_numeric(values, errors="coerce")
@@ -189,27 +159,17 @@ def flag_profile_outliers(
 ) -> pd.DataFrame:
     """Flag outlying profiles using robust z-scores.
 
-    Parameters
-    ----------
-    data_frame : pd.DataFrame
-        Profile table containing metrics to inspect.
-    metric_columns : Sequence[str]
-        Numeric metric columns to score.
-    group_columns : Optional[Sequence[str]]
-        Optional grouping columns. Robust z-scores are calculated within
-        group.
-    robust_z_threshold : float
-        Absolute robust z-score threshold.
+    Args:
+        data_frame: Profile table containing metrics to inspect.
+        metric_columns: Numeric metric columns to score.
+        group_columns: Optional grouping columns. Robust z-scores are calculated within group.
+        robust_z_threshold: Absolute robust z-score threshold.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Table with one robust z-score and flag per metric.
     """
     output = data_frame.copy()
-    valid_metric_columns = [
-        column for column in metric_columns if column in output.columns
-    ]
+    valid_metric_columns = [column for column in metric_columns if column in output.columns]
     if not group_columns:
         for column in valid_metric_columns:
             z_column = f"{column}_robust_z"
@@ -221,9 +181,7 @@ def flag_profile_outliers(
     for column in valid_metric_columns:
         z_column = f"{column}_robust_z"
         output[z_column] = np.nan
-        for _, index_values in output.groupby(
-            group_columns, dropna=False
-        ).groups.items():
+        for _, index_values in output.groupby(group_columns, dropna=False).groups.items():
             output.loc[index_values, z_column] = robust_z_score(
                 values=output.loc[index_values, column]
             )
@@ -238,25 +196,18 @@ def summarise_qc(
 ) -> pd.DataFrame:
     """Summarise feature and sample QC results.
 
-    Parameters
-    ----------
-    feature_qc : pd.DataFrame
-        Feature QC table.
-    sample_qc : pd.DataFrame
-        Sample QC table.
+    Args:
+        feature_qc: Feature QC table.
+        sample_qc: Sample QC table.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Compact QC summary.
     """
     summary = [
         {"item": "n_features_total", "value": int(feature_qc.shape[0])},
         {
             "item": "n_features_passing_qc",
-            "value": int(
-                feature_qc.get("feature_qc_pass", pd.Series(dtype=bool)).sum()
-            ),
+            "value": int(feature_qc.get("feature_qc_pass", pd.Series(dtype=bool)).sum()),
         },
         {"item": "n_samples_total", "value": int(sample_qc.shape[0])},
         {

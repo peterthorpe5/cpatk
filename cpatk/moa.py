@@ -20,40 +20,26 @@ def calculate_class_centroids(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Calculate class centroids for known mechanisms of action.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    labels : pd.Series
-        One-dimensional labels aligned to the input rows.
-    min_class_size : int
-        Minimum number of samples required for a class to be evaluated.
-    statistic : str
-        Aggregation statistic to apply; supported values are validated by
-        the function.
+    Args:
+        features: Names of feature columns used in the calculation.
+        labels: One-dimensional labels aligned to the input rows.
+        min_class_size: Minimum number of samples required for a class to be evaluated.
+        statistic: Aggregation statistic to apply; supported values are validated by the function.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame]
+    Returns:
         Tuple containing, in order, the class-centroid table, and the class-size table.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if features.shape[0] != len(labels):
         raise ValueError("features and labels must contain the same number of rows.")
     statistic = statistic.lower()
     table = features.copy()
     table["__label__"] = labels.astype(str).to_numpy()
-    counts = (
-        table.groupby("__label__", dropna=False).size().reset_index(name="n_profiles")
-    )
-    valid_labels = counts.loc[
-        counts["n_profiles"] >= min_class_size, "__label__"
-    ].tolist()
+    counts = table.groupby("__label__", dropna=False).size().reset_index(name="n_profiles")
+    valid_labels = counts.loc[counts["n_profiles"] >= min_class_size, "__label__"].tolist()
     filtered = table.loc[table["__label__"].isin(valid_labels)]
     if statistic == "median":
         centroids = filtered.groupby("__label__").median(numeric_only=True)
@@ -71,16 +57,11 @@ def calculate_class_centroids(
 def _similarity_from_distance(*, distance: np.ndarray, metric: str) -> np.ndarray:
     """Convert distances to a bounded larger-is-better similarity score.
 
-    Parameters
-    ----------
-    distance : np.ndarray
-        Distance value or distance metric used by the calculation.
-    metric : str
-        Distance or similarity metric used by the calculation.
+    Args:
+        distance: Distance value or distance metric used by the calculation.
+        metric: Distance or similarity metric used by the calculation.
 
-    Returns
-    -------
-    np.ndarray
+    Returns:
         NumPy array containing the calculated values.
     """
     if metric in {"cosine", "correlation"}:
@@ -91,17 +72,11 @@ def _similarity_from_distance(*, distance: np.ndarray, metric: str) -> np.ndarra
 def _softmax(values: np.ndarray, temperature: float = 0.1) -> np.ndarray:
     """Numerically stable softmax for centroid confidence scores.
 
-    Parameters
-    ----------
-    values : np.ndarray
-        Input values to transform, compare, or encode.
-    temperature : float
-        Positive temperature parameter controlling contrastive-logit
-        scaling.
+    Args:
+        values: Input values to transform, compare, or encode.
+        temperature: Positive temperature parameter controlling contrastive-logit scaling.
 
-    Returns
-    -------
-    np.ndarray
+    Returns:
         NumPy array containing the calculated values.
     """
     temperature = max(float(temperature), 1e-12)
@@ -124,42 +99,27 @@ def score_profiles_against_centroids(
 ) -> pd.DataFrame:
     """Score query profiles against class centroids.
 
-            The returned long table contains rank, distance, similarity, an approximate
-            softmax confidence and the margin from the next-best centroid.  The scores
-            are useful for triage but should be validated using replicate consistency
-            and cross-validation when known MOA labels are available.
+    The returned long table contains rank, distance, similarity, an approximate softmax confidence
+    and the margin from the next-best centroid. The scores are useful for triage but should be
+    validated using replicate consistency and cross-validation when known MOA labels are available.
 
-    Parameters
-    ----------
-    query_features : pd.DataFrame
-        Feature values for the query profile or query group.
-    centroids : pd.DataFrame
-        Numeric group-centroid matrix.
-    metric : str
-        Distance or similarity metric used by the calculation.
-    top_n : int
-        Maximum number of highest-ranked results to return.
-    confidence_temperature : float
-        Positive scaling parameter used to calibrate confidence scores.
+    Args:
+        query_features: Feature values for the query profile or query group.
+        centroids: Numeric group-centroid matrix.
+        metric: Distance or similarity metric used by the calculation.
+        top_n: Maximum number of highest-ranked results to return.
+        confidence_temperature: Positive scaling parameter used to calibrate confidence scores.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Table of scores for query profiles against class centroids.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
-    shared_columns = [
-        column for column in query_features.columns if column in centroids.columns
-    ]
+    shared_columns = [column for column in query_features.columns if column in centroids.columns]
     if not shared_columns:
-        raise ValueError(
-            "No shared feature columns between query features and centroids."
-        )
+        raise ValueError("No shared feature columns between query features and centroids.")
     distances = pairwise_distances(
         X=query_features.loc[:, shared_columns],
         Y=centroids.loc[:, shared_columns],
@@ -203,39 +163,28 @@ def classify_by_knn(
 ) -> pd.DataFrame | tuple[pd.DataFrame, pd.DataFrame]:
     """Classify query profiles using K-nearest neighbours.
 
-    Parameters
-    ----------
-    train_features : pd.DataFrame
-        Training feature matrix.
-    train_labels : pd.Series
-        Training labels aligned to the training feature matrix.
-    query_features : pd.DataFrame
-        Feature values for the query profile or query group.
-    n_neighbors : int
-        Number of neighbors used by the operation.
-    weights : str
-        Numeric weights applied to samples, features, or model terms.
-    return_neighbour_table : bool
-        Whether the function returns the long-form neighbour table in addition to summary metrics.
+    Args:
+        train_features: Training feature matrix.
+        train_labels: Training labels aligned to the training feature matrix.
+        query_features: Feature values for the query profile or query group.
+        n_neighbors: Number of neighbors used by the operation.
+        weights: Numeric weights applied to samples, features, or model terms.
+        return_neighbour_table: Whether the function returns the long-form neighbour table in
+            addition to summary metrics.
 
-    Returns
-    -------
-    pd.DataFrame | tuple[pd.DataFrame, pd.DataFrame]
-        Tuple containing, in order, the calculated result, and the data frame built from the neighbour records.
+    Returns:
+        Tuple containing, in order, the calculated result, and the data frame built from the
+        neighbour records.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     shared_columns = [
         column for column in train_features.columns if column in query_features.columns
     ]
     if not shared_columns:
-        raise ValueError(
-            "No shared feature columns between training and query features."
-        )
+        raise ValueError("No shared feature columns between training and query features.")
     clean_labels = train_labels.astype(str).reset_index(drop=True)
     n_neighbors = min(max(1, int(n_neighbors)), train_features.shape[0])
     model = KNeighborsClassifier(n_neighbors=n_neighbors, weights=weights)
@@ -258,9 +207,7 @@ def classify_by_knn(
     if not return_neighbour_table:
         return result
 
-    distances, indices = model.kneighbors(
-        X=query_x, n_neighbors=n_neighbors, return_distance=True
-    )
+    distances, indices = model.kneighbors(X=query_x, n_neighbors=n_neighbors, return_distance=True)
     neighbour_records = []
     train_index_values = list(train_features.index)
     for query_row, query_index in enumerate(query_features.index):
@@ -287,27 +234,18 @@ def calculate_nearest_neighbour_moa_enrichment(
 ) -> pd.DataFrame:
     """Calculate hypergeometric enrichment of MOA classes among neighbours.
 
-    Parameters
-    ----------
-    neighbour_table : pd.DataFrame
-        Long-form nearest-neighbour result table.
-    class_labels : pd.Series
-        Ordered class labels represented by model outputs.
-    class_column : str
-        Name of the column containing class.
-    query_column : str
-        Name of the column containing query.
+    Args:
+        neighbour_table: Long-form nearest-neighbour result table.
+        class_labels: Ordered class labels represented by model outputs.
+        class_column: Name of the column containing class.
+        query_column: Name of the column containing query.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Table containing calculated hypergeometric enrichment of MOA classes among neighbours.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if class_column not in neighbour_table.columns:
         raise ValueError(f"Neighbour table is missing class column: {class_column}")
@@ -331,9 +269,9 @@ def calculate_nearest_neighbour_moa_enrichment(
                     "observed_neighbours_in_class": int(observed),
                     "background_profiles_in_class": background_class_count,
                     "background_profiles_total": total_background,
-                    "fraction_neighbours_in_class": float(observed / n_neighbours)
-                    if n_neighbours
-                    else np.nan,
+                    "fraction_neighbours_in_class": (
+                        float(observed / n_neighbours) if n_neighbours else np.nan
+                    ),
                     "hypergeom_p_value": float(p_value),
                 }
             )
@@ -353,20 +291,13 @@ def leave_one_out_centroid_validation(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Validate centroid MOA classification using leave-one-out profiles.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    labels : pd.Series
-        One-dimensional labels aligned to the input rows.
-    min_class_size : int
-        Minimum number of samples required for a class to be evaluated.
-    metric : str
-        Distance or similarity metric used by the calculation.
+    Args:
+        features: Names of feature columns used in the calculation.
+        labels: One-dimensional labels aligned to the input rows.
+        min_class_size: Minimum number of samples required for a class to be evaluated.
+        metric: Distance or similarity metric used by the calculation.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame]
+    Returns:
         Tuple containing, in order, the prediction table, and the summary table.
     """
     clean_labels = labels.astype(str).reset_index(drop=True)
@@ -423,38 +354,24 @@ def summarise_moa_predictions(
 ) -> pd.DataFrame:
     """Summarise predicted mechanisms of action.
 
-    Parameters
-    ----------
-    predictions : pd.DataFrame
-        Model predictions aligned to the evaluated samples.
-    group_columns : Optional[Sequence[str]]
-        Metadata columns that jointly define aggregation or comparison
-        groups.
+    Args:
+        predictions: Model predictions aligned to the evaluated samples.
+        group_columns: Metadata columns that jointly define aggregation or comparison groups.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Summary table describing predicted mechanisms of action.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if "predicted_class" not in predictions.columns:
         raise ValueError("Prediction table must contain predicted_class.")
-    group_columns = [
-        column for column in (group_columns or []) if column in predictions.columns
-    ]
+    group_columns = [column for column in (group_columns or []) if column in predictions.columns]
     grouped = group_columns + ["predicted_class"]
-    counts = (
-        predictions.groupby(grouped, dropna=False).size().reset_index(name="n_profiles")
-    )
+    counts = predictions.groupby(grouped, dropna=False).size().reset_index(name="n_profiles")
     if group_columns:
-        totals = counts.groupby(group_columns, dropna=False)["n_profiles"].transform(
-            "sum"
-        )
+        totals = counts.groupby(group_columns, dropna=False)["n_profiles"].transform("sum")
     else:
         totals = counts["n_profiles"].sum()
     counts["fraction"] = counts["n_profiles"] / totals
@@ -471,34 +388,24 @@ def calculate_moa_separability(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Compare within-MOA and between-MOA distances with a permutation null.
 
-            A useful MOA classifier should not only produce labels; known profiles from
-            the same MOA should also tend to be closer to each other than to profiles
-            from other MOAs. This diagnostic estimates the observed within-minus-between
-            distance separation and compares it with shuffled MOA labels.
+    A useful MOA classifier should not only produce labels; known profiles from the same MOA should
+    also tend to be closer to each other than to profiles from other MOAs. This diagnostic
+    estimates the observed within-minus-between distance separation and compares it with shuffled
+    MOA labels.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Names of feature columns used in the calculation.
-    labels : pd.Series
-        One-dimensional labels aligned to the input rows.
-    metric : str
-        Distance or similarity metric used by the calculation.
-    n_permutations : int
-        Number of permutations used by the operation.
-    random_state : int
-        Random seed used to make sampling and model fitting reproducible.
+    Args:
+        features: Names of feature columns used in the calculation.
+        labels: One-dimensional labels aligned to the input rows.
+        metric: Distance or similarity metric used by the calculation.
+        n_permutations: Number of permutations used by the operation.
+        random_state: Random seed used to make sampling and model fitting reproducible.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame]
+    Returns:
         Tuple containing, in order, the summary table, and the permutation-null table.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     if features.shape[0] != len(labels):
         raise ValueError("features and labels must contain the same number of rows.")
@@ -506,9 +413,7 @@ def calculate_moa_separability(
         raise ValueError("n_permutations must be at least 1.")
     clean_features = features.apply(pd.to_numeric, errors="coerce")
     if clean_features.isna().any().any():
-        raise ValueError(
-            "MOA separability requires preprocessed features without missing values."
-        )
+        raise ValueError("MOA separability requires preprocessed features without missing values.")
     clean_labels = labels.astype(str).reset_index(drop=True)
     distances = pairwise_distances(X=clean_features, metric=metric)
     same = clean_labels.to_numpy()[:, None] == clean_labels.to_numpy()[None, :]
@@ -534,15 +439,9 @@ def calculate_moa_separability(
             if null_within.size and null_between.size
             else np.nan
         )
-        null_records.append(
-            {"permutation_index": int(iteration), "null_separation": null_score}
-        )
+        null_records.append({"permutation_index": int(iteration), "null_separation": null_score})
     null_table = pd.DataFrame.from_records(null_records)
-    null_values = (
-        pd.to_numeric(null_table["null_separation"], errors="coerce")
-        .dropna()
-        .to_numpy()
-    )
+    null_values = pd.to_numeric(null_table["null_separation"], errors="coerce").dropna().to_numpy()
     empirical_p = (
         float((1.0 + np.sum(null_values >= observed)) / (len(null_values) + 1.0))
         if len(null_values)
@@ -554,16 +453,16 @@ def calculate_moa_separability(
                 "metric": metric,
                 "n_profiles": int(clean_features.shape[0]),
                 "n_classes": int(clean_labels.nunique()),
-                "median_within_moa_distance": float(np.nanmedian(within))
-                if within.size
-                else np.nan,
-                "median_between_moa_distance": float(np.nanmedian(between))
-                if between.size
-                else np.nan,
+                "median_within_moa_distance": (
+                    float(np.nanmedian(within)) if within.size else np.nan
+                ),
+                "median_between_moa_distance": (
+                    float(np.nanmedian(between)) if between.size else np.nan
+                ),
                 "observed_between_minus_within": observed,
-                "null_mean_between_minus_within": float(np.nanmean(null_values))
-                if len(null_values)
-                else np.nan,
+                "null_mean_between_minus_within": (
+                    float(np.nanmean(null_values)) if len(null_values) else np.nan
+                ),
                 "empirical_p_value": empirical_p,
                 "n_permutations": int(n_permutations),
             }
@@ -580,18 +479,12 @@ def summarise_prediction_confidence(
 ) -> pd.DataFrame:
     """Summarise confidence columns from MOA prediction tables.
 
-    Parameters
-    ----------
-    predictions : pd.DataFrame
-        Model predictions aligned to the evaluated samples.
-    probability_column : str
-        Name of the column containing probability.
-    margin_column : str
-        Name of the column containing margin.
+    Args:
+        predictions: Model predictions aligned to the evaluated samples.
+        probability_column: Name of the column containing probability.
+        margin_column: Name of the column containing margin.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Summary table describing confidence columns from MOA prediction tables.
     """
     records = []

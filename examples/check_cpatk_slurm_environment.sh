@@ -3,6 +3,8 @@
 #SBATCH --output=slurm-%x-%j.out
 #SBATCH --error=slurm-%x-%j.err
 #SBATCH --partition=general
+#SBATCH --account=barton
+#SBATCH --qos=normal
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
 #SBATCH --time=00:30:00
@@ -20,10 +22,10 @@ command -v python
 python --version
 command -v cpatk-preprocess
 command -v cpatk-runtime-info
-cpatk-runtime-info
+cpatk-runtime-info --check-device
 
 if command -v nvidia-smi >/dev/null 2>&1; then
-  nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader
+  nvidia-smi
 else
   echo "No nvidia-smi command is visible in this allocation."
 fi

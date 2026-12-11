@@ -15,15 +15,24 @@ from cpatk.strategy_selection import summarise_preprocessing_strategies
 def build_parser() -> argparse.ArgumentParser:
     """Build the command-line argument parser.
 
-    Returns
-    -------
-    argparse.ArgumentParser
-        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    Returns:
+        Argument parser configured with the command-line options, defaults, validation rules, and
+        help text for this command.
     """
     parser = argparse.ArgumentParser(description="Create a CPATK HTML summary report.")
     parser.add_argument("--output_html", required=True)
+    parser.add_argument(
+        "--embed_tables",
+        action="store_true",
+        help="Embed full input tables as downloadable gzip TSVs.",
+    )
     parser.add_argument("--title", default="CPATK Cell Painting analysis report")
     parser.add_argument("--table", action="append", default=[])
+    parser.add_argument(
+        "--disable_auto_discover_tables",
+        action="store_true",
+        help="Only show explicitly named evidence tables.",
+    )
     parser.add_argument("--plot", action="append", default=[])
     parser.add_argument("--narrative", default=None)
     parser.add_argument("--warning", action="append", default=[])
@@ -76,14 +85,10 @@ def build_parser() -> argparse.ArgumentParser:
 def parse_named_paths(*, values: list[str]) -> dict[str, Path]:
     """Parse name=path arguments.
 
-    Parameters
-    ----------
-    values : list[str]
-        Input values to transform, compare, or encode.
+    Args:
+        values: Input values to transform, compare, or encode.
 
-    Returns
-    -------
-    dict[str, Path]
+    Returns:
         Mapping from each user-supplied label to its parsed filesystem path.
     """
     parsed = {}
@@ -93,24 +98,59 @@ def parse_named_paths(*, values: list[str]) -> dict[str, Path]:
         else:
             path = value
             name = Path(path).stem
+        if not name.strip() or not path.strip() or name in parsed:
+            raise ValueError(f"Expected a distinct non-empty table label and path: {value!r}")
         parsed[name] = Path(path)
     return parsed
+
+
+def discover_summary_tables(*, root: Path, limit: int = 24) -> dict[str, Path]:
+    """Find compact numerical summaries in the run root and its stage directories.
+
+    Args:
+        root: Run directory to inspect up to two levels below its root.
+        limit: Maximum number of reported summaries.
+
+    Returns:
+        Mapping of unique relative stage and table labels to readable TSV files.
+    """
+    basenames = {
+        "run_status.tsv",
+        "profile_build_summary.tsv",
+        "preprocessing_summary.tsv",
+        "retrieval_by_block.tsv",
+        "assay_designs.tsv",
+        "assay_runs.tsv",
+        "public_retrieval.tsv",
+        "synthetic_validation_decision_summary.tsv",
+        "normalisation_strategy_comparison.tsv",
+        "contrastive_learning_training_summary.tsv",
+        "metadata_validation_summary.tsv",
+    }
+    found = {}
+    for pattern in ("*.tsv", "*/*.tsv", "*/*/*.tsv"):
+        for path in sorted(root.glob(pattern)):
+            if len(found) >= limit:
+                return found
+            if path.name in basenames and path.is_file() and 0 < path.stat().st_size <= 2_000_000:
+                label = str(path.relative_to(root).with_suffix("")).replace("_", " ")
+                found[label] = path
+    return found
 
 
 def main() -> None:
     """Run the command-line entry point.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
     """
     args = build_parser().parse_args()
     output_html = Path(args.output_html)
-    logger = configure_logging(
-        log_file=output_html.with_suffix(".log"), log_level=args.log_level
-    )
+    logger = configure_logging(log_file=output_html.with_suffix(".log"), log_level=args.log_level)
     table_paths = parse_named_paths(values=args.table)
+    if not table_paths and not args.disable_auto_discover_tables:
+        table_root = Path(args.auto_plot_root) if args.auto_plot_root else output_html.parent
+        table_paths = discover_summary_tables(root=table_root)
     tables = {}
     for name, path in table_paths.items():
         tables[name] = read_table(path=path, logger=logger)
@@ -133,17 +173,13 @@ def main() -> None:
     explicit_plot_paths = [Path(value) for value in args.plot]
     auto_plot_paths: list[Path] = []
     if not args.disable_auto_discover_plots:
-        auto_root = (
-            Path(args.auto_plot_root) if args.auto_plot_root else output_html.parent
-        )
+        auto_root = Path(args.auto_plot_root) if args.auto_plot_root else output_html.parent
         auto_plot_paths = discover_plot_paths(
             root_dir=auto_root,
             output_html=output_html,
             max_plots=args.max_auto_plots,
         )
-        logger.info(
-            "Auto-discovered %s plot/output files for report.", len(auto_plot_paths)
-        )
+        logger.info("Auto-discovered %s plot/output files for report.", len(auto_plot_paths))
 
     seen = set()
     plot_paths = []
@@ -164,6 +200,7 @@ def main() -> None:
         methods_text=default_methods_text(),
         warnings=args.warning,
         max_table_rows=args.max_table_rows,
+        embed_tables=args.embed_tables,
     )
     logger.info("CPATK report written: %s", output_html)
 

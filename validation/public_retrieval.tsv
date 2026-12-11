@@ -1,0 +1,7 @@
+comparison	cell_line	candidate_set	wells	scored	top1	expected
+A549 / other_plate	A549	other_plate	1152	984	0.061991869918699184	0.0126598750743605
+A549 / other_plate_different_well	A549	other_plate_different_well	1152	984	0.027439024390243903	0.009640486313120011
+ES2 / other_plate	ES2	other_plate	1152	984	0.22459349593495934	0.0126598750743605
+ES2 / other_plate_different_well	ES2	other_plate_different_well	1152	984	0.12601626016260162	0.009640486313120011
+HCC44 / other_plate	HCC44	other_plate	1152	984	0.22357723577235772	0.0126598750743605
+HCC44 / other_plate_different_well	HCC44	other_plate_different_well	1152	984	0.11483739837398374	0.009640486313120011

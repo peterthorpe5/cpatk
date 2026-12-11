@@ -91,22 +91,14 @@ class NativeContrastiveResult:
 def require_torch_stack(*, purpose: str) -> None:
     """Raise a clear error if PyTorch is unavailable.
 
-    Parameters
-    ----------
-    purpose : str
-        Human-readable description used to provide a clear dependency or
-        validation error.
+    Args:
+        purpose: Human-readable description used to provide a clear dependency or validation error.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
 
-
-    Raises
-    ------
-    ImportError
-        If a required optional dependency is unavailable.
+    Raises:
+        ImportError: If a required optional dependency is unavailable.
     """
     if TORCH_IMPORT_ERROR is not None or torch is None or nn is None:
         raise ImportError(
@@ -119,24 +111,16 @@ def require_torch_stack(*, purpose: str) -> None:
 def validate_native_contrastive_config(*, config: NativeContrastiveConfig) -> None:
     """Validate native contrastive configuration before allocating model resources.
 
-    Parameters
-    ----------
-    config : NativeContrastiveConfig
-        Native contrastive configuration to validate.
+    Args:
+        config: Native contrastive configuration to validate.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
 
-
-    Raises
-    ------
-    TypeError
-        If ``config`` is not a :class:`NativeContrastiveConfig` instance.
-    ValueError
-        If one or more configuration values are outside their supported
-        ranges or are internally inconsistent.
+    Raises:
+        TypeError: If ``config`` is not a :class:`NativeContrastiveConfig` instance.
+        ValueError: If one or more configuration values are outside their supported ranges or are
+            internally inconsistent.
     """
     if not isinstance(config, NativeContrastiveConfig):
         raise TypeError("config must be a NativeContrastiveConfig instance.")
@@ -182,24 +166,18 @@ def validate_native_contrastive_config(*, config: NativeContrastiveConfig) -> No
     if float(config.gaussian_noise_std) < 0:
         errors.append("gaussian_noise_std must be non-negative")
     if errors:
-        raise ValueError(
-            "Invalid native contrastive configuration: " + "; ".join(errors)
-        )
+        raise ValueError("Invalid native contrastive configuration: " + "; ".join(errors))
 
 
 def get_native_contrastive_status() -> pd.DataFrame:
     """Return a one-row status table for the native contrastive backend.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Data frame containing a one-row status table for the native contrastive backend.
     """
     available = TORCH_IMPORT_ERROR is None and torch is not None
     version = (
-        str(getattr(torch, "__version__", "not_imported"))
-        if torch is not None
-        else "not_imported"
+        str(getattr(torch, "__version__", "not_imported")) if torch is not None else "not_imported"
     )
     cuda_available = False
     cuda_count = 0
@@ -252,24 +230,15 @@ class ContrastiveEncoder(_ContrastiveModuleBase):
     ) -> None:
         """Initialise the encoder.
 
-        Parameters
-        ----------
-        input_dim : int
-            Number of numeric input features accepted by the encoder.
-        latent_dim : int
-            Number of dimensions in the learned latent representation.
-        hidden_dims : Sequence[int]
-            Sizes of hidden encoder layers in order from input to output.
-        activation : str
-            Name of the nonlinear activation function used by the encoder.
-        dropout : float
-            Dropout probability applied to hidden encoder layers.
-        normalisation : str
-            Name of the neural-network normalisation layer to use.
+        Args:
+            input_dim: Number of numeric input features accepted by the encoder.
+            latent_dim: Number of dimensions in the learned latent representation.
+            hidden_dims: Sizes of hidden encoder layers in order from input to output.
+            activation: Name of the nonlinear activation function used by the encoder.
+            dropout: Dropout probability applied to hidden encoder layers.
+            normalisation: Name of the neural-network normalisation layer to use.
 
-        Returns
-        -------
-        None
+        Returns:
             None.
         """
         require_torch_stack(purpose="native contrastive encoder construction")
@@ -297,14 +266,10 @@ class ContrastiveEncoder(_ContrastiveModuleBase):
     def forward(self, values: "torch.Tensor") -> "torch.Tensor":
         """Encode input values and L2-normalise latent vectors.
 
-        Parameters
-        ----------
-        values : torch.Tensor
-            Input values to transform, compare, or encode.
+        Args:
+            values: Input values to transform, compare, or encode.
 
-        Returns
-        -------
-        torch.Tensor
+        Returns:
             L2-normalised latent embedding tensor with one row per input profile.
         """
         latent = self.network(values)
@@ -314,21 +279,15 @@ class ContrastiveEncoder(_ContrastiveModuleBase):
 def _activation_layer(*, name: str) -> "nn.Module":
     """Return an activation layer from a user-facing name.
 
-    Parameters
-    ----------
-    name : str
-        Name identifying the requested option, component, or output.
+    Args:
+        name: Name identifying the requested option, component, or output.
 
-    Returns
-    -------
-    nn.Module
+    Returns:
         Object of type ``'nn.Module'`` representing the output of ``nn.GELU``.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     require_torch_stack(purpose="native contrastive activation construction")
     value = str(name).lower()
@@ -346,21 +305,15 @@ def _activation_layer(*, name: str) -> "nn.Module":
 def resolve_torch_device(*, requested: str = "auto") -> "torch.device":
     """Resolve a requested device string into a torch device.
 
-    Parameters
-    ----------
-    requested : str
-        User-requested option or resource value to resolve.
+    Args:
+        requested: User-requested option or resource value to resolve.
 
-    Returns
-    -------
-    torch.device
+    Returns:
         Object of type ``'torch.device'`` representing the device.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     require_torch_stack(purpose="native contrastive device resolution")
     value = str(requested or "auto").lower()
@@ -380,30 +333,22 @@ def supervised_contrastive_loss(
 ) -> "torch.Tensor":
     """Calculate supervised contrastive loss for a mini-batch.
 
-            Anchors that have no positive partner in the current mini-batch are ignored.
-            A clear error is raised when the whole batch has no positive pairs, because
-            such a batch cannot train a supervised contrastive objective.
+    Anchors that have no positive partner in the current mini-batch are ignored. A clear error is
+    raised when the whole batch has no positive pairs, because such a batch cannot train a
+    supervised contrastive objective.
 
-    Parameters
-    ----------
-    embeddings : torch.Tensor
-        Two-dimensional latent embedding tensor or matrix.
-    labels : torch.Tensor
-        One-dimensional labels aligned to the input rows.
-    temperature : float
-        Positive temperature parameter controlling contrastive-logit
-        scaling.
+    Args:
+        embeddings: Two-dimensional latent embedding tensor or matrix.
+        labels: One-dimensional labels aligned to the input rows.
+        temperature: Positive temperature parameter controlling contrastive-logit scaling.
 
-    Returns
-    -------
-    torch.Tensor
-        Scalar PyTorch tensor containing the mean supervised contrastive loss for anchors with at least one positive partner.
+    Returns:
+        Scalar PyTorch tensor containing the mean supervised contrastive loss for anchors with at
+        least one positive partner.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     require_torch_stack(purpose="native contrastive loss")
     if embeddings.ndim != 2:
@@ -445,25 +390,19 @@ def combine_cleaned_matrices(
 ) -> tuple[np.ndarray, np.ndarray, pd.DataFrame, pd.DataFrame]:
     """Combine cleaned per-dataset matrices and construct labels.
 
-    Parameters
-    ----------
-    cleaned : Mapping[str, pd.DataFrame]
-        Mapping of dataset names to cleaned, feature-aligned profile matrices.
-    metadata : pd.DataFrame
-        Metadata table aligned to the feature matrix rows.
-    config : NativeContrastiveConfig
-        Native contrastive configuration defining architecture, optimisation, positive-pair sampling, validation, augmentation, device, and threading settings.
+    Args:
+        cleaned: Mapping of dataset names to cleaned, feature-aligned profile matrices.
+        metadata: Metadata table aligned to the feature matrix rows.
+        config: Native contrastive configuration defining architecture, optimisation, positive-pair
+            sampling, validation, augmentation, device, and threading settings.
 
-    Returns
-    -------
-    tuple[np.ndarray, np.ndarray, pd.DataFrame, pd.DataFrame]
-        Tuple containing, in order, the X, the type-normalised codes, the row-aligned combined metadata, and the label report.
+    Returns:
+        Tuple containing, in order, the X, the type-normalised codes, the row-aligned combined
+        metadata, and the label report.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     frames = []
     meta_frames = []
@@ -480,13 +419,9 @@ def combine_cleaned_matrices(
         meta_frames.append(meta)
         feature_counts.append(int(matrix.shape[1]))
     if not frames:
-        raise ValueError(
-            "No non-empty matrices were supplied to the native contrastive backend."
-        )
+        raise ValueError("No non-empty matrices were supplied to the native contrastive backend.")
     if len(set(feature_counts)) != 1:
-        raise ValueError(
-            "All native contrastive matrices must have the same number of features."
-        )
+        raise ValueError("All native contrastive matrices must have the same number of features.")
 
     combined = pd.concat(frames, ignore_index=True, sort=False)
     combined_metadata = pd.concat(meta_frames, ignore_index=True, sort=False)
@@ -495,9 +430,7 @@ def combine_cleaned_matrices(
         on=["Dataset", "Sample"],
         how="right",
     )
-    feature_cols = [
-        column for column in combined.columns if column not in {"Dataset", "Sample"}
-    ]
+    feature_cols = [column for column in combined.columns if column not in {"Dataset", "Sample"}]
     positive_column = config.positive_column
     if positive_column not in combined_metadata.columns:
         raise ValueError(
@@ -518,9 +451,7 @@ def combine_cleaned_matrices(
     )
     X = combined.loc[:, feature_cols].to_numpy(dtype=np.float32)
     if not np.isfinite(X).all():
-        raise ValueError(
-            "Native contrastive input contains non-finite values after preprocessing."
-        )
+        raise ValueError("Native contrastive input contains non-finite values after preprocessing.")
     return (
         X,
         codes.astype(np.int64),
@@ -532,14 +463,10 @@ def combine_cleaned_matrices(
 def normalise_positive_value(*, value: object) -> str:
     """Return a normalised positive-label value for control-label matching.
 
-    Parameters
-    ----------
-    value : object
-        Input value to validate, normalise, or transform.
+    Args:
+        value: Input value to validate, normalise, or transform.
 
-    Returns
-    -------
-    str
+    Returns:
         Lower-case, stripped positive-label value used for control exclusion and exact matching.
     """
     text = str(value).strip().lower()
@@ -549,21 +476,15 @@ def normalise_positive_value(*, value: object) -> str:
 def normalise_positive_value_set(*, values: Sequence[str] | None) -> set[str]:
     """Normalise a sequence of positive-label values for robust matching.
 
-    Parameters
-    ----------
-    values : Sequence[str] | None
-        Input values to transform, compare, or encode.
+    Args:
+        values: Input values to transform, compare, or encode.
 
-    Returns
-    -------
-    set[str]
+    Returns:
         Normalised, lower-case set of non-empty positive-label values with duplicates removed.
     """
     if not values:
         return set()
-    return {
-        normalise_positive_value(value=value) for value in values if str(value).strip()
-    }
+    return {normalise_positive_value(value=value) for value in values if str(value).strip()}
 
 
 def _make_positive_label_report(
@@ -575,22 +496,14 @@ def _make_positive_label_report(
 ) -> pd.DataFrame:
     """Summarise positive-label replication for contrastive learning.
 
-    Parameters
-    ----------
-    positive_values : pd.Series
-        Labels treated as eligible biological positives.
-    codes : np.ndarray
-        Integer-encoded positive labels aligned to profile rows.
-    positive_column : str
-        Metadata column defining positive pairs for supervised contrastive
-        learning.
-    ignored_values : set[str] | None
-        Label values excluded from training, holdout selection, or summary
-        metrics.
+    Args:
+        positive_values: Labels treated as eligible biological positives.
+        codes: Integer-encoded positive labels aligned to profile rows.
+        positive_column: Metadata column defining positive pairs for supervised contrastive
+            learning.
+        ignored_values: Label values excluded from training, holdout selection, or summary metrics.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Summary table describing positive-label replication for contrastive learning.
     """
     ignored_values = ignored_values or set()
@@ -600,9 +513,9 @@ def _make_positive_label_report(
     report["normalised_positive_label"] = report["positive_label"].map(
         lambda value: normalise_positive_value(value=value)
     )
-    report["excluded_from_contrastive_training"] = report[
-        "normalised_positive_label"
-    ].isin(ignored_values)
+    report["excluded_from_contrastive_training"] = report["normalised_positive_label"].isin(
+        ignored_values
+    )
     report["exclusion_reason"] = np.where(
         report["excluded_from_contrastive_training"],
         "ignored_control_or_empty_label",
@@ -627,20 +540,13 @@ def _select_domain_aware_validation_indices(
 ) -> tuple[np.ndarray, str]:
     """Select validation rows while retaining domain diversity in training.
 
-    Parameters
-    ----------
-    indices : np.ndarray
-        Integer row indices defining the profiles included in the operation.
-    domains : np.ndarray
-        Domain labels, such as dataset, plate, or batch, aligned to profile rows.
-    n_validation : int
-        Number of validation used by the operation.
-    rng : np.random.Generator
-        NumPy random-number generator used for reproducible sampling.
+    Args:
+        indices: Integer row indices defining the profiles included in the operation.
+        domains: Domain labels, such as dataset, plate, or batch, aligned to profile rows.
+        n_validation: Number of validation used by the operation.
+        rng: NumPy random-number generator used for reproducible sampling.
 
-    Returns
-    -------
-    tuple[np.ndarray, str]
+    Returns:
         Tuple containing, in order, the selected, and the status or reason string.
     """
     indices = np.asarray(indices, dtype=int)
@@ -659,9 +565,7 @@ def _select_domain_aware_validation_indices(
 
     selected: list[int] = []
     # Prefer domains with at least two rows, so one can remain in training.
-    eligible_domains = [
-        domain for domain, values in domain_to_indices.items() if values.size >= 2
-    ]
+    eligible_domains = [domain for domain, values in domain_to_indices.items() if values.size >= 2]
     rng.shuffle(eligible_domains)
     for domain in eligible_domains:
         if len(selected) >= min(2, int(n_validation)):
@@ -690,9 +594,7 @@ def _select_domain_aware_validation_indices(
     needed = int(n_validation) - len(selected)
     if needed > 0:
         selected.extend(int(value) for value in remaining_indices[:needed])
-    return np.asarray(
-        selected[: int(n_validation)], dtype=int
-    ), "domain_aware_within_label"
+    return np.asarray(selected[: int(n_validation)], dtype=int), "domain_aware_within_label"
 
 
 def make_stratified_validation_split(
@@ -704,27 +606,19 @@ def make_stratified_validation_split(
 ) -> tuple[np.ndarray, np.ndarray, pd.DataFrame]:
     """Create a label-stratified split, preserving domain diversity when possible.
 
-    Parameters
-    ----------
-    labels : np.ndarray
-        One-dimensional labels aligned to the input rows.
-    validation_fraction : float
-        Fraction of eligible rows assigned to validation.
-    random_state : int
-        Random seed used to make sampling and model fitting reproducible.
-    domains : Optional[np.ndarray]
-        Domain labels, such as dataset, plate, or batch, aligned to profile rows.
+    Args:
+        labels: One-dimensional labels aligned to the input rows.
+        validation_fraction: Fraction of eligible rows assigned to validation.
+        random_state: Random seed used to make sampling and model fitting reproducible.
+        domains: Domain labels, such as dataset, plate, or batch, aligned to profile rows.
 
-    Returns
-    -------
-    tuple[np.ndarray, np.ndarray, pd.DataFrame]
-        Tuple containing, in order, the training-row mask, the validation-row mask, and the split-audit table.
+    Returns:
+        Tuple containing, in order, the training-row mask, the validation-row mask, and the
+        split-audit table.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     fraction = float(validation_fraction)
     if not 0.0 <= fraction < 1.0:
@@ -764,7 +658,7 @@ def make_stratified_validation_split(
                     "n_validation": 0,
                     "n_domains": n_domains,
                     "domain_aware": bool(domains is not None),
-                    "reason": ("kept_in_train_too_few_profiles_for_validation_pairs"),
+                    "reason": "kept_in_train_too_few_profiles_for_validation_pairs",
                 }
             )
             continue
@@ -785,13 +679,9 @@ def make_stratified_validation_split(
         train_mask[val_indices] = False
         val_mask[val_indices] = True
         train_domains = (
-            int(pd.unique(domains[indices[train_mask[indices]]]).size)
-            if domains is not None
-            else 0
+            int(pd.unique(domains[indices[train_mask[indices]]]).size) if domains is not None else 0
         )
-        validation_domains = (
-            int(pd.unique(domains[val_indices]).size) if domains is not None else 0
-        )
+        validation_domains = int(pd.unique(domains[val_indices]).size) if domains is not None else 0
         records.append(
             {
                 "encoded_label": int(label),
@@ -809,22 +699,16 @@ def make_stratified_validation_split(
     return train_mask, val_mask, split_report
 
 
-def _usable_positive_groups(
-    *, labels: np.ndarray, indices: np.ndarray
-) -> dict[int, np.ndarray]:
+def _usable_positive_groups(*, labels: np.ndarray, indices: np.ndarray) -> dict[int, np.ndarray]:
     """Return label groups with at least two rows in the supplied index pool.
 
-    Parameters
-    ----------
-    labels : np.ndarray
-        One-dimensional labels aligned to the input rows.
-    indices : np.ndarray
-        Integer row indices defining the profiles included in the operation.
+    Args:
+        labels: One-dimensional labels aligned to the input rows.
+        indices: Integer row indices defining the profiles included in the operation.
 
-    Returns
-    -------
-    dict[int, np.ndarray]
-        Mapping from encoded label to row indices for labels represented by at least two profiles in the supplied pool.
+    Returns:
+        Mapping from encoded label to row indices for labels represented by at least two profiles
+        in the supplied pool.
     """
     groups = {}
     labels = np.asarray(labels, dtype=np.int64)
@@ -846,30 +730,20 @@ def _domain_aware_label_sample(
 ) -> tuple[np.ndarray, bool]:
     """Sample one positive group, preferring different domains when possible.
 
-    Parameters
-    ----------
-    label_indices : np.ndarray
-        Integer row indices belonging to one positive-label group.
-    domains : Optional[np.ndarray]
-        Domain labels, such as dataset, plate, or batch, aligned to profile rows.
-    per_label : int
-        Number of profiles selected from each positive-label group.
-    cross_domain_positive_fraction : float
-        Target fraction of sampled positive groups for which positives
-        should span different domains when possible.
-    rng : np.random.Generator
-        NumPy random-number generator used for reproducible sampling.
+    Args:
+        label_indices: Integer row indices belonging to one positive-label group.
+        domains: Domain labels, such as dataset, plate, or batch, aligned to profile rows.
+        per_label: Number of profiles selected from each positive-label group.
+        cross_domain_positive_fraction: Target fraction of sampled positive groups for which
+            positives should span different domains when possible.
+        rng: NumPy random-number generator used for reproducible sampling.
 
-    Returns
-    -------
-    tuple[np.ndarray, bool]
+    Returns:
         Tuple containing, in order, the selected, and the used cross domain.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     label_indices = np.asarray(label_indices, dtype=int)
     if label_indices.size < 2:
@@ -885,9 +759,7 @@ def _domain_aware_label_sample(
     if domains is not None and float(cross_domain_positive_fraction) > 0:
         local_domains = np.asarray(domains, dtype=object)[label_indices]
         unique_domains = pd.unique(local_domains)
-        if unique_domains.size >= 2 and rng.random() <= float(
-            cross_domain_positive_fraction
-        ):
+        if unique_domains.size >= 2 and rng.random() <= float(cross_domain_positive_fraction):
             chosen_domains = rng.choice(unique_domains, size=2, replace=False)
             for domain in chosen_domains:
                 candidates = label_indices[local_domains == domain]
@@ -922,34 +794,23 @@ def sample_positive_batch_with_audit(
 ) -> tuple[np.ndarray, dict[str, int]]:
     """Sample a label-balanced mini-batch and return sampling diagnostics.
 
-    Parameters
-    ----------
-    labels : np.ndarray
-        One-dimensional labels aligned to the input rows.
-    indices : np.ndarray
-        Integer row indices defining the profiles included in the operation.
-    batch_size : int
-        Number of profiles sampled for each optimisation mini-batch.
-    positives_per_label : int
-        Number of profiles sampled from each positive-label group per mini-batch.
-    rng : np.random.Generator
-        NumPy random-number generator used for reproducible sampling.
-    domains : Optional[np.ndarray]
-        Domain labels, such as dataset, plate, or batch, aligned to profile rows.
-    cross_domain_positive_fraction : float
-        Target fraction of sampled positive groups for which positives
-        should span different domains when possible.
+    Args:
+        labels: One-dimensional labels aligned to the input rows.
+        indices: Integer row indices defining the profiles included in the operation.
+        batch_size: Number of profiles sampled for each optimisation mini-batch.
+        positives_per_label: Number of profiles sampled from each positive-label group per
+            mini-batch.
+        rng: NumPy random-number generator used for reproducible sampling.
+        domains: Domain labels, such as dataset, plate, or batch, aligned to profile rows.
+        cross_domain_positive_fraction: Target fraction of sampled positive groups for which
+            positives should span different domains when possible.
 
-    Returns
-    -------
-    tuple[np.ndarray, dict[str, int]]
+    Returns:
         Tuple containing, in order, the type-normalised batch, and the audit table.
 
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     labels = np.asarray(labels)
     indices = np.asarray(indices, dtype=int)
@@ -971,9 +832,7 @@ def sample_positive_batch_with_audit(
         raise ValueError("domains must have the same row count as labels.")
     groups = _usable_positive_groups(labels=labels, indices=indices)
     if not groups:
-        raise ValueError(
-            "No repeated positive labels are available for batch sampling."
-        )
+        raise ValueError("No repeated positive labels are available for batch sampling.")
     label_values = np.asarray(sorted(groups), dtype=int)
     per_label = int(max(2, positives_per_label))
     n_labels = int(max(1, batch_size // per_label))
@@ -1015,27 +874,18 @@ def sample_positive_batch(
 ) -> np.ndarray:
     """Sample a mini-batch that contains label-balanced positive pairs.
 
-    Parameters
-    ----------
-    labels : np.ndarray
-        One-dimensional labels aligned to the input rows.
-    indices : np.ndarray
-        Integer row indices defining the profiles included in the operation.
-    batch_size : int
-        Number of profiles sampled for each optimisation mini-batch.
-    positives_per_label : int
-        Number of profiles sampled from each positive-label group per mini-batch.
-    rng : np.random.Generator
-        NumPy random-number generator used for reproducible sampling.
-    domains : Optional[np.ndarray]
-        Domain labels, such as dataset, plate, or batch, aligned to profile rows.
-    cross_domain_positive_fraction : float
-        Target fraction of sampled positive groups for which positives
-        should span different domains when possible.
+    Args:
+        labels: One-dimensional labels aligned to the input rows.
+        indices: Integer row indices defining the profiles included in the operation.
+        batch_size: Number of profiles sampled for each optimisation mini-batch.
+        positives_per_label: Number of profiles sampled from each positive-label group per
+            mini-batch.
+        rng: NumPy random-number generator used for reproducible sampling.
+        domains: Domain labels, such as dataset, plate, or batch, aligned to profile rows.
+        cross_domain_positive_fraction: Target fraction of sampled positive groups for which
+            positives should span different domains when possible.
 
-    Returns
-    -------
-    np.ndarray
+    Returns:
         NumPy array containing the calculated values.
     """
     batch, _ = sample_positive_batch_with_audit(
@@ -1058,21 +908,16 @@ def augment_contrastive_batch(
 ) -> "torch.Tensor":
     """Apply optional training-only feature dropout and Gaussian jitter.
 
-    Parameters
-    ----------
-    values : torch.Tensor
-        Input values to transform, compare, or encode.
-    feature_dropout_fraction : float
-        Fraction of feature entries randomly masked during contrastive
-        augmentation.
-    gaussian_noise_std : float
-        Standard deviation of Gaussian noise added during contrastive
-        augmentation.
+    Args:
+        values: Input values to transform, compare, or encode.
+        feature_dropout_fraction: Fraction of feature entries randomly masked during contrastive
+            augmentation.
+        gaussian_noise_std: Standard deviation of Gaussian noise added during contrastive
+            augmentation.
 
-    Returns
-    -------
-    torch.Tensor
-        Augmented tensor with the same shape as ``values`` after optional feature dropout and Gaussian jitter.
+    Returns:
+        Augmented tensor with the same shape as ``values`` after optional feature dropout and
+        Gaussian jitter.
     """
     require_torch_stack(purpose="contrastive batch augmentation")
     if values.ndim != 2:
@@ -1099,17 +944,14 @@ def expected_random_same_label_rate(
 ) -> float:
     """Return leave-one-out random same-label retrieval expectation.
 
-    Parameters
-    ----------
-    labels : np.ndarray
-        One-dimensional labels aligned to the input rows.
-    include_mask : Optional[np.ndarray]
-        Optional Boolean row mask restricting the diagnostic to selected profiles; all rows are used when omitted.
+    Args:
+        labels: One-dimensional labels aligned to the input rows.
+        include_mask: Optional Boolean row mask restricting the diagnostic to selected profiles;
+            all rows are used when omitted.
 
-    Returns
-    -------
-    float
-        Expected leave-one-out same-label retrieval probability under random neighbour assignment, accounting for observed label frequencies.
+    Returns:
+        Expected leave-one-out same-label retrieval probability under random neighbour assignment,
+        accounting for observed label frequencies.
     """
     labels = np.asarray(labels)
     if labels.ndim != 1:
@@ -1130,17 +972,13 @@ def expected_random_same_label_rate(
 def chance_corrected_rate(*, observed: float, expected: float) -> tuple[float, float]:
     """Return fold enrichment and chance-adjusted retrieval rate.
 
-    Parameters
-    ----------
-    observed : float
-        Observed retrieval or agreement rate.
-    expected : float
-        Expected retrieval or agreement rate under the stated random model.
+    Args:
+        observed: Observed retrieval or agreement rate.
+        expected: Expected retrieval or agreement rate under the stated random model.
 
-    Returns
-    -------
-    tuple[float, float]
-        Tuple containing observed-to-expected fold enrichment and the chance-adjusted rate ``(observed - expected) / (1 - expected)``.
+    Returns:
+        Tuple containing observed-to-expected fold enrichment and the chance-adjusted rate
+        ``(observed - expected) / (1 - expected)``.
     """
     if not np.isfinite(observed) or not np.isfinite(expected):
         return float("nan"), float("nan")
@@ -1159,24 +997,17 @@ def _cross_domain_same_label_rate(
 ) -> tuple[float, float]:
     """Evaluate same-label retrieval using candidates from other domains only.
 
-    Parameters
-    ----------
-    latent : np.ndarray
-        Numeric latent representation with one row per input profile.
-    labels : np.ndarray
-        One-dimensional labels aligned to the input rows.
-    domains : np.ndarray
-        Domain labels, such as dataset, plate, or batch, aligned to profile rows.
-    include_mask : Optional[np.ndarray]
-        Optional Boolean row mask restricting the diagnostic to selected profiles; all rows are used when omitted.
-    n_jobs : int
-        Number of parallel worker processes or threads used by the
-        underlying estimator.
+    Args:
+        latent: Numeric latent representation with one row per input profile.
+        labels: One-dimensional labels aligned to the input rows.
+        domains: Domain labels, such as dataset, plate, or batch, aligned to profile rows.
+        include_mask: Optional Boolean row mask restricting the diagnostic to selected profiles;
+            all rows are used when omitted.
+        n_jobs: Number of parallel worker processes or threads used by the underlying estimator.
 
-    Returns
-    -------
-    tuple[float, float]
-        Tuple containing observed cross-domain top-1 same-label retrieval and its label-frequency-based random expectation.
+    Returns:
+        Tuple containing observed cross-domain top-1 same-label retrieval and its
+        label-frequency-based random expectation.
     """
     try:
         from sklearn.neighbors import NearestNeighbors
@@ -1229,49 +1060,32 @@ def calculate_validation_to_train_retrieval(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Evaluate held-out validation profiles against training candidates only.
 
-    This diagnostic is stricter than all-row nearest-neighbour retrieval because
-    validation profiles cannot retrieve themselves or another validation row.
-    It reports top-one and mean top-k same-label retrieval, chance expectations,
-    and optional domain-leakage and cross-domain retrieval statistics.
+    This diagnostic is stricter than all-row nearest-neighbour retrieval because validation
+    profiles cannot retrieve themselves or another validation row. It reports top-one and mean
+    top-k same-label retrieval, chance expectations, and optional domain-leakage and cross-domain
+    retrieval statistics.
 
-    Parameters
-    ----------
-    latent : np.ndarray
-        Two-dimensional latent matrix with one row per profile.
-    labels : np.ndarray
-        Positive-label values aligned to ``latent``.
-    train_mask : np.ndarray
-        Boolean mask identifying profiles used for model training.
-    validation_mask : np.ndarray
-        Boolean mask identifying held-out validation profiles.
-    domains : Optional[np.ndarray]
-        Optional dataset, plate, or batch labels aligned to ``latent``.
-    n_neighbours : int
-        Maximum number of training neighbours retained for each validation
-        profile.
-    n_jobs : int
-        Number of worker threads used by scikit-learn nearest-neighbour search.
+    Args:
+        latent: Two-dimensional latent matrix with one row per profile.
+        labels: Positive-label values aligned to ``latent``.
+        train_mask: Boolean mask identifying profiles used for model training.
+        validation_mask: Boolean mask identifying held-out validation profiles.
+        domains: Optional dataset, plate, or batch labels aligned to ``latent``.
+        n_neighbours: Maximum number of training neighbours retained for each validation profile.
+        n_jobs: Number of worker threads used by scikit-learn nearest-neighbour search.
 
-    Returns
-    -------
-    tuple[pd.DataFrame, pd.DataFrame]
-        One-row summary table and a long-form validation-to-training neighbour
-        table. A status row and an empty neighbour table are returned when the
-        split cannot be evaluated.
+    Returns:
+        One-row summary table and a long-form validation-to-training neighbour table. A status row
+        and an empty neighbour table are returned when the split cannot be evaluated.
 
-
-    Raises
-    ------
-    ValueError
-        If arrays are misaligned, masks overlap, or ``latent`` is not a finite
-        two-dimensional matrix.
+    Raises:
+        ValueError: If arrays are misaligned, masks overlap, or ``latent`` is not a finite
+            two-dimensional matrix.
     """
     try:
         from sklearn.neighbors import NearestNeighbors
     except Exception as exc:  # pragma: no cover - core dependency failure
-        raise ImportError(
-            "scikit-learn is required for validation-to-training retrieval."
-        ) from exc
+        raise ImportError("scikit-learn is required for validation-to-training retrieval.") from exc
 
     latent = np.asarray(latent, dtype=float)
     labels = np.asarray(labels)
@@ -1346,9 +1160,7 @@ def calculate_validation_to_train_retrieval(
             float(candidate_counts.get(labels[query_index], 0) / train_indices.size)
         )
         if domains is not None:
-            top1_same_domain.append(
-                bool(domains[neighbours[0]] == domains[query_index])
-            )
+            top1_same_domain.append(bool(domains[neighbours[0]] == domains[query_index]))
             expected_same_domain.append(
                 float(domain_counts.get(domains[query_index], 0) / train_indices.size)
             )
@@ -1371,9 +1183,7 @@ def calculate_validation_to_train_retrieval(
                     {
                         "query_domain": domains[query_index],
                         "neighbour_domain": domains[neighbour_index],
-                        "same_domain": bool(
-                            domains[query_index] == domains[neighbour_index]
-                        ),
+                        "same_domain": bool(domains[query_index] == domains[neighbour_index]),
                     }
                 )
             neighbour_rows.append(row)
@@ -1422,13 +1232,9 @@ def calculate_validation_to_train_retrieval(
                 "top1_same_domain_fold_over_random": domain_fold,
                 "top1_same_domain_chance_adjusted_rate": domain_adjusted,
                 "cross_domain_top1_same_positive_label_rate": cross_observed,
-                "cross_domain_random_expected_same_positive_label_rate": (
-                    cross_expected
-                ),
-                "cross_domain_top1_same_positive_label_fold_over_random": (cross_fold),
-                "cross_domain_top1_same_positive_label_chance_adjusted_rate": (
-                    cross_adjusted
-                ),
+                "cross_domain_random_expected_same_positive_label_rate": cross_expected,
+                "cross_domain_top1_same_positive_label_fold_over_random": cross_fold,
+                "cross_domain_top1_same_positive_label_chance_adjusted_rate": cross_adjusted,
             }
         )
     return (
@@ -1448,27 +1254,17 @@ def _cross_domain_validation_to_train_rate(
 ) -> tuple[float, float]:
     """Calculate validation retrieval when candidates must be in another domain.
 
-    Parameters
-    ----------
-    latent : np.ndarray
-        Two-dimensional latent matrix.
-    labels : np.ndarray
-        Positive-label values aligned to ``latent``.
-    domains : np.ndarray
-        Domain values aligned to ``latent``.
-    train_indices : np.ndarray
-        Row indices available as retrieval candidates.
-    validation_indices : np.ndarray
-        Row indices used as held-out queries.
-    n_jobs : int
-        Number of worker threads used by nearest-neighbour search.
+    Args:
+        latent: Two-dimensional latent matrix.
+        labels: Positive-label values aligned to ``latent``.
+        domains: Domain values aligned to ``latent``.
+        train_indices: Row indices available as retrieval candidates.
+        validation_indices: Row indices used as held-out queries.
+        n_jobs: Number of worker threads used by nearest-neighbour search.
 
-    Returns
-    -------
-    tuple[float, float]
-        Observed top-one same-label rate and its query-specific random
-        expectation. NaN values are returned if no cross-domain query has a
-        training candidate.
+    Returns:
+        Observed top-one same-label rate and its query-specific random expectation. NaN values are
+        returned if no cross-domain query has a training candidate.
     """
     from sklearn.neighbors import NearestNeighbors
 
@@ -1493,8 +1289,7 @@ def _cross_domain_validation_to_train_rate(
         observed.extend((labels[query_indices] == labels[neighbours]).tolist())
         counts = pd.Series(labels[candidate_indices]).value_counts()
         expected.extend(
-            float(counts.get(label, 0) / candidate_indices.size)
-            for label in labels[query_indices]
+            float(counts.get(label, 0) / candidate_indices.size) for label in labels[query_indices]
         )
     if not observed:
         return float("nan"), float("nan")
@@ -1515,31 +1310,21 @@ def _evaluate_sampled_loss(
 ) -> float:
     """Evaluate sampled supervised contrastive loss.
 
-    Parameters
-    ----------
-    model : ContrastiveEncoder
-        Fitted model or encoder used for prediction or transformation.
-    X_tensor : torch.Tensor
-        Torch feature tensor containing profiles in rows.
-    y_tensor : torch.Tensor
-        Torch label tensor aligned to the feature rows.
-    labels_np : np.ndarray
-        NumPy label array aligned to the feature rows.
-    indices : np.ndarray
-        Integer row indices defining the profiles included in the operation.
-    config : NativeContrastiveConfig
-        Native contrastive configuration defining architecture, optimisation, positive-pair sampling, validation, augmentation, device, and threading settings.
-    rng : np.random.Generator
-        NumPy random-number generator used for reproducible sampling.
-    device : torch.device
-        Requested compute device, such as auto, cpu, or cuda.
-    domains : Optional[np.ndarray]
-        Domain labels, such as dataset, plate, or batch, aligned to profile rows.
+    Args:
+        model: Fitted model or encoder used for prediction or transformation.
+        X_tensor: Torch feature tensor containing profiles in rows.
+        y_tensor: Torch label tensor aligned to the feature rows.
+        labels_np: NumPy label array aligned to the feature rows.
+        indices: Integer row indices defining the profiles included in the operation.
+        config: Native contrastive configuration defining architecture, optimisation, positive-pair
+            sampling, validation, augmentation, device, and threading settings.
+        rng: NumPy random-number generator used for reproducible sampling.
+        device: Requested compute device, such as auto, cpu, or cuda.
+        domains: Domain labels, such as dataset, plate, or batch, aligned to profile rows.
 
-    Returns
-    -------
-    float
-        Mean supervised contrastive loss across the sampled evaluation batches, or ``NaN`` when no valid batch can be formed.
+    Returns:
+        Mean supervised contrastive loss across the sampled evaluation batches, or ``NaN`` when no
+        valid batch can be formed.
     """
     usable = _usable_positive_groups(labels=labels_np, indices=indices)
     if not usable:
@@ -1555,9 +1340,7 @@ def _evaluate_sampled_loss(
                 positives_per_label=int(config.positives_per_label),
                 rng=rng,
                 domains=domains,
-                cross_domain_positive_fraction=float(
-                    config.cross_domain_positive_fraction
-                ),
+                cross_domain_positive_fraction=float(config.cross_domain_positive_fraction),
             )
             embeddings = model(X_tensor[batch].to(device))
             loss = supervised_contrastive_loss(
@@ -1579,21 +1362,14 @@ def _same_label_neighbour_rate(
 ) -> float:
     """Calculate nearest-neighbour same-label rate for diagnostics.
 
-    Parameters
-    ----------
-    latent : np.ndarray
-        Numeric latent representation with one row per input profile.
-    labels : np.ndarray
-        One-dimensional labels aligned to the input rows.
-    n_jobs : int
-        Number of parallel worker processes or threads used by the
-        underlying estimator.
-    include_mask : Optional[np.ndarray]
-        Optional Boolean row mask restricting the diagnostic to selected profiles; all rows are used when omitted.
+    Args:
+        latent: Numeric latent representation with one row per input profile.
+        labels: One-dimensional labels aligned to the input rows.
+        n_jobs: Number of parallel worker processes or threads used by the underlying estimator.
+        include_mask: Optional Boolean row mask restricting the diagnostic to selected profiles;
+            all rows are used when omitted.
 
-    Returns
-    -------
-    float
+    Returns:
         Floating-point value representing the status or reason string.
     """
     if latent.shape[0] < 2:
@@ -1632,20 +1408,13 @@ def encode_matrix(
 ) -> np.ndarray:
     """Encode a full matrix in row chunks.
 
-    Parameters
-    ----------
-    model : ContrastiveEncoder
-        Fitted model or encoder used for prediction or transformation.
-    X : np.ndarray
-        Numeric feature matrix with profiles in rows and features in columns.
-    device : torch.device
-        Requested compute device, such as auto, cpu, or cuda.
-    chunk_size : int
-        Number of elements used for chunk.
+    Args:
+        model: Fitted model or encoder used for prediction or transformation.
+        X: Numeric feature matrix with profiles in rows and features in columns.
+        device: Requested compute device, such as auto, cpu, or cuda.
+        chunk_size: Number of elements used for chunk.
 
-    Returns
-    -------
-    np.ndarray
+    Returns:
         NumPy array containing the calculated values.
     """
     model.eval()
@@ -1670,37 +1439,24 @@ def fit_native_contrastive_backend(
 ) -> NativeContrastiveResult:
     """Fit and project the CPATK-native contrastive backend.
 
-    Parameters
-    ----------
-    cleaned : Mapping[str, pd.DataFrame]
-        Mapping of dataset names to cleaned, feature-aligned profile matrices.
-    metadata : pd.DataFrame
-        Metadata table aligned to the feature matrix rows.
-    config : NativeContrastiveConfig
-        Native contrastive configuration defining architecture, optimisation, positive-pair sampling, validation, augmentation, device, and threading settings.
-    logger : Optional[logging.Logger]
-        Optional logger used to record progress, warnings, and diagnostic
-        information.
+    Args:
+        cleaned: Mapping of dataset names to cleaned, feature-aligned profile matrices.
+        metadata: Metadata table aligned to the feature matrix rows.
+        config: Native contrastive configuration defining architecture, optimisation, positive-pair
+            sampling, validation, augmentation, device, and threading settings.
+        logger: Optional logger used to record progress, warnings, and diagnostic information.
 
-    Returns
-    -------
-    NativeContrastiveResult
-        Result object containing the fitted model outputs, diagnostics, and
-        audit tables.
+    Returns:
+        Result object containing the fitted model outputs, diagnostics, and audit tables.
 
-
-    Raises
-    ------
-    ValueError
-        If an argument is invalid or the inputs do not satisfy the
-        requirements of the operation.
+    Raises:
+        ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
+            operation.
     """
     require_torch_stack(purpose="CPATK-native contrastive backend")
     validate_native_contrastive_config(config=config)
     if logger is not None:
-        logger.info(
-            "Starting CPATK-native contrastive backend with config: %s", asdict(config)
-        )
+        logger.info("Starting CPATK-native contrastive backend with config: %s", asdict(config))
     threads = configure_torch_threads(n_threads=config.n_threads, logger=logger)
     config.n_threads = normalise_thread_count(value=threads, default=1)
     _set_reproducible_seeds(seed=int(config.random_state))
@@ -1719,44 +1475,33 @@ def fit_native_contrastive_backend(
             "with two or more profiles. Use a less granular positive column or run PCA."
         )
     if usable_profile_count < 2:
-        raise ValueError(
-            "Fewer than two profiles are available for contrastive training."
-        )
+        raise ValueError("Fewer than two profiles are available for contrastive training.")
 
     positive_strings = (
-        metadata_aligned[str(config.positive_column)]
-        .fillna("missing")
-        .astype(str)
-        .to_numpy()
+        metadata_aligned[str(config.positive_column)].fillna("missing").astype(str).to_numpy()
     )
     ignored_values = normalise_positive_value_set(values=config.ignored_positive_values)
     ignored_mask = np.asarray(
-        [
-            normalise_positive_value(value=value) in ignored_values
-            for value in positive_strings
-        ],
+        [normalise_positive_value(value=value) in ignored_values for value in positive_strings],
         dtype=bool,
     )
     eligible_training_mask = ~ignored_mask
     domain_values: Optional[np.ndarray] = None
     if config.domain_column and str(config.domain_column) in metadata_aligned.columns:
         domain_values = (
-            metadata_aligned[str(config.domain_column)]
-            .fillna("missing")
-            .astype(str)
-            .to_numpy()
+            metadata_aligned[str(config.domain_column)].fillna("missing").astype(str).to_numpy()
         )
     elif config.domain_column and logger is not None:
         logger.warning(
-            "Configured contrastive domain column '%s' is unavailable; domain-aware sampling is disabled.",
+            "Configured contrastive domain column '%s' is unavailable; domain-aware sampling is"
+            " disabled.",
             config.domain_column,
         )
-    heldout_values = {
-        str(value) for value in getattr(config, "heldout_positive_values", [])
-    }
+    heldout_values = {str(value) for value in getattr(config, "heldout_positive_values", [])}
     if logger is not None and int(ignored_mask.sum()) > 0:
         logger.info(
-            "Excluding %d profiles from supervised contrastive training because their %s value is configured as ignored/control-like.",
+            "Excluding %d profiles from supervised contrastive training because their %s value is"
+            " configured as ignored/control-like.",
             int(ignored_mask.sum()),
             str(config.positive_column),
         )
@@ -1786,30 +1531,23 @@ def fit_native_contrastive_backend(
         )
     else:
         eligible_indices = np.where(eligible_training_mask)[0]
-        local_train_mask, local_val_mask, local_split_report = (
-            make_stratified_validation_split(
-                labels=labels[eligible_indices],
-                validation_fraction=float(config.validation_fraction),
-                random_state=int(config.random_state),
-                domains=(
-                    domain_values[eligible_indices]
-                    if bool(config.domain_aware_validation)
-                    and domain_values is not None
-                    else None
-                ),
-            )
+        local_train_mask, local_val_mask, local_split_report = make_stratified_validation_split(
+            labels=labels[eligible_indices],
+            validation_fraction=float(config.validation_fraction),
+            random_state=int(config.random_state),
+            domains=(
+                domain_values[eligible_indices]
+                if bool(config.domain_aware_validation) and domain_values is not None
+                else None
+            ),
         )
         train_mask = np.zeros(labels.shape[0], dtype=bool)
         val_mask = np.zeros(labels.shape[0], dtype=bool)
         train_mask[eligible_indices[local_train_mask]] = True
         val_mask[eligible_indices[local_val_mask]] = True
         split_report = local_split_report.copy()
-        split_report.insert(
-            0, "heldout_positive_values", ";".join(sorted(heldout_values))
-        )
-        split_report.insert(
-            1, "ignored_positive_values", ";".join(sorted(ignored_values))
-        )
+        split_report.insert(0, "heldout_positive_values", ";".join(sorted(heldout_values)))
+        split_report.insert(1, "ignored_positive_values", ";".join(sorted(ignored_values)))
         split_report.insert(
             2, "n_profiles_excluded_ignored_positive_values", int(ignored_mask.sum())
         )
@@ -1817,9 +1555,7 @@ def fit_native_contrastive_backend(
             3, "n_profiles_excluded_from_training", int((~eligible_training_mask).sum())
         )
     if bool(eligible_training_mask.all()):
-        split_report.insert(
-            0, "ignored_positive_values", ";".join(sorted(ignored_values))
-        )
+        split_report.insert(0, "ignored_positive_values", ";".join(sorted(ignored_values)))
         split_report.insert(
             1, "n_profiles_excluded_ignored_positive_values", int(ignored_mask.sum())
         )
@@ -1850,9 +1586,7 @@ def fit_native_contrastive_backend(
             "The training split contains no repeated positive labels. Reduce the "
             "validation fraction or use a less granular positive column."
         )
-    validation_has_pairs = bool(
-        _usable_positive_groups(labels=labels, indices=val_indices)
-    )
+    validation_has_pairs = bool(_usable_positive_groups(labels=labels, indices=val_indices))
     if logger is not None and not validation_has_pairs:
         logger.warning(
             "Native contrastive validation split has no repeated positive labels; "
@@ -1909,9 +1643,7 @@ def fit_native_contrastive_backend(
                 positives_per_label=int(config.positives_per_label),
                 rng=rng,
                 domains=domain_values,
-                cross_domain_positive_fraction=float(
-                    config.cross_domain_positive_fraction
-                ),
+                cross_domain_positive_fraction=float(config.cross_domain_positive_fraction),
             )
             optimiser.zero_grad(set_to_none=True)
             batch_values = X_tensor[batch_indices].to(device)
@@ -1931,9 +1663,7 @@ def fit_native_contrastive_backend(
             optimiser.step()
             step_losses.append(float(loss.detach().cpu().item()))
             sampled_rows += int(batch_indices.shape[0])
-            cross_domain_positive_groups += int(
-                batch_audit["n_cross_domain_positive_groups"]
-            )
+            cross_domain_positive_groups += int(batch_audit["n_cross_domain_positive_groups"])
             sampled_positive_groups += int(batch_audit["n_labels_sampled"])
         train_loss = float(np.nanmean(step_losses)) if step_losses else float("nan")
         train_loss_min = float(np.nanmin(step_losses)) if step_losses else float("nan")
@@ -2072,9 +1802,7 @@ def fit_native_contrastive_backend(
                 "n_positive_labels": int(label_report.shape[0]),
                 "n_repeated_positive_labels": usable_label_count,
                 "n_profiles_in_repeated_positive_labels": usable_profile_count,
-                "n_profiles_excluded_from_training_holdout": int(
-                    (~eligible_training_mask).sum()
-                ),
+                "n_profiles_excluded_from_training_holdout": int((~eligible_training_mask).sum()),
                 "n_profiles_excluded_ignored_positive_values": int(ignored_mask.sum()),
                 "ignored_positive_values": ";".join(sorted(ignored_values)),
                 "n_heldout_positive_values": int(len(heldout_values)),
@@ -2090,9 +1818,7 @@ def fit_native_contrastive_backend(
                 "requested_epochs": int(config.epochs),
                 "epochs_completed": int(loss_table.shape[0]),
                 "best_epoch": int(best_epoch),
-                "best_monitor_loss": float(best_monitor)
-                if np.isfinite(best_monitor)
-                else np.nan,
+                "best_monitor_loss": float(best_monitor) if np.isfinite(best_monitor) else np.nan,
                 "monitor_name": monitor_name,
                 "stopping_reason": stopping_reason,
                 "validation_fraction": float(config.validation_fraction),
@@ -2102,17 +1828,25 @@ def fit_native_contrastive_backend(
                 "nearest_neighbour_same_positive_label_fold_over_random": nn_fold,
                 "nearest_neighbour_same_positive_label_chance_adjusted_rate": nn_adjusted,
                 "nearest_neighbour_same_trainable_positive_label_rate": trainable_nn_rate,
-                "nearest_neighbour_random_expected_same_trainable_positive_label_rate": trainable_random_nn_rate,
-                "nearest_neighbour_same_trainable_positive_label_fold_over_random": trainable_fold,
-                "nearest_neighbour_same_trainable_positive_label_chance_adjusted_rate": trainable_adjusted,
-                "cross_domain_nearest_neighbour_same_trainable_positive_label_rate": cross_domain_rate,
-                "cross_domain_random_expected_same_trainable_positive_label_rate": cross_domain_expected,
-                "cross_domain_same_trainable_positive_label_fold_over_random": cross_domain_fold,
-                "cross_domain_same_trainable_positive_label_chance_adjusted_rate": cross_domain_adjusted,
-                "domain_column": str(config.domain_column or ""),
-                "cross_domain_positive_fraction": float(
-                    config.cross_domain_positive_fraction
+                "nearest_neighbour_random_expected_same_trainable_positive_label_rate": (
+                    trainable_random_nn_rate
                 ),
+                "nearest_neighbour_same_trainable_positive_label_fold_over_random": trainable_fold,
+                "nearest_neighbour_same_trainable_positive_label_chance_adjusted_rate": (
+                    trainable_adjusted
+                ),
+                "cross_domain_nearest_neighbour_same_trainable_positive_label_rate": (
+                    cross_domain_rate
+                ),
+                "cross_domain_random_expected_same_trainable_positive_label_rate": (
+                    cross_domain_expected
+                ),
+                "cross_domain_same_trainable_positive_label_fold_over_random": cross_domain_fold,
+                "cross_domain_same_trainable_positive_label_chance_adjusted_rate": (
+                    cross_domain_adjusted
+                ),
+                "domain_column": str(config.domain_column or ""),
+                "cross_domain_positive_fraction": float(config.cross_domain_positive_fraction),
                 "feature_dropout_fraction": float(config.feature_dropout_fraction),
                 "gaussian_noise_std": float(config.gaussian_noise_std),
                 "domain_aware_validation": bool(config.domain_aware_validation),
@@ -2149,16 +1883,11 @@ def fit_native_contrastive_backend(
 def _normalise_numpy_rows(*, values: np.ndarray, eps: float = 1e-12) -> np.ndarray:
     """Row-wise L2-normalise a NumPy matrix.
 
-    Parameters
-    ----------
-    values : np.ndarray
-        Input values to transform, compare, or encode.
-    eps : float
-        Small positive constant used to prevent unstable numerical operations.
+    Args:
+        values: Input values to transform, compare, or encode.
+        eps: Small positive constant used to prevent unstable numerical operations.
 
-    Returns
-    -------
-    np.ndarray
+    Returns:
         NumPy array containing the calculated values.
     """
     norms = np.linalg.norm(values, axis=1, keepdims=True)
@@ -2169,14 +1898,10 @@ def _normalise_numpy_rows(*, values: np.ndarray, eps: float = 1e-12) -> np.ndarr
 def _set_reproducible_seeds(*, seed: int) -> None:
     """Set NumPy and torch seeds for reproducibility.
 
-    Parameters
-    ----------
-    seed : int
-        Random seed used to make stochastic behaviour reproducible.
+    Args:
+        seed: Random seed used to make stochastic behaviour reproducible.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
     """
     require_torch_stack(purpose="native contrastive reproducibility")

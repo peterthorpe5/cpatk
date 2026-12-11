@@ -14,15 +14,13 @@ from cpatk.logging_utils import configure_logging
 def build_parser() -> argparse.ArgumentParser:
     """Build the aggregation command-line parser.
 
-    Returns
-    -------
-    argparse.ArgumentParser
-        Argument parser configured with the command-line options, defaults, validation rules, and help text for this command.
+    Returns:
+        Argument parser configured with the command-line options, defaults, validation rules, and
+        help text for this command.
     """
     parser = argparse.ArgumentParser(
         description=(
-            "Aggregate CPATK profile tables into classical or "
-            "replicate-preserving matrices."
+            "Aggregate CPATK profile tables into classical or replicate-preserving matrices."
         )
     )
     parser.add_argument("--input_table", required=True)
@@ -51,9 +49,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--ignored_positive_values",
         default="empty,blank,missing,none,na,nan",
     )
-    parser.add_argument(
-        "--output_format", default="parquet", choices=["parquet", "tsv.gz", "tsv"]
-    )
+    parser.add_argument("--output_format", default="parquet", choices=["parquet", "tsv.gz", "tsv"])
     parser.add_argument("--log_level", default="INFO")
     return parser
 
@@ -61,9 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     """Run profile aggregation.
 
-    Returns
-    -------
-    None
+    Returns:
         None.
     """
     args = build_parser().parse_args()
@@ -79,9 +73,7 @@ def main() -> None:
         group_columns=parse_column_list(value=args.group_columns) or [],
         feature_columns=parse_column_list(value=args.feature_columns),
         metadata_columns=parse_column_list(value=args.metadata_columns),
-        preserve_metadata_columns=parse_column_list(
-            value=args.preserve_metadata_columns
-        ),
+        preserve_metadata_columns=parse_column_list(value=args.preserve_metadata_columns),
         statistic=args.statistic,
         minimum_rows_per_group=args.minimum_rows_per_group,
         metadata_preservation_policy=args.metadata_preservation_policy,
@@ -90,9 +82,7 @@ def main() -> None:
     suffix = args.output_format
     output_path = output_dir / f"aggregated_profiles.{suffix}"
     write_table(data_frame=aggregated, path=output_path, logger=logger)
-    write_table(
-        data_frame=audit, path=output_dir / "aggregation_summary.tsv", logger=logger
-    )
+    write_table(data_frame=audit, path=output_dir / "aggregation_summary.tsv", logger=logger)
     tables = {"aggregation_summary": audit}
     if args.positive_column:
         replicate_report = summarise_replicate_structure(
@@ -109,9 +99,7 @@ def main() -> None:
         if not replicate_report.empty:
             n_repeated = int(replicate_report["n_repeated_trainable_labels"].iloc[0])
             fraction = float(
-                replicate_report["fraction_profiles_in_repeated_trainable_labels"].iloc[
-                    0
-                ]
+                replicate_report["fraction_profiles_in_repeated_trainable_labels"].iloc[0]
             )
             if n_repeated < 3 or fraction < 0.25:
                 logger.warning(

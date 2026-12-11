@@ -12,16 +12,11 @@ _THREADPOOL_LIMITER = None
 def normalise_thread_count(*, value: object, default: int = 1) -> int:
     """Return a safe positive thread count from a user-supplied value.
 
-    Parameters
-    ----------
-    value : object
-        User supplied value, environment value, or ``None``.
-    default : int
-        Fallback thread count when ``value`` is missing or invalid.
+    Args:
+        value: User supplied value, environment value, or ``None``.
+        default: Fallback thread count when ``value`` is missing or invalid.
 
-    Returns
-    -------
-    int
+    Returns:
         A positive integer thread count.
     """
     try:
@@ -39,22 +34,16 @@ def configure_threading(
 ) -> int:
     """Configure common native-library thread pools for a CPATK process.
 
-        This function is intentionally conservative.  It sets common BLAS/OpenMP
-        environment variables and, when ``threadpoolctl`` is available, applies a
-        process-level limit to already-loaded thread pools.
+    This function is intentionally conservative. It sets common BLAS/OpenMP environment variables
+    and, when ``threadpoolctl`` is available, applies a process-level limit to already-loaded
+    thread pools.
 
-    Parameters
-    ----------
-    n_threads : int
-        Requested maximum thread count.
-    logger : Optional[logging.Logger]
-        Optional logger.
-    use_threadpoolctl : bool
-        Whether to try applying a live threadpoolctl limit.
+    Args:
+        n_threads: Requested maximum thread count.
+        logger: Optional logger.
+        use_threadpoolctl: Whether to try applying a live threadpoolctl limit.
 
-    Returns
-    -------
-    int
+    Returns:
         The normalised thread count actually requested.
     """
     global _THREADPOOL_LIMITER
@@ -84,21 +73,14 @@ def configure_threading(
     return threads
 
 
-def configure_torch_threads(
-    *, n_threads: int, logger: Optional[logging.Logger] = None
-) -> int:
+def configure_torch_threads(*, n_threads: int, logger: Optional[logging.Logger] = None) -> int:
     """Configure PyTorch CPU thread pools when PyTorch is available.
 
-    Parameters
-    ----------
-    n_threads : int
-        Requested PyTorch CPU thread count.
-    logger : Optional[logging.Logger]
-        Optional logger.
+    Args:
+        n_threads: Requested PyTorch CPU thread count.
+        logger: Optional logger.
 
-    Returns
-    -------
-    int
+    Returns:
         The normalised thread count requested from PyTorch.
     """
     threads = normalise_thread_count(value=n_threads, default=1)

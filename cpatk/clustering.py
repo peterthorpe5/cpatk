@@ -6,7 +6,7 @@ from typing import Optional
 
 import numpy as np
 import pandas as pd
-from sklearn.cluster import AgglomerativeClustering, DBSCAN, KMeans
+from sklearn.cluster import DBSCAN, AgglomerativeClustering, KMeans
 from sklearn.metrics import silhouette_score
 
 
@@ -18,18 +18,12 @@ def run_kmeans(
 ) -> pd.DataFrame:
     """Run K-means clustering.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Numeric feature matrix.
-    n_clusters : int
-        Number of clusters.
-    random_state : int
-        Random seed.
+    Args:
+        features: Numeric feature matrix.
+        n_clusters: Number of clusters.
+        random_state: Random seed.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Cluster assignment table.
     """
     model = KMeans(n_clusters=n_clusters, random_state=random_state, n_init=10)
@@ -45,18 +39,12 @@ def run_agglomerative(
 ) -> pd.DataFrame:
     """Run agglomerative clustering.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Numeric feature matrix.
-    n_clusters : int
-        Number of clusters.
-    linkage : str
-        Linkage strategy.
+    Args:
+        features: Numeric feature matrix.
+        n_clusters: Number of clusters.
+        linkage: Linkage strategy.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Cluster assignment table.
     """
     model = AgglomerativeClustering(n_clusters=n_clusters, linkage=linkage)
@@ -73,20 +61,13 @@ def run_dbscan(
 ) -> pd.DataFrame:
     """Run DBSCAN clustering.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Numeric feature matrix.
-    eps : float
-        DBSCAN radius parameter.
-    min_samples : int
-        Minimum samples per dense region.
-    metric : str
-        Distance metric.
+    Args:
+        features: Numeric feature matrix.
+        eps: DBSCAN radius parameter.
+        min_samples: Minimum samples per dense region.
+        metric: Distance metric.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Cluster assignment table.
     """
     model = DBSCAN(eps=eps, min_samples=min_samples, metric=metric)
@@ -102,18 +83,12 @@ def calculate_silhouette_summary(
 ) -> pd.DataFrame:
     """Calculate a silhouette summary for clustering.
 
-    Parameters
-    ----------
-    features : pd.DataFrame
-        Numeric feature matrix.
-    clusters : pd.Series
-        Cluster labels.
-    metric : str
-        Distance metric.
+    Args:
+        features: Numeric feature matrix.
+        clusters: Cluster labels.
+        metric: Distance metric.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Single-row summary table.
     """
     labels = pd.Series(clusters).to_numpy()
@@ -141,29 +116,19 @@ def summarise_clusters(
 ) -> pd.DataFrame:
     """Summarise cluster composition.
 
-    Parameters
-    ----------
-    metadata : pd.DataFrame
-        Metadata table aligned to cluster labels.
-    clusters : pd.Series
-        Cluster labels.
-    group_columns : Optional[list[str]]
-        Metadata columns to tabulate within clusters.
+    Args:
+        metadata: Metadata table aligned to cluster labels.
+        clusters: Cluster labels.
+        group_columns: Metadata columns to tabulate within clusters.
 
-    Returns
-    -------
-    pd.DataFrame
+    Returns:
         Cluster composition summary.
     """
     table = metadata.copy()
     table["cluster"] = list(clusters)
-    group_columns = [
-        column for column in (group_columns or []) if column in table.columns
-    ]
+    group_columns = [column for column in (group_columns or []) if column in table.columns]
     if not group_columns:
-        return (
-            table.groupby("cluster", dropna=False).size().reset_index(name="n_profiles")
-        )
+        return table.groupby("cluster", dropna=False).size().reset_index(name="n_profiles")
     return (
         table.groupby(["cluster", *group_columns], dropna=False)
         .size()
