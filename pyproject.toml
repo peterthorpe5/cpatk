@@ -87,6 +87,9 @@ select = ["E", "W", "F", "I"]
 [tool.setuptools.package-data]
 cpatk = ["resources/*.tsv", "resources/*.md", "resources/*.css", "resources/*.js", "resources/*.html"]
 
+[tool.setuptools.data-files]
+"share/cpatk" = ["environment.yml", "docs/CONDA.md"]
+
 [tool.coverage.run]
 source = ["cpatk", "scripts"]
 dynamic_context = "test_function"

@@ -19,8 +19,8 @@ cd "$CPATK_REPO"
 git log -1 --oneline
 source "$(conda info --base)/etc/profile.d/conda.sh"
 export CONDA_ENV_NAME=cpatk-030
-# First install only
-conda create -y -n "$CONDA_ENV_NAME" -c conda-forge python=3.12 pip libstdcxx-ng libgcc-ng
+# First install only. Skip this line if the environment already exists.
+conda env create --file environment.yml
 conda activate "$CONDA_ENV_NAME"
 export CPATK_CONDA_SH="$(conda info --base)/etc/profile.d/conda.sh"
 python -m pip install -e ".[all,test]"
@@ -28,7 +28,7 @@ python -m pip check
 cpatk-runtime-info
 ```
 
-Compare the commit with `git rev-parse HEAD` on the Mac. On subsequent pulls, activate the existing environment and repeat the pip install and dependency check. The CPATK version in runtime information should be 0.3.0. The real-study jobs use the native PyTorch backend by default. A compute-node diagnostic below records the installed PyTorch build, device visibility and NVIDIA driver. If your site manages PyTorch as a separate module or wheel, load the site-compatible build into the environment before installing the extras.
+Compare the commit with `git rev-parse HEAD` on the Mac. On subsequent pulls, activate the existing environment and repeat the pip install and dependency check when package requirements change. The CPATK version in runtime information should be 0.3.0. The real-study jobs use the native PyTorch backend by default. A compute-node diagnostic below records the installed PyTorch build, device visibility and NVIDIA driver. If your site manages PyTorch as a separate module or wheel, load the site-compatible build into the environment before installing the extras. If an import reports a missing `GLIBCXX` symbol, follow the [Dundee runtime diagnostic](CPATK_CLUSTER_ENVIRONMENT_TROUBLESHOOTING.md).
 
 ## Submit the verification jobs
 
