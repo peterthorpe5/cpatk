@@ -1,0 +1,191 @@
+option	meaning
+adaptive_c	Constant controlling how strongly small classes are pulled towards the shared reference centroid.
+adaptive_max	Upper limit on the adaptive centroid shrinkage weight.
+adaptive_shrinkage	Use class support to set centroid shrinkage separately for each class.
+add_missing_indicators	Append binary features recording which retained measurements were missing before imputation.
+additional_metadata_columns	Additional identifier or annotation columns to exclude from the numerical feature matrix.
+aggregate_by	Column or columns defining which input profiles contribute to one aggregate.
+aggregate_by_id	Collapse repeated rows for each identifier before computing the selected analysis.
+aggregate_method	Statistic used when combining repeated profiles.
+aggregate_statistic	Summary statistic across rows within each aggregation group.
+anchor_moa_column	Reference-table column giving the mechanism label to predict.
+auto_k	Compare the requested candidate cluster counts before choosing a value.
+background_column	Metadata field used to select comparison profiles for a query.
+background_values	Values of the background field eligible for the comparison.
+baseline_neighbours	Path to the reference ranked-neighbour table against which to compare the input ranking.
+batch_centering_columns	Metadata fields identifying the group whose location is removed during batch centring.
+batch_centering_method	Location statistic or disabled setting for batch centring.
+batch_column	Metadata column identifying a technical batch or plate.
+batch_correction_min_batch_size	Minimum group size for fitting the requested adjustment.
+batch_size	Number of sampled profiles in a model training minibatch.
+centroid_method	Method for estimating the representative feature vector of a class.
+class_column	Metadata column containing the known class used for supervised fitting and scoring.
+cluster_group_columns	Metadata keys used to identify groups for cluster summaries.
+colour_column	Metadata field supplying a colour category or numerical gradient in the plot.
+colour_columns	Metadata fields to use for separate colourings of the same coordinates.
+columns_to_test	Metadata variables to compare with principal components.
+compare_models	Evaluate all estimators named in models on the classification task.
+compound_column	Field containing compound identity. Use the same identifier across doses and replicates.
+compound_holdout_fraction	Fraction of eligible compound identities reserved for an internal held-compound evaluation.
+compound_holdout_repeats	Number of random complete-compound holdouts to evaluate.
+compound_holdout_seed	Random seed for selecting held-out compounds.
+config	Path to the project JSON describing sources, plate map, identity, blocking and exclusions.
+cross_domain_positive_fraction	Fraction of positive-pair sampling attempts that prefer different domains within a label.
+csls_k	Neighbourhood size used by cross-domain similarity local scaling to penalise hubs.
+data_dir	Root of the published Cell Health profile data expected by this example.
+design	Name of the simulated raw experiment to generate.
+designs	Raw experiment designs to validate. Use the listed names as separate values where shown.
+digit_named_latents	Allow latent dimensions with numerical column names.
+disable_correlation_filter	Keep redundant features that the configured correlation threshold would otherwise remove.
+disable_html_report	Skip HTML generation for this stage. Numerical results are still written.
+disable_metadata_standardisation	Keep the original metadata column naming during profile construction.
+disable_plots	Skip figure generation for this stage.
+distance_metric	Distance used when comparing two profile vectors.
+distance_metrics	Distance metrics to compute and compare.
+dropout	Fraction of hidden units dropped during training.
+duplicate_policy	Action when the same key occurs more than once.
+epochs	Maximum number of training passes for the native encoder.
+experiment	Experiment name passed to the latent workflow or external adapter.
+feature_columns	Explicit morphology columns to model. Provide a comma-separated list when selecting columns.
+feature_dropout_fraction	Fraction of input features masked during training augmentation.
+feature_fraction	Fraction of morphology features sampled in each neighbourhood stability repeat.
+feature_join	Use the shared feature intersection or the requested combined feature set.
+fit_method	Method name invoked to fit the optional external model.
+gaussian_noise_std	Standard deviation of Gaussian noise added to training features. Zero disables this augmentation.
+group_columns	Columns jointly identifying the aggregate or analytical group.
+grouping_columns	Metadata fields used to group rows for the selected calculation.
+hidden_dims	Comma-separated widths of successive hidden layers in the native encoder.
+id_column	Column identifying the profile or perturbation in outputs and joins.
+ignored_positive_values	Labels excluded from supervised positive-pair learning, for example vehicle or empty controls.
+image_col	Column identifying image acquisition index in the input.
+imputation_group_columns	Metadata columns defining local groups for missing-value replacement.
+imputation_method	Rule for estimating a missing numerical measurement from available values.
+include_glob	Filename glob restricting which inputs are discovered.
+include_qc_numeric_features	Permit numeric QC fields in feature selection. Review them for acquisition or identity information.
+include_shap	Compute SHAP model attributions using the optional SHAP dependency.
+include_ties_at_k	Include equal-scoring candidates tied with the last retained neighbour.
+input_dir	Directory containing the stage input files.
+input_neighbours	Path to a ranked-neighbour table to inspect or compare.
+input_table	Path to the input matrix or metadata table.
+interactive	Request interactive figures where supported by the installed plotting dependencies.
+k	Number of neighbours retained or compared in this stage.
+k_values	Candidate cluster counts or neighbourhood cut-offs evaluated by this command.
+keep_unnamed_index_columns	Retain imported unnamed index fields. Check whether these are identifiers before modelling.
+label_column	Field containing the reference label or annotation used in the analysis.
+latent_dim	Number of output coordinates in the learned representation.
+latent_prefix	Prefix used to identify latent dimension columns.
+learning_rate	Step size for the model optimiser.
+log_level	Minimum severity written to the log. DEBUG gives the most detail.
+make_projection_plots	Write low-dimensional plots of the fitted or selected representation.
+make_pseudo_anchors	Construct reference groups by clustering when curated mechanism anchors are unavailable.
+max_absolute_correlation	Remove redundant features beyond this absolute correlation threshold when filtering is enabled.
+max_feature_missing_fraction	Largest permitted fraction of profiles missing a given feature before that feature is discarded.
+max_features	Upper limit on features considered in this stage.
+max_missing_indicators	Cap on the number of missingness indicators created.
+max_sample_missing_fraction	Largest permitted fraction of missing features for a profile before it is excluded.
+max_shap_background	Upper limit on background profiles used in SHAP calculations.
+max_shap_explain	Upper limit on profiles for which SHAP values are calculated.
+metadata_columns	Identifier and annotation columns to keep apart from numerical morphology features.
+metric	Similarity or distance convention used in the selected analysis.
+metric_columns	Numerical fields to summarise or test for acquisition trends.
+min_class_size	Minimum class support for inclusion in the supervised or attribution calculation.
+min_points	Minimum number of usable observations needed to estimate an acquisition trend.
+minimum_missing_indicator_fraction	Minimum fraction of missing values that qualifies a feature for a missingness indicator.
+minimum_rows_per_group	Minimum contributing profiles required for an aggregate.
+model_class	Importable class to construct when using the external model adapter.
+model_name	Estimator used for fitting, validation or feature attribution.
+models	Comma-separated estimators to include in the model comparison.
+n_batches	Number of technical batches in the generated profile simulation.
+n_bootstraps	Number of resampling repetitions used to estimate stability or construct pseudo-anchors.
+n_clusters	Requested number of clusters.
+n_compounds	Number of compound identities in the simulated assay.
+n_datasets	Number of distinct simulated profile sources.
+n_dependence_plots	Number of top-ranked features to show in SHAP dependence plots.
+n_features	Total number of generated numerical features.
+n_informative_features	Number of generated features carrying simulated biological information.
+n_moa_classes	Number of mechanism classes used in the simulation.
+n_neighbors	Number of nearest profiles used by this implementation.
+n_neighbours	Number of nearest profiles retained or compared.
+n_permutations	Number of randomised datasets or label permutations used to construct the selected null distribution.
+n_repeats	Number of repeated randomisations or fits for this stage.
+n_splits	Number of cross-validation folds. Check that the smallest class has enough observations.
+n_subcentroids	Number of representative centres allowed within each mechanism class.
+n_top_features	Number of top-ranked features to retain in the explanation output.
+narrative	Text to include in the report's interpretation section.
+native_activation	Activation function used between the native encoder's linear layers.
+native_batch_size	Number of profiles sampled per native training minibatch.
+native_dropout	Hidden-layer dropout probability during native encoder fitting.
+native_encode_chunk_size	Number of rows projected at once after fitting. Reduce this to lower peak memory use.
+native_eval_batches	Number of sampled minibatches used to estimate the model monitoring loss.
+native_normalisation	Type of normalisation applied to the native encoder's hidden layers.
+native_positives_per_label	Number of profiles sampled per repeated positive label in a minibatch.
+native_temperature	Temperature controlling concentration of the supervised contrastive similarity scores.
+native_weight_decay	Weight decay used by the native optimiser.
+no_heatmap	Skip the clustered heatmap.
+no_interactive	Skip interactive plot variants.
+no_pca	Skip PCA visualisation.
+no_rbo	Skip rank-biased overlap when comparing neighbour lists.
+no_topology	Skip neighbourhood topology visualisation.
+no_umap	Skip the optional UMAP projection.
+numerical_warning_abs_value	Flag transformed values whose absolute magnitude exceeds this threshold.
+numerical_warning_profile_norm_ratio	Flag excessive differences in the lengths of transformed profile vectors.
+output_dir	Destination directory for this command's outputs. Use a separate directory per run or stage.
+output_format	Select the table serialisation format supported by this command.
+output_html	Path for the generated HTML report.
+output_table	Path for the output table. Use a TSV, compressed TSV or supported Parquet suffix.
+pca_dominance_warning_threshold	Warn if a principal component accounts for an unusually large fraction of variance.
+phate	Add the PHATE projection when the optional dependency is installed.
+plot	Request the plots provided by this command.
+plot_top_n	Maximum number of top-ranked items displayed in plots.
+positive_column	Metadata label defining which profiles count as positives in contrastive training.
+predict_method	Method name invoked to project new profiles with an external model.
+preserve_metadata_columns	Additional annotation fields to carry into the aggregated table.
+projection	Projection method or coordinate convention used in the requested plot.
+pseudo_anchor_final_moa_column	Name of the output field for the assigned pseudo-anchor mechanism.
+pseudo_anchor_label_column	Column carrying any curated mechanism labels used to interpret pseudo-anchors.
+pseudo_anchor_label_id_column	Identifier joining profiles to the optional pseudo-anchor label table.
+pseudo_anchor_label_min_dominant_fraction	Minimum share of annotated members supporting the dominant label.
+pseudo_anchor_label_min_labelled_fraction	Minimum share of members with external labels before naming a pseudo-anchor.
+pseudo_anchor_label_top_n	Maximum number of candidate class labels listed for a pseudo-anchor.
+pseudo_anchor_method	Clustering or resampling procedure used to define pseudo-reference groups.
+random_state	Seed for stochastic fitting, sampling or projections.
+reference_column	Column identifying the control or reference population.
+reference_group_columns	Fields defining strata within which reference normalisation is calculated.
+reference_normalisation_method	Reference transformation applied before downstream analysis, for example centring or a robust z-score.
+reference_scale_floor_policy	Rule for handling very small reference dispersions when dividing by a scale.
+reference_values	Values identifying reference profiles in the reference column.
+replicate_excluded_group_values	Control or missing labels to omit when assembling replicate groups.
+replicate_group_columns	Fields that together define a biological replicate group. Include dose when doses are distinct.
+replicate_max_pairs_per_group	Upper limit on replicate pairs sampled from each group.
+replicate_random_state	Seed used when only a subset of replicate pairs can be examined.
+replicates_per_compound_dataset	Number of simulated profiles per compound within each source.
+run_feature_tests	Test individual features across the query and comparison groups.
+run_knn	Run the nearest-neighbour mechanism classifier.
+run_neighbourhood_shap	Compute SHAP explanations for the selected query neighbourhoods.
+run_neighbours	Write the requested nearest-neighbour analysis.
+run_tsne	Add a t-SNE visualisation of the profiles.
+sample_fraction	Fraction of profiles sampled in each cluster stability repeat.
+scaling_method	Rule for rescaling numerical features prior to downstream analysis.
+score_collapse	Rule for combining multiple subcentroid scores into one score per mechanism.
+score_method	Rule for scoring query-to-reference similarity, including any local neighbourhood correction.
+seed	Random seed for generating the example or sampling within this run.
+seeds	Seeds to repeat independently. Pass the values in the syntax shown in the command help.
+shrinkage	Weight used to pull class representatives towards the common reference centre.
+skip_native_contrastive	Omit native encoder training from the synthetic model comparison.
+skip_pca	Omit the PCA comparator from the synthetic model comparison.
+statistic	Summary statistic used across contributing rows, for example median or mean.
+strategy_root	Parent directory containing the preprocessing strategies to compare.
+subsample_fraction	Fraction of available profiles selected in each pseudo-anchor resample.
+table	Named input table for the HTML report. Supply a label and path in the documented format.
+temperature	Temperature in the supervised contrastive loss. Smaller values concentrate weight on closer pairs.
+test	Statistical test used for feature contrasts between the query and comparison group.
+threads	Number of CPU threads requested for supported numerical operations.
+title	Title shown at the top of the generated report.
+top_n	Maximum number of ranked items retained by this step.
+umap_min_dist	Minimum-distance parameter controlling how tightly points may group in the UMAP display.
+umap_n_neighbors	Local neighbourhood size used by UMAP.
+validation_fraction	Fraction of eligible training data reserved for internal validation and monitoring.
+warning	Warning text to include with the report's numerical results.
+well_column	Metadata field identifying a physical well address.
+winsorise_lower_quantile	Lower quantile used to clip extreme values when winsorisation is enabled.
+winsorise_upper_quantile	Upper quantile used to clip extreme values when winsorisation is enabled.

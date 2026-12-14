@@ -1,0 +1,38 @@
+name: Benchmark tests
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  benchmark-entry-points:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install -e ".[test,parquet,interactive]" xlsxwriter lxml pymupdf
+      - run: |
+          ruff check benchmarks
+          ruff format --check benchmarks
+          python -m pytest -q -c benchmarks/pytest.ini benchmarks/tests
+          python -m pytest -q -c benchmarks/public_full/pytest.ini benchmarks/public_full/tests
+          python -m pytest -q -c benchmarks/figures/pytest.ini benchmarks/figures/tests
+          python -m pip install -r docs/requirements.txt
+          python -m benchmarks.manual.build --check
+          python -m mkdocs build --strict
+          bash -n benchmarks/submit_compounds_dundee.sh
+          bash -n benchmarks/collect_compounds.sh
+          bash -n benchmarks/run.sh
+          bash -n benchmarks/submit_dundee.sh
+
+  published-comparisons:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -r benchmarks/requirements-published.txt -e .
+      - run: python -m pytest -q -c benchmarks/published/pytest.ini benchmarks/published/tests

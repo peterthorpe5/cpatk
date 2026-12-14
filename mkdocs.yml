@@ -1,0 +1,59 @@
+site_name: CPATK user guide
+site_description: From CellProfiler exports to independently tested morphology profiles.
+repo_url: https://github.com/peterthorpe5/cpatk
+docs_dir: docs/manual
+site_dir: site
+use_directory_urls: false
+theme:
+  name: readthedocs
+  navigation_depth: 4
+  highlightjs: false
+plugins:
+- search
+nav:
+- Home: index.md
+- Getting started:
+  - Install and run: quick-start.md
+  - Prepare your data: inputs.md
+  - Analyse and report: analyses.md
+- Interpretation and validation:
+  - What each test measures: interpretation.md
+  - Synthetic validation: validation.md
+  - Three public studies: public-studies.md
+- Dundee and the Mac: dundee.md
+- Troubleshooting: troubleshooting.md
+- Command reference:
+  - Find a command: commands.md
+  - Project and reproducibility:
+    - cpatk-run: reference/cpatk-run.md
+    - cpatk-runtime-info: reference/cpatk-runtime-info.md
+  - Input and preparation:
+    - cpatk-inspect: reference/cpatk-inspect.md
+    - cpatk-metadata: reference/cpatk-metadata.md
+    - cpatk-build-profiles: reference/cpatk-build-profiles.md
+    - cpatk-combine-profiles: reference/cpatk-combine-profiles.md
+    - cpatk-aggregate: reference/cpatk-aggregate.md
+    - cpatk-preprocess: reference/cpatk-preprocess.md
+    - cpatk-strategy-summary: reference/cpatk-strategy-summary.md
+  - Quality and exploratory structure:
+    - cpatk-layout: reference/cpatk-layout.md
+    - cpatk-drift-qc: reference/cpatk-drift-qc.md
+    - cpatk-batch: reference/cpatk-batch.md
+    - cpatk-classical: reference/cpatk-classical.md
+    - cpatk-visualise: reference/cpatk-visualise.md
+    - cpatk-stability: reference/cpatk-stability.md
+    - cpatk-neighbours: reference/cpatk-neighbours.md
+  - Mechanisms and learned representations:
+    - cpatk-moa: reference/cpatk-moa.md
+    - cpatk-ml: reference/cpatk-ml.md
+    - cpatk-explain: reference/cpatk-explain.md
+    - cpatk-contrastive: reference/cpatk-contrastive.md
+    - cpatk-latent: reference/cpatk-latent.md
+    - cpatk-clipn: reference/cpatk-clipn.md
+  - Validation and reporting:
+    - cpatk-generate-assay: reference/cpatk-generate-assay.md
+    - cpatk-validate-assays: reference/cpatk-validate-assays.md
+    - cpatk-synthetic-latent-benchmark: reference/cpatk-synthetic-latent-benchmark.md
+    - cpatk-cell-health-example: reference/cpatk-cell-health-example.md
+    - cpatk-report: reference/cpatk-report.md
+- Named software tests: software-tests.md

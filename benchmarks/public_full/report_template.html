@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CPATK | Cell Health</title>
+    <style>
+    *{box-sizing:border-box}
+code{overflow-wrap:anywhere}
+body{margin:0;color:#172f36;background:#f3f5f1;font:16px/1.55 system-ui,sans-serif}
+main,header div,nav div{max-width:1080px;margin:auto}
+header{background:#123e43;color:#fff;padding:42px 25px 35px}
+h1{font:clamp(32px,5.7vw,64px)/1.05 Georgia,serif;margin:12px 0 18px;letter-spacing:-.04em}
+.deck{max-width:800px;color:#e0edeb;font-size:19px}
+.meta{font-size:13px;color:#bfdad5}
+nav{background:#fff;border-bottom:1px solid #becdc9}
+nav div{display:flex;gap:22px;padding:13px 20px;flex-wrap:wrap}
+a{color:#076462}
+main{padding:26px 18px 60px}
+section{background:white;border:1px solid #d4dfdc;padding:clamp(18px,4vw,40px);margin:0 0 20px;border-radius:9px}
+h2{font: bold clamp(26px,3.3vw,35px)/1.18 Georgia,serif;margin:0 0 12px}
+h3{font-size:19px;margin:20px 0 6px}
+p{max-width:85ch}
+figure{margin:18px 0}
+img{width:100%;height:auto}
+figcaption,small{color:#44616a;font-size:14px}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;font-size:14px;width:100%;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid #dce4e3;padding:7px 10px;text-align:left;white-space:nowrap}
+th{background:#edf4f2;color:#23484a}
+tbody tr:nth-child(even){background:#f7faf9}
+.metrics{display:flex;flex-wrap:wrap;gap:12px 38px;margin-top:24px}
+.metrics b{display:block;font:30px Georgia}
+.downloads{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px 16px}
+summary{cursor:pointer;color:#076462;font-weight:650;padding:10px 0}
+
+@media print{
+body{background:white}
+section{break-inside:auto;border:0}
+nav,.downloads{display:none}
+}
+
+    </style>
+    <header>
+      <div>
+        <div class="meta">${provenance}</div>
+        <h1>Cell Health across nine plates</h1>
+        <p class="deck">Can a well retrieve the same perturbation guide on a different plate? Three cell lines, three representations and two rules for well position.</p>
+        <div class="metrics">
+          <span>
+            <b>3,456</b>physical wells</span>
+          <span>
+            <b>2,952</b>guide-bearing wells</span>
+          <span>
+            <b>9</b>held-out plates</span>
+          <span>
+            <b>${dimension}</b>latent dimensions</span>
+        </div>
+      </div>
+    </header>
+    <nav>
+      <div>
+        <a href="#retrieval">Guide retrieval</a>
+        <a href="#qc">Quality control</a>
+        <a href="#latent">Latent space</a>
+        <a href="#evidence">Evidence</a>
+      </div>
+    </nav>
+    <main>
+      <section id="retrieval">
+        <h2>Retrieving a guide on a held-out plate</h2>
+        <p>Each query competes against the two other plates of its cell line. Excluding its well address removes two candidates. Chance is the eligible fraction carrying that query’s guide. All three representations use identical candidates. The scaled-feature credits, exclusions and denominators reproduce the original Dundee comparison for all 6,912 records. An independent recount of the saved fold coordinates verifies all 13,824 PCA and encoder records.</p>
+        <figure>${retrieval_plot}<figcaption>Bars give the fraction of 984 scored wells per cell line. Dashed lines show mean candidate-frequency expectations. Each of the three test plates contributes 328 scored wells and 56 excluded EMPTY wells.</figcaption>
+        </figure>
+        <details open>
+          <summary>Counts and percentages by cell line</summary>
+          <div class="wrap">${retrieval_table}</div>
+        </details>
+        <details>
+          <summary>Inspect the nine held-out plates</summary>
+          <div class="wrap">${plate_table}</div>
+        </details>
+        <details>
+          <summary>Give each guide equal weight</summary>
+          <p>Mean of the 118 guide-specific rates per line with the different-address rule. This limits the influence of guides with more replicate wells.</p>
+          <div class="wrap">${guide_table}</div>
+        </details>
+      </section>
+      <section id="qc">
+        <h2>What the plate contributes</h2>
+        <p>Descriptive preprocessing retained ${wells} wells and ${retained_features} of ${input_features} morphology features. The first two components accounted for ${pc1} and ${pc2} of the variance. Across three within-line classification tasks the expected balanced accuracy of chance plate assignment was one third.</p>
+        <div class="wrap">${diagnostic_table}</div>
+        <p>The last two columns give median cross-plate, same-guide Spearman correlations at the same or a different address. Each cell line supplied 984 same-address pairs and 3,102 different-address pairs. Descriptive scaling used the whole cohort. All predictive comparisons used scaling fitted only to other plates.</p>
+        <p>Across 20 subsamples of the 354 line–guide consensus profiles, mean adjusted Rand agreement for eight clusters was ${ari}. The median of the per-profile mean Jaccard overlaps for ten neighbours was ${jaccard} when resampling features.</p>
+        <details>
+          <summary>Inspect matrix diagnostics and extreme values</summary>
+          <div class="wrap">${diagnostics}</div>
+        </details>
+      </section>
+      <section id="latent">
+        <h2>One coordinate system for all wells</h2>
+        <p>A separate descriptive encoder used the 2,952 guide-bearing wells for fitting and internal validation. All 504 EMPTY wells were projected after fitting. The same two axes are shown for each cell line.</p>
+        <figure>${embedding_plot}<figcaption>The two display axes account for ${projection_variance} of variation in the pooled latent coordinates. The nine held-out evaluations above each used independently fitted weights.</figcaption>
+        </figure>
+        <p>Each outer fit used ${optimisation_wells} optimisation wells and ${internal_wells} stopping wells from the two reference plates. The ${epochs}-epoch budget and patience of ${patience} gave ${min_epochs}–${max_epochs} epochs across outer fits. The common fit ran for ${common_epochs} epochs and restored epoch ${common_checkpoint}.</p>
+      </section>
+      <section id="evidence">
+        <h2>Source tables and reproducibility</h2>
+        <p>${provenance}. Study profiles are pinned to <code>${revision}</code>. The run directory retains raw fit diagnostics, weights, fold memberships and coordinates. These downloads are embedded in this file.</p>
+        <div class="downloads">${links}</div>
+      </section>
+    </main>
+  </head>
+</html>

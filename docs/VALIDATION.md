@@ -1,6 +1,8 @@
 # Validation and reproducibility
 
-Validation uses three different units of evidence. The first suite begins with raw segmented objects and known identities. The second starts with simulated profile matrices and compares three representations. The third uses measured profiles from a public study. Numerical tables in `validation/` report this release's CPU runs. The full per-run directories can be regenerated outside the checkout.
+The benchmark suite includes two synthetic suites, three measured public studies and two matched checks against published Cell Health analyses. See the [full benchmark runbook](../benchmarks/README.md) for downloads, all shell commands, the public encoder, editable figures and the combined HTML. The three designs use different units of evidence. The first suite begins with raw segmented objects and known identities. The second starts with simulated profile matrices and compares three representations. The third uses measured profiles from a public study. Numerical tables in `validation/` report this release's CPU runs. The full per-run directories can be regenerated outside the checkout.
+
+The independent chemical studies test BBBC021 and Broad LINCS on unseen compounds. [Protocol and evidence](manual/public-studies.md) · [Dundee commands](manual/dundee.md)
 
 ## Ten raw-assay designs
 

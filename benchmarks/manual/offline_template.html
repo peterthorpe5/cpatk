@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CPATK user manual</title>
+<style>
+:root{color-scheme:light;--ink:#19333b;--muted:#4b6168;--accent:#106759;--paper:#fff;--rule:#cbdcd8}
+*{box-sizing:border-box}html{scroll-padding-top:1rem}body{margin:0;background:#f4f7f6;color:var(--ink);
+font:16px/1.55 system-ui,-apple-system,sans-serif}header{background:#183d41;color:white;padding:25px max(5vw,24px)}
+header h1{font:600 clamp(1.9rem,4vw,3rem)/1.15 Georgia,serif;margin:.15em 0}
+header p{margin-bottom:0;color:#deefeb}main{display:grid;grid-template-columns:minmax(220px,260px) minmax(0,1fr);
+gap:28px;max-width:1440px;margin:auto;padding:24px}aside{align-self:start;position:sticky;top:1em;max-height:94vh;
+overflow:auto;background:#edf4f1;border:1px solid var(--rule);border-radius:6px;padding:1em}
+aside nav ul,#matches{padding-left:1.15rem}aside li{padding:.2rem 0}summary{cursor:pointer;font-weight:650}
+a{color:var(--accent);text-underline-offset:.16em}aside a,.indexlink{text-decoration:none}a:hover{text-decoration:underline}
+article,.finder{background:var(--paper);border:1px solid var(--rule);padding:clamp(18px,3.2vw,42px);
+margin-bottom:18px;border-radius:6px}article:target{border-top:4px solid var(--accent)}article h1,article h2,.finder h2{font-family:Georgia,serif;line-height:1.22}
+article h1,.finder h2{margin-top:0}article h2{margin-top:1.6em}article h3{margin-top:1.4em}article p{max-width:85ch}
+main>div,article,.finder{min-width:0;max-width:100%}article h1,article h2,article h3,aside a,#matches a{overflow-wrap:anywhere}
+article p,article li{overflow-wrap:break-word}
+code{font: .91em ui-monospace,Menlo,Consolas,monospace;background:#f1f5f4;border-radius:3px;padding:.1em .2em;overflow-wrap:anywhere}
+pre{background:#102f35;color:#e1f1ec;padding:15px;overflow:auto;border-radius:4px}pre code{background:none;white-space:pre;overflow-wrap:normal}
+table{border-collapse:collapse;display:block;overflow:auto;font-size:.92rem;width:100%}th,td{padding:8px 9px;text-align:left;vertical-align:top;
+border-bottom:1px solid var(--rule)}th{background:#e7f0ed}tr:nth-child(even){background:#f6f9f8}
+tr:target{outline:2px solid #ba741d;background:#fff2d4}.finder label{display:block;font-weight:650}
+input{width:100%;max-width:52ch;border:1px solid #69837d;border-radius:4px;padding:.65em;font:inherit;margin:.35em 0}
+:focus-visible{outline:3px solid #c38429}#status{color:var(--muted)}#matches{margin-bottom:0}
+@media(max-width:830px){main{display:block;padding:12px;max-width:100vw}article{overflow-x:auto}aside{position:static;max-height:12em;margin-bottom:14px}}
+@media print{header{background:white;color:black}header p,aside,.finder{display:none}main{display:block;padding:0}article{border:0;break-before:page}
+pre{white-space:pre-wrap}table{display:table}a{color:inherit}}
+</style></head>
+<body><header><h1>Cell Painting Analysis Toolkit</h1><p>User manual · CPATK 0.3.0</p></header>
+<main><aside><nav aria-label="Chapters"><a href="#find"><b>Find a command or test</b></a>
+<details open><summary>Contents</summary><ul><!-- NAVIGATION --></ul></details></nav></aside>
+<div><section class="finder" id="find"><h2>Find a command or test</h2>
+<label for="query">Search chapters, command options and test names</label>
+<input id="query" type="search" placeholder="e.g. --positive_column, unseen_label or missing sites">
+<p id="status" aria-live="polite">Browse the chapters below or type a search term.</p><ul id="matches"></ul></section>
+<!-- CHAPTERS --></div></main>
+<script>
+'use strict';
+const field=document.getElementById('query'), list=document.getElementById('matches'), statusLine=document.getElementById('status');
+const entries=[];
+for(const page of document.querySelectorAll('article')){
+  const title=page.dataset.title;
+  entries.push({id:page.id,label:title,text:title.toLowerCase()});
+  for(const node of page.querySelectorAll('h2[id],h3[id],tbody tr[id]')){
+    const label=(node.querySelector('td')||node).textContent.trim();
+    entries.push({id:node.id,label:title+' · '+label,text:(title+' '+node.textContent).toLowerCase()});
+  }
+}
+field.addEventListener('input',()=>{
+  list.replaceChildren();
+  const terms=field.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  if(!terms.length){statusLine.textContent='Browse the chapters below or type a search term.';return;}
+  const matches=entries.filter(entry=>terms.every(term=>entry.text.includes(term)));
+  statusLine.textContent=matches.length?matches.length+' matches. Showing '+Math.min(matches.length,18)+'.':'No matches. Try a shorter term.';
+  for(const hit of matches.slice(0,18)){
+    const item=document.createElement('li'), a=document.createElement('a');a.href='#'+hit.id;a.textContent=hit.label;
+    item.append(a);list.append(item);
+  }
+});
+</script></body></html>

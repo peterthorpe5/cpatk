@@ -1,0 +1,19 @@
+normalisation	cell_line	rule	published_percent
+Standardisation	A549	different plate, different well	13
+Standardisation	ES2	different plate, different well	31
+Standardisation	HCC44	different plate, different well	39
+Standardisation	A549	different plate, same well	27
+Standardisation	ES2	different plate, same well	52
+Standardisation	HCC44	different plate, same well	58
+Standardisation	A549	same plate, different well	38
+Standardisation	ES2	same plate, different well	56
+Standardisation	HCC44	same plate, different well	38
+Median/MAD	A549	different plate, different well	39
+Median/MAD	ES2	different plate, different well	58
+Median/MAD	HCC44	different plate, different well	67
+Median/MAD	A549	different plate, same well	83
+Median/MAD	ES2	different plate, same well	86
+Median/MAD	HCC44	different plate, same well	94
+Median/MAD	A549	same plate, different well	38
+Median/MAD	ES2	same plate, different well	61
+Median/MAD	HCC44	same plate, different well	53
