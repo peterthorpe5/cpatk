@@ -36,7 +36,11 @@ class TestImputationAndControls(unittest.TestCase):
     """Tests for preprocessing robustness and reporting additions."""
 
     def make_messy_table(self) -> pd.DataFrame:
-        """Return a small mixed metadata/feature table."""
+        """Return a small mixed metadata/feature table.
+
+        Returns:
+            Profile table with missing values and control annotations.
+        """
         return pd.DataFrame(
             {
                 "\ufeffPlate_Metadata ": ["P1", "P1", "P2", "P2"],
@@ -52,18 +56,30 @@ class TestImputationAndControls(unittest.TestCase):
         )
 
     def test_normalise_column_names_removes_bom_and_spaces(self) -> None:
-        """Column-name cleanup should remove BOM characters and spaces."""
+        """Column-name cleanup should remove BOM characters and spaces.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         table, report = normalise_column_names(data_frame=self.make_messy_table())
         self.assertIn("Plate_Metadata", table.columns)
         self.assertTrue(report.loc[0, "changed"])
 
     def test_canonicalise_well_value(self) -> None:
-        """Well names should be normalised where possible."""
+        """Well names should be normalised where possible.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         self.assertEqual(canonicalise_well_value(value="A1"), "A01")
         self.assertEqual(canonicalise_well_value(value="b02"), "B02")
 
     def test_metadata_aliases_are_created(self) -> None:
-        """Common metadata aliases should be standardised."""
+        """Common metadata aliases should be standardised.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         table, _ = normalise_column_names(data_frame=self.make_messy_table())
         standardised, report = standardise_metadata_aliases(data_frame=table)
         self.assertIn("Metadata_Plate", standardised.columns)
@@ -72,13 +88,21 @@ class TestImputationAndControls(unittest.TestCase):
         self.assertIn("created", set(report["action"]))
 
     def test_drop_unnamed_index_columns(self) -> None:
-        """Likely accidental index columns should be removable."""
+        """Likely accidental index columns should be removable.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         table, report = drop_unnamed_index_columns(data_frame=self.make_messy_table())
         self.assertNotIn("Unnamed: 0", table.columns)
         self.assertTrue(report.loc[0, "dropped"])
 
     def test_group_median_imputation(self) -> None:
-        """Group-median imputation should use metadata groups."""
+        """Group-median imputation should use metadata groups.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame({"x": [1.0, np.nan, 10.0, np.nan]})
         metadata = pd.DataFrame({"plate": ["A", "A", "B", "B"]})
         imputed = impute_features(
@@ -91,14 +115,22 @@ class TestImputationAndControls(unittest.TestCase):
         self.assertEqual(float(imputed.loc[3, "x"]), 10.0)
 
     def test_missingness_indicators(self) -> None:
-        """Missingness indicators should be generated for missing features."""
+        """Missingness indicators should be generated for missing features.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame({"x": [1.0, np.nan, 3.0], "y": [1.0, 2.0, 3.0]})
         indicators, report = add_missingness_indicators(features=features)
         self.assertEqual(indicators.shape[1], 1)
         self.assertEqual(report.loc[0, "source_feature"], "x")
 
     def test_summarise_imputation(self) -> None:
-        """Imputation reporting should compare before and after matrices."""
+        """Imputation reporting should compare before and after matrices.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         before = pd.DataFrame({"x": [1.0, np.nan, 3.0]})
         after = pd.DataFrame({"x": [1.0, 2.0, 3.0]})
         report = summarise_imputation(before=before, after=after, method="median")
@@ -106,7 +138,11 @@ class TestImputationAndControls(unittest.TestCase):
         self.assertEqual(int(report.loc[0, "n_missing_after"]), 0)
 
     def test_preprocess_profiles_v021_outputs(self) -> None:
-        """Preprocessing should return the expanded report tables."""
+        """Preprocessing should return the expanded report tables.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         result = preprocess_profiles(
             data_frame=self.make_messy_table(),
             imputation_method="median",
@@ -127,7 +163,11 @@ class TestImputationAndControls(unittest.TestCase):
         self.assertIn("Metadata_Well", result["preprocessed"].columns)
 
     def test_feature_family_summary(self) -> None:
-        """Feature family summaries should classify common CP features."""
+        """Feature family summaries should classify common CP features.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         summary = summarise_feature_families(
             feature_names=[
                 "Intensity_MeanIntensity_DAPI",
@@ -139,7 +179,11 @@ class TestImputationAndControls(unittest.TestCase):
         self.assertIn("Texture", set(summary["feature_family"]))
 
     def test_preprocessing_plots_and_report(self) -> None:
-        """Preprocessing plots and HTML report should be writable."""
+        """Preprocessing plots and HTML report should be writable.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         result = preprocess_profiles(
             data_frame=self.make_messy_table(), max_feature_missing_fraction=0.6
         )

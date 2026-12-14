@@ -17,7 +17,11 @@ class TestBatchHeatmapThreadingFix(unittest.TestCase):
     """Test the threaded batch heatmap path fixed in v0.2.28."""
 
     def test_plot_heatmap_accepts_n_jobs_argument(self) -> None:
-        """Heatmap plotting should accept n_jobs for CLI compatibility."""
+        """Heatmap plotting should accept n_jobs for CLI compatibility.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         matrix = pd.DataFrame(
             [[0.0, 1.0], [1.0, 0.0]],
             index=["batch_a", "batch_b"],
@@ -37,7 +41,11 @@ class TestBatchHeatmapThreadingFix(unittest.TestCase):
                 self.assertTrue(path.exists())
 
     def test_batch_cli_threads_complete_heatmap_plotting(self) -> None:
-        """cpatk-batch --threads should complete through heatmap plotting."""
+        """cpatk-batch --threads should complete through heatmap plotting.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         data_frame = pd.DataFrame(
             {
                 "Metadata_Batch": ["a", "a", "a", "b", "b", "b"],

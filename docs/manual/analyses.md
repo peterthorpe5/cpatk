@@ -38,6 +38,8 @@ For a familiar perturbation on a new plate, keep all wells from that plate outsi
 
 Use `cpatk-moa` with independently annotated references for a mechanism assignment. Pseudo-anchors are groups inferred from your data. A useful cluster name can guide follow-up, but needs independent annotations or experiments before it can support a mechanism claim. For a model decision, `cpatk-explain` provides global feature attributions and optional local query contrasts. Check that the discriminating features are measured biology and that controls are appropriate. [Interpret each readout](interpretation.md)
 
+For the automatic profile maps, use the [interactive map walkthrough](experimental-design.md#explore-a-report-offline). A report assembled from arbitrary tables requires an appropriately named latent table with numbered latent columns to produce this view.
+
 ## Assemble the final HTML
 
 ```bash

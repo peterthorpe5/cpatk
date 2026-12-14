@@ -33,7 +33,11 @@ class TestNumericalDiagnostics(unittest.TestCase):
     """Test robust scaling and numerical diagnostics."""
 
     def test_matrix_extremes_flags_large_profile_norm_ratio(self) -> None:
-        """Extreme profiles should be visible in the diagnostics table."""
+        """Extreme profiles should be visible in the diagnostics table.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame(
             [[1.0, 1.0], [1.1, 0.9], [1000.0, 1000.0]],
             columns=["f1", "f2"],
@@ -51,7 +55,11 @@ class TestNumericalDiagnostics(unittest.TestCase):
         )
 
     def test_matrix_extremes_validates_thresholds(self) -> None:
-        """Invalid diagnostic thresholds should fail early."""
+        """Invalid diagnostic thresholds should fail early.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with self.assertRaises(ValueError):
             summarise_matrix_extremes(
                 features=pd.DataFrame({"f": [1.0]}),
@@ -60,7 +68,11 @@ class TestNumericalDiagnostics(unittest.TestCase):
             )
 
     def test_pca_dominance_warning(self) -> None:
-        """A PC1 ratio above the threshold should produce a warning."""
+        """A PC1 ratio above the threshold should produce a warning.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         report = diagnose_pca_dominance(
             explained_variance=pd.DataFrame(
                 {
@@ -74,7 +86,11 @@ class TestNumericalDiagnostics(unittest.TestCase):
         self.assertEqual(report.loc[0, "diagnostic"], "pc1_dominance")
 
     def test_reference_scale_floor_and_clipping(self) -> None:
-        """Tiny control dispersion should be floored and transformed values clipped."""
+        """Tiny control dispersion should be floored and transformed values clipped.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame(
             {
                 "f1": [1.0, 1.0 + 1e-10, 100.0, -100.0],
@@ -106,7 +122,11 @@ class TestNumericalDiagnostics(unittest.TestCase):
         )
 
     def test_reference_logging_handles_groups_without_controls(self) -> None:
-        """Logging should remain safe when every group lacks controls."""
+        """Logging should remain safe when every group lacks controls.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame({"f": [1.0, 2.0, 3.0]})
         metadata = pd.DataFrame(
             {
@@ -127,7 +147,11 @@ class TestNumericalDiagnostics(unittest.TestCase):
         self.assertTrue(report["status"].astype(str).str.contains("insufficient_reference").all())
 
     def test_reference_scale_error_policy(self) -> None:
-        """Strict mode should reject unusably small control scales."""
+        """Strict mode should reject unusably small control scales.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame({"f": [1.0, 1.0, 2.0]})
         metadata = pd.DataFrame({"type": ["DMSO", "DMSO", "compound"]})
         with self.assertRaises(ValueError):
@@ -146,18 +170,30 @@ class TestScalableReplicateQC(unittest.TestCase):
     """Test pair capping, exclusions and audit logic."""
 
     def test_normalise_group_value(self) -> None:
-        """Exclusion matching should be case and separator robust."""
+        """Exclusion matching should be case and separator robust.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         self.assertEqual(_normalise_group_value(" EMPTY_WELL "), "empty well")
         self.assertEqual(_normalise_group_value("Blank-Well"), "blank well")
 
     def test_linear_pair_mapping_matches_combinations(self) -> None:
-        """Linear upper-triangle mapping should match itertools ordering."""
+        """Linear upper-triangle mapping should match itertools ordering.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         expected = [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)]
         observed = [_linear_pair_to_indices(pair_index=index, n_items=4) for index in range(6)]
         self.assertEqual(observed, expected)
 
     def test_pair_sampling_is_reproducible_and_capped(self) -> None:
-        """Large groups should yield a deterministic capped pair set."""
+        """Large groups should yield a deterministic capped pair set.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         first, n_possible, selection = _select_replicate_pairs(
             n_profiles=100,
             max_pairs=20,
@@ -175,7 +211,11 @@ class TestScalableReplicateQC(unittest.TestCase):
         self.assertEqual(len(set(first)), 20)
 
     def test_replicate_group_audit_excludes_empty_and_caps_pairs(self) -> None:
-        """Audit should show excluded controls and sampled compound pairs."""
+        """Audit should show excluded controls and sampled compound pairs.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         metadata = pd.DataFrame(
             {
                 "compound": ["empty"] * 10 + ["A"] * 20,
@@ -194,7 +234,11 @@ class TestScalableReplicateQC(unittest.TestCase):
         self.assertEqual(compound["selection"], "sampled_pairs")
 
     def test_replicate_correlations_respect_exclusions_and_cap(self) -> None:
-        """Pair output should not contain excluded groups or exceed the cap."""
+        """Pair output should not contain excluded groups or exceed the cap.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         rng = np.random.default_rng(seed=9)
         metadata = pd.DataFrame({"compound": ["empty"] * 8 + ["A"] * 12})
         features = pd.DataFrame(rng.normal(size=(20, 5)))
@@ -215,7 +259,11 @@ class TestAggregationAndLatentStructure(unittest.TestCase):
     """Test separate classical and replicate-preserving aggregation."""
 
     def _data(self) -> pd.DataFrame:
-        """Create a small image-level profile table."""
+        """Create a small image-level profile table.
+
+        Returns:
+            Small profile table with the numerical edge cases under test.
+        """
         return pd.DataFrame(
             {
                 "Metadata_Profile_Source": ["S1"] * 6,
@@ -229,7 +277,11 @@ class TestAggregationAndLatentStructure(unittest.TestCase):
         )
 
     def test_aggregate_profile_table_preserves_replicates(self) -> None:
-        """Plate/well aggregation should retain several rows per compound."""
+        """Plate/well aggregation should retain several rows per compound.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         aggregated, audit = aggregate_profile_table(
             data_frame=self._data(),
             group_columns=[
@@ -247,7 +299,11 @@ class TestAggregationAndLatentStructure(unittest.TestCase):
         self.assertEqual(int(audit.loc[0, "n_output_groups"]), 4)
 
     def test_aggregate_profile_table_rejects_missing_group(self) -> None:
-        """Missing grouping metadata should fail clearly."""
+        """Missing grouping metadata should fail clearly.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with self.assertRaises(ValueError):
             aggregate_profile_table(
                 data_frame=self._data(),
@@ -256,7 +312,11 @@ class TestAggregationAndLatentStructure(unittest.TestCase):
             )
 
     def test_replicate_structure_report(self) -> None:
-        """Report should count repeated trainable labels and ignored controls."""
+        """Report should count repeated trainable labels and ignored controls.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         frame = pd.DataFrame({"cpd_id": ["A", "A", "B", "empty", "empty"]})
         report = summarise_replicate_structure(
             data_frame=frame,
@@ -268,7 +328,11 @@ class TestAggregationAndLatentStructure(unittest.TestCase):
         self.assertTrue(bool(empty["ignored"]))
 
     def test_unique_holdout_selection_changes_between_repeats(self) -> None:
-        """Holdout repeats should use distinct group sets when possible."""
+        """Holdout repeats should use distinct group sets when possible.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         previous: set[tuple[str, ...]] = set()
         first = select_unique_holdout_groups(
             eligible_groups=list("ABCDEFGH"),
@@ -288,7 +352,11 @@ class TestAggregationAndLatentStructure(unittest.TestCase):
         self.assertNotEqual(first, second)
 
     def test_backend_run_succeeded(self) -> None:
-        """Status parsing should work on the table written by cpatk-latent."""
+        """Status parsing should work on the table written by cpatk-latent.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         self.assertTrue(
             backend_run_succeeded(
                 run_status=pd.DataFrame({"backend_run": ["success"], "message": ["ok"]})
@@ -301,7 +369,11 @@ class TestNeighbourSelectionAudit(unittest.TestCase):
     """Test explainability neighbour-selection audit output."""
 
     def test_audit_reports_missing_query(self) -> None:
-        """A query absent from the neighbour table should be explicit."""
+        """A query absent from the neighbour table should be explicit.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         table = pd.DataFrame(
             {
                 "query_id": ["A"],
@@ -317,7 +389,11 @@ class TestNeighbourSelectionAudit(unittest.TestCase):
         self.assertEqual(audit.loc[0, "status"], "query_not_found_in_neighbour_table")
 
     def test_audit_reports_schema_problem(self) -> None:
-        """Missing neighbour columns should be visible rather than silent."""
+        """Missing neighbour columns should be visible rather than silent.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         audit = audit_neighbour_selection(
             neighbour_table=pd.DataFrame({"foo": ["A"]}),
             query_id="A",
@@ -330,7 +406,14 @@ class TestV0235EndToEnd(unittest.TestCase):
     """Run small CLI and workflow integration tests."""
 
     def _write_input(self, path: Path) -> None:
-        """Write a compact profile table with two controls and compounds."""
+        """Write a compact profile table with two controls and compounds.
+
+        Args:
+            path: File used for this test.
+
+        Returns:
+            None.
+        """
         frame = pd.DataFrame(
             {
                 "Metadata_Profile_Source": ["S1"] * 8,
@@ -355,7 +438,11 @@ class TestV0235EndToEnd(unittest.TestCase):
         frame.to_csv(path, sep="\t", index=False)
 
     def test_preprocess_function_end_to_end_outputs_new_audits(self) -> None:
-        """The Python workflow should expose all new production audit tables."""
+        """The Python workflow should expose all new production audit tables.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         frame = pd.DataFrame(
             {
                 "Metadata_Plate": ["P1"] * 6,
@@ -388,7 +475,11 @@ class TestV0235EndToEnd(unittest.TestCase):
         self.assertEqual(after.iloc[0]["status"], "not_applicable_no_batch_correction")
 
     def test_cli_preprocess_aggregate_and_classical(self) -> None:
-        """A small real-file pipeline should run across three command-line modes."""
+        """A small real-file pipeline should run across three command-line modes.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
             input_path = root / "profiles.tsv"

@@ -98,6 +98,9 @@ def fetch(*, data_dir: Path, scope: str, offline: bool) -> None:
         data_dir: Shared cache directory, also usable on an offline compute node.
         scope: The subset of the data manifest to verify.
         offline: Require every cached file to match without making any network request.
+
+    Returns:
+        None.
     """
     for row in source_records(scope=scope):
         path = data_dir / row["path"]
@@ -132,6 +135,9 @@ def main(*, argv: list[str] | None = None) -> None:
 
     Args:
         argv: Optional command-line arguments.
+
+    Returns:
+        None.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, required=True)

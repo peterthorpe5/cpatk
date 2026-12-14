@@ -63,7 +63,11 @@ class TestProfileMethods(unittest.TestCase):
     """Test diagnostics, ML, explainability and reporting."""
 
     def setUp(self) -> None:
-        """Create synthetic profile data with separable MOA and batch labels."""
+        """Create synthetic profile data with separable MOA and batch labels.
+
+        Returns:
+            None.
+        """
         rng = np.random.default_rng(seed=7)
         records = []
         features = []
@@ -93,15 +97,30 @@ class TestProfileMethods(unittest.TestCase):
         self.table = pd.concat([self.metadata, self.features], axis=1)
 
     def test_normalise_well_name(self) -> None:
+        """Check canonical row letters and zero-padded well numbers.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         self.assertEqual(normalise_well_name(value="a1"), "A01")
         self.assertEqual(normalise_well_name(value="B12"), "B12")
 
     def test_add_plate_position_columns(self) -> None:
+        """Check the row and column annotations derived from a well identifier.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         table = add_plate_position_columns(data_frame=self.table, well_column="Metadata_Well")
         self.assertIn("plate_row", table.columns)
         self.assertIn("plate_column", table.columns)
 
     def test_summarise_plate_metric(self) -> None:
+        """Verify the per-plate metric summary for the example wells.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         matrix = summarise_plate_metric(
             data_frame=self.table,
             metric_column="Cells_Intensity_Mean_F0",
@@ -111,6 +130,11 @@ class TestProfileMethods(unittest.TestCase):
         self.assertGreaterEqual(matrix.shape[1], 1)
 
     def test_summarise_layout_axis(self) -> None:
+        """Verify the summary of measurements across a plate axis.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         summary = summarise_layout_axis(
             data_frame=self.table,
             metric_columns=["Cells_Intensity_Mean_F0"],
@@ -120,6 +144,11 @@ class TestProfileMethods(unittest.TestCase):
         self.assertIn("median_Cells_Intensity_Mean_F0", summary.columns)
 
     def test_run_plate_layout_diagnostics(self) -> None:
+        """Check the files produced by the plate layout workflow.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmpdir:
             result = run_plate_layout_diagnostics(
                 data_frame=self.table,
@@ -132,6 +161,11 @@ class TestProfileMethods(unittest.TestCase):
             self.assertIn("layout_axis_summary", result)
 
     def test_replicate_correlations(self) -> None:
+        """Calculate within-group correlations for the known replicate structure.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         pairs = calculate_replicate_correlations(
             features=self.features,
             metadata=self.metadata,
@@ -145,11 +179,21 @@ class TestProfileMethods(unittest.TestCase):
         self.assertIn("median_correlation", summary.columns)
 
     def test_neighbour_sets(self) -> None:
+        """Check the number of neighbours returned per profile.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         sets = calculate_neighbour_sets(features=self.features, n_neighbours=3)
         self.assertEqual(len(sets), self.features.shape[0])
         self.assertLessEqual(max(len(item) for item in sets), 3)
 
     def test_bootstrap_neighbour_stability(self) -> None:
+        """Test whether bootstrap neighbour stability yields per-profile evidence.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         stability = bootstrap_neighbour_stability(
             features=self.features,
             n_neighbours=3,
@@ -159,6 +203,11 @@ class TestProfileMethods(unittest.TestCase):
         self.assertIn("mean_neighbour_jaccard", stability.columns)
 
     def test_consensus_clustering(self) -> None:
+        """Check consensus assignments over resampled profiles.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         matrix, summary = consensus_clustering(
             features=self.features,
             n_clusters=3,
@@ -169,6 +218,11 @@ class TestProfileMethods(unittest.TestCase):
         self.assertIn("mean_pair_consensus", summary.columns)
 
     def test_permutation_test_cluster_structure(self) -> None:
+        """Compare observed clustering with the permutation reference.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         result = permutation_test_cluster_structure(
             features=self.features,
             n_clusters=3,
@@ -177,6 +231,11 @@ class TestProfileMethods(unittest.TestCase):
         self.assertIn("empirical_p_value", result.columns)
 
     def test_bootstrap_cluster_stability(self) -> None:
+        """Verify the stability summaries across bootstrap samples.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         result = bootstrap_cluster_stability(
             features=self.features,
             n_clusters=3,
@@ -185,6 +244,11 @@ class TestProfileMethods(unittest.TestCase):
         self.assertIn("mean_adjusted_rand_index", result.columns)
 
     def test_batch_centroid_distances(self) -> None:
+        """Check pairwise distances between technical batches.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         distances = calculate_batch_centroid_distances(
             features=self.features,
             metadata=self.metadata,
@@ -194,6 +258,11 @@ class TestProfileMethods(unittest.TestCase):
         self.assertEqual(distances["batch_1"].nunique(), 2)
 
     def test_pc_metadata_association(self) -> None:
+        """Measure the association between metadata and principal components.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         association = calculate_metadata_association_with_pcs(
             features=self.features,
             metadata=self.metadata,
@@ -203,6 +272,11 @@ class TestProfileMethods(unittest.TestCase):
         self.assertIn("eta_squared", association.columns)
 
     def test_batch_prediction(self) -> None:
+        """Check the output of batch prediction on labelled examples.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         prediction = cross_validated_batch_prediction(
             features=self.features,
             metadata=self.metadata,
@@ -212,6 +286,11 @@ class TestProfileMethods(unittest.TestCase):
         self.assertIn("balanced_accuracy", prediction.columns)
 
     def test_build_classifier_supported_models(self) -> None:
+        """Construct each supported classifier with the test configuration.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         for model_name in [
             "knn",
             "random_forest",
@@ -223,6 +302,11 @@ class TestProfileMethods(unittest.TestCase):
             self.assertIsNotNone(model)
 
     def test_cross_validate_classifier(self) -> None:
+        """Check out-of-fold predictions and classification summaries.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         summary, predictions, confusion = cross_validate_classifier(
             features=self.features,
             labels=self.metadata["moa"],
@@ -234,6 +318,11 @@ class TestProfileMethods(unittest.TestCase):
         self.assertIn("true_class", confusion.columns)
 
     def test_train_predict_classifier(self) -> None:
+        """Fit a classifier and predict labels for a separate query table.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         predictions, model = train_predict_classifier(
             train_features=self.features,
             train_labels=self.metadata["moa"],
@@ -244,6 +333,11 @@ class TestProfileMethods(unittest.TestCase):
         self.assertTrue(hasattr(model, "predict"))
 
     def test_compare_moa_models(self) -> None:
+        """Compare the selected models on the same mechanism labels.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         summary, predictions = compare_moa_models(
             features=self.features,
             labels=self.metadata["moa"],
@@ -254,6 +348,11 @@ class TestProfileMethods(unittest.TestCase):
         self.assertIn("model_name", predictions.columns)
 
     def test_permutation_feature_importance(self) -> None:
+        """Check the ranking returned by feature permutation.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         importance, summary = calculate_permutation_feature_importance(
             features=self.features,
             labels=self.metadata["moa"],
@@ -265,6 +364,11 @@ class TestProfileMethods(unittest.TestCase):
         self.assertIn("balanced_accuracy", summary.columns)
 
     def test_group_feature_importance_by_family(self) -> None:
+        """Aggregate constituent feature scores by measurement family.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         importance = pd.DataFrame(
             {
                 "feature": ["Intensity_A", "Intensity_B", "Texture_A"],
@@ -276,6 +380,11 @@ class TestProfileMethods(unittest.TestCase):
         self.assertIn("total_importance", grouped.columns)
 
     def test_shap_importance_status(self) -> None:
+        """Verify that attribution reports its availability to the caller.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         importance, status = calculate_shap_importance(
             features=self.features,
             labels=self.metadata["moa"],
@@ -287,10 +396,20 @@ class TestProfileMethods(unittest.TestCase):
         self.assertIn("feature", importance.columns)
 
     def test_clipn_backend_missing(self) -> None:
+        """Report the absence of the optional integration backend.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         status = check_clipn_backend(backend_module="definitely_missing_clipn_backend")
         self.assertFalse(bool(status["available"].iloc[0]))
 
     def test_align_dataset_features(self) -> None:
+        """Check the shared feature set across two independent sources.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         datasets = {"a": self.table, "b": self.table.copy()}
         aligned, summary = align_dataset_features(
             datasets=datasets,
@@ -300,6 +419,11 @@ class TestProfileMethods(unittest.TestCase):
         self.assertIn("n_shared_features", summary.columns)
 
     def test_clipn_config_roundtrip(self) -> None:
+        """Read back adapter settings after serialisation.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmpdir:
             path = Path(tmpdir) / "config.json"
             config = ClipnAdapterConfig(backend_module="clipn", feature_columns=["a", "b"])
@@ -308,6 +432,11 @@ class TestProfileMethods(unittest.TestCase):
             self.assertEqual(loaded.feature_columns, ["a", "b"])
 
     def test_run_clipn_adapter_without_backend(self) -> None:
+        """Check the in-memory diagnostic when fitting is unavailable.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         config = ClipnAdapterConfig(
             backend_module="definitely_missing_clipn_backend",
             feature_columns=self.features.columns.tolist(),
@@ -320,6 +449,11 @@ class TestProfileMethods(unittest.TestCase):
         self.assertIn("clipn_feature_summary", result)
 
     def test_publication_plot_helpers(self) -> None:
+        """Verify that the publication plots are written.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = Path(tmpdir)
             set_publication_theme(font_size=9)
@@ -342,6 +476,11 @@ class TestProfileMethods(unittest.TestCase):
             self.assertTrue(all(path.exists() for path in cm_paths))
 
     def test_interactive_heatmap(self) -> None:
+        """Verify the optional interactive heatmap output.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmpdir:
             matrix = pd.DataFrame([[1, 2], [3, 4]], index=["a", "b"], columns=["c", "d"])
             path = write_interactive_heatmap_html(
@@ -352,6 +491,11 @@ class TestProfileMethods(unittest.TestCase):
             self.assertTrue(path is None or path.exists())
 
     def test_richer_html_report(self) -> None:
+        """Read back multiple evidence sections from a generated report.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmpdir:
             report = make_html_report(
                 title="CPATK v0.2 report",

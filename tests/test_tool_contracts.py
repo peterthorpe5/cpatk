@@ -33,7 +33,14 @@ from cpatk.cli.moa import _normalise_anchor_columns
 
 
 def test_backend_paths_and_manifest(tmp_path):
-    """A relative-path manifest resolves from its directory and loads both matrices."""
+    """A relative-path manifest resolves from its directory and loads both matrices.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     table = pd.DataFrame({"area": [1, 2]})
     for name in ("one", "two"):
         table.to_csv(tmp_path / f"{name}.tsv", sep="\t", index=False)
@@ -59,7 +66,14 @@ def test_backend_paths_and_manifest(tmp_path):
 
 
 def test_column_lists_and_conflicts(tmp_path):
-    """Read a feature list and locate conflicting annotations within a key."""
+    """Read a feature list and locate conflicting annotations within a key.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     file = tmp_path / "features.txt"
     file.write_text("# selected features\nCells_AreaShape_Area\n\n")
     assert features.read_column_list_file(path=str(file)) == ["Cells_AreaShape_Area"]
@@ -75,7 +89,11 @@ def test_column_lists_and_conflicts(tmp_path):
 
 
 def test_explainability_sampling_and_models():
-    """SHAP axes and feature rankings preserve measured feature identity."""
+    """SHAP axes and feature rankings preserve measured feature identity.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     raw = np.arange(24).reshape(4, 3, 2)
     np.testing.assert_array_equal(
         neighbourhood_explain._normalise_shap_values(
@@ -99,7 +117,14 @@ def test_explainability_sampling_and_models():
 
 
 def test_projections_and_neighbour_statistics(tmp_path):
-    """Verify coordinate alignment and the hypergeometric expectation on small known data."""
+    """Verify coordinate alignment and the hypergeometric expectation on small known data.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     x = pd.DataFrame({"f": [1.0, 1.1, 1.2, -1, -1.1, -1.2], "g": [0, 0.1, 0.2, 0, 0.1, 0.2]})
     coords = embedding.run_tsne(features=x, perplexity=2, random_state=7)
     assert coords.shape == (6, 2) and np.isfinite(coords).all().all()
@@ -128,14 +153,30 @@ def test_projections_and_neighbour_statistics(tmp_path):
     [("umap", visualisation.calculate_umap), ("phate", visualisation.calculate_phate)],
 )
 def test_optional_coordinate_backends_report_missing_dependency(module, fn, monkeypatch):
-    """Each optional coordinate method clearly identifies its missing package."""
+    """Each optional coordinate method clearly identifies its missing package.
+
+    Args:
+        module: Module providing the implementation under test.
+        fn: Callable exercised by this parameterised case.
+        monkeypatch: Fixture that restores patched arguments, modules and environment variables.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     monkeypatch.setitem(sys.modules, module, None)
     with pytest.raises(ImportError):
         fn(features=pd.DataFrame({"a": [0.0, 1.0, 2.0], "b": [1.0, 2.0, 3.0]}))
 
 
 def test_report_asset_collisions_and_review_priority(tmp_path):
-    """Identically named figures remain distinct and warnings take priority over passes."""
+    """Identically named figures remain distinct and warnings take priority over passes.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     dirs = [tmp_path / "left", tmp_path / "right"]
     for i, folder in enumerate(dirs):
         folder.mkdir()
@@ -157,7 +198,15 @@ def test_report_asset_collisions_and_review_priority(tmp_path):
 
 
 def test_benchmark_cli_minimum(tmp_path, monkeypatch):
-    """Exercise the installed synthetic benchmark API and verify its shared partition."""
+    """Exercise the installed synthetic benchmark API and verify its shared partition.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+        monkeypatch: Fixture that restores patched arguments, modules and environment variables.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     dest = tmp_path / "latent"
     monkeypatch.setattr(
         sys,
@@ -193,7 +242,15 @@ def test_benchmark_cli_minimum(tmp_path, monkeypatch):
 
 
 def test_execution_audit_distinguishes_import_from_test(tmp_path, monkeypatch):
-    """A function passes the coverage audit only with a test context on its body."""
+    """A function passes the coverage audit only with a test context on its body.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+        monkeypatch: Fixture that restores patched arguments, modules and environment variables.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     script = Path(__file__).resolve().parents[1] / "scripts/check_function_coverage.py"
     audit = runpy.run_path(str(script))["audit_functions"]
     region = {"executed_lines": [10], "summary": {"covered_lines": 1, "num_statements": 2}}

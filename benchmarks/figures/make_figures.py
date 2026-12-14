@@ -432,6 +432,9 @@ def render_print(*, deck: Path, office: str) -> None:
     Args:
         deck: Generated editable figure.
         office: LibreOffice or soffice executable.
+
+    Returns:
+        None.
     """
     import pymupdf
 
@@ -469,6 +472,9 @@ def main(*, argv: list[str] | None = None) -> None:
 
     Args:
         argv: Optional argument list for scripts and tests.
+
+    Returns:
+        None.
     """
     here = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description=__doc__)

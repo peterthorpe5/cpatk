@@ -106,48 +106,94 @@ From the checkout, run `python -m pytest -q tests` for the core suite. To isolat
 
 | Named test | What it checks |
 |---|---|
-| `test_infer_metadata_columns_detects_metadata` | infer metadata columns detects metadata |
-| `test_infer_feature_columns_detects_numeric_features` | infer feature columns detects numeric features |
-| `test_split_metadata_and_features_returns_expected_shapes` | split metadata and features returns expected shapes |
-| `test_column_inventory_has_all_columns` | column inventory has all columns |
-| `test_validate_columns_present_raises_for_missing` | validate columns present raises for missing |
-| `test_parse_column_list_handles_multiple_separators` | parse column list handles multiple separators |
-| `test_feature_matrix_summary` | feature matrix summary |
-| `test_feature_qc_identifies_constant_feature` | feature qc identifies constant feature |
-| `test_select_features_by_qc_removes_missing_and_constant` | select features by qc removes missing and constant |
-| `test_sample_qc_and_flags` | sample qc and flags |
-| `test_robust_z_score_centres_values` | robust z score centres values |
-| `test_flag_profile_outliers_adds_columns` | flag profile outliers adds columns |
-| `test_qc_summary` | qc summary |
-| `test_impute_features_median` | impute features median |
-| `test_impute_features_knn` | impute features knn |
-| `test_scale_features_robust` | scale features robust |
-| `test_remove_correlated_features` | remove correlated features |
-| `test_aggregate_profiles` | aggregate profiles |
-| `test_preprocess_profiles_returns_expected_outputs` | preprocess profiles returns expected outputs |
-| `test_pairwise_distance_matrix` | pairwise distance matrix |
-| `test_nearest_neighbours` | nearest neighbours |
-| `test_neighbour_class_summary` | neighbour class summary |
-| `test_kmeans_clustering` | kmeans clustering |
-| `test_agglomerative_clustering` | agglomerative clustering |
-| `test_dbscan_clustering` | dbscan clustering |
-| `test_silhouette_summary` | silhouette summary |
-| `test_cluster_summary` | cluster summary |
-| `test_pca` | pca |
-| `test_umap_or_pca_returns_two_columns` | umap or pca returns two columns |
-| `test_centroid_moa` | centroid moa |
-| `test_centroid_scores` | centroid scores |
-| `test_knn_moa` | knn moa |
-| `test_moa_prediction_summary` | moa prediction summary |
-| `test_io_tsv_parquet_excel` | io tsv parquet excel |
-| `test_sanitise_sheet_name` | sanitise sheet name |
-| `test_html_table` | html table |
-| `test_list_supported_tables` | list supported tables |
-| `test_inspection_file_and_directory` | inspection file and directory |
-| `test_static_plotting_functions` | static plotting functions |
-| `test_interactive_plotting_function` | interactive plotting function |
-| `test_html_report` | html report |
-| `test_ai_status` | ai status |
+| `test_infer_metadata_columns_detects_metadata` | Identify metadata before selecting numeric measurements. |
+| `test_infer_feature_columns_detects_numeric_features` | Select numeric morphology features from a mixed input. |
+| `test_split_metadata_and_features_returns_expected_shapes` | Reconcile the metadata and feature dimensions with the original table. |
+| `test_column_inventory_has_all_columns` | Include every input field in the role inventory. |
+| `test_validate_columns_present_raises_for_missing` | Reject requested columns missing from the input. |
+| `test_parse_column_list_handles_multiple_separators` | Parse column names using the supported separators. |
+| `test_feature_matrix_summary` | Verify the dimensions reported for the feature matrix. |
+| `test_feature_qc_identifies_constant_feature` | Identify the constant measurement in the QC table. |
+| `test_select_features_by_qc_removes_missing_and_constant` | Remove unsupported and invariant measurements after QC. |
+| `test_sample_qc_and_flags` | Check per-sample quality flags. |
+| `test_robust_z_score_centres_values` | Verify the centre of a robustly standardised feature. |
+| `test_flag_profile_outliers_adds_columns` | Check the annotation fields returned by profile outlier detection. |
+| `test_qc_summary` | Check the combined QC summary. |
+| `test_impute_features_median` | Replace missing measurements with the feature median. |
+| `test_impute_features_knn` | Check nearest-neighbour imputation on a partially observed matrix. |
+| `test_scale_features_robust` | Check robust scaling of continuous measurements. |
+| `test_remove_correlated_features` | Verify removal of redundant measurements. |
+| `test_aggregate_profiles` | Check aggregation over replicate observations. |
+| `test_preprocess_profiles_returns_expected_outputs` | Verify that preprocessing returns all required output tables. |
+| `test_pairwise_distance_matrix` | Check the dimensions of the pairwise distance matrix. |
+| `test_nearest_neighbours` | Verify nearest-neighbour output for each query. |
+| `test_neighbour_class_summary` | Check the class composition of the retrieved neighbours. |
+| `test_kmeans_clustering` | Verify the assignments returned by k-means. |
+| `test_agglomerative_clustering` | Verify hierarchical cluster assignments. |
+| `test_dbscan_clustering` | Check the profile assignments produced by DBSCAN. |
+| `test_silhouette_summary` | Check the silhouette statistic for a known partition. |
+| `test_cluster_summary` | Reconcile the cluster summary with the input assignments. |
+| `test_pca` | Verify principal component coordinates and explained variance. |
+| `test_umap_or_pca_returns_two_columns` | Require a two-dimensional projection with either supported backend. |
+| `test_centroid_moa` | Compute class centroids for annotated mechanisms. |
+| `test_centroid_scores` | Verify query scores against the reference centroids. |
+| `test_knn_moa` | Check neighbour-based mechanism classification. |
+| `test_moa_prediction_summary` | Check the summary of mechanism assignments. |
+| `test_io_tsv_parquet_excel` | Check tabular exchange with the available file formats. |
+| `test_sanitise_sheet_name` | Make worksheet names compatible with Excel. |
+| `test_html_table` | Verify HTML table generation. |
+| `test_list_supported_tables` | Identify supported tables in the example directory. |
+| `test_inspection_file_and_directory` | Inspect an individual input and its containing directory. |
+| `test_static_plotting_functions` | Check the written static plots. |
+| `test_interactive_plotting_function` | Verify the interactive plotting result. |
+| `test_html_report` | Check the generated HTML report on disk. |
+| `test_ai_status` | Check the reported availability of optional learning backends. |
+
+## tests/test_diagnostic_contracts.py
+
+| Named test | What it checks |
+|---|---|
+| `test_malformed_project_never_starts` | Reject ambiguous key lists and invalid source paths before creating results. |
+| `test_named_file_options_and_supervision_exclusions` | Preserve the order of explicit exclusions, de-duplicate values and reject name collisions. |
+| `test_adapter_alignment_requires_shared_measurements` | Keep absent features separate from zeros and preserve missing-label information. |
+| `test_adapter_cleaning_thresholds_and_failed_sources` | Do not silently proceed when one or all sources lose every usable profile. |
+| `test_missing_training_evidence_and_model_alerts` | Distinguish poor retrieval, technical structure and a small enriched effect. |
+| `test_legacy_output_links_never_overwrite_results` | Cover missing files, cross-device linking and a filesystem without link support. |
+| `test_optional_backend_resolution_and_chunking` | Resolve explicitly named classes and preserve empty batches during batched inference. |
+| `test_failed_gpu_inspection_does_not_block_cpu` | Treat device enumeration errors as unavailable GPU metadata. |
+| `test_replicate_boundaries_and_sampling` | Validate pair indices, pair budgets and the denominator of sampled correlations. |
+| `test_invalid_stability_and_scale_arguments` | Prevent unstable resampling and misleading scale summaries from incomplete inputs. |
+
+## tests/test_documentation_contract.py
+
+| Named test | What it checks |
+|---|---|
+| `test_function_documentation` | Check actual function signatures against their documented inputs and return sections. |
+
+## tests/test_encoder_boundaries.py
+
+| Named test | What it checks |
+|---|---|
+| `test_invalid_encoder_option` | Reject each invalid setting by name before the model allocates memory. |
+| `test_encoder_dependencies_and_configuration` | Provide actionable errors on invalid config types and missing tensor support. |
+| `test_split_boundaries` | Reject invalid split proportions and inconsistent row dimensions. |
+| `test_split_keeps_rare_positives_in_training` | Retain rare groups and assign each available profile to exactly one split. |
+| `test_batch_sampling_rejects_impossible_pairs` | Keep inconsistent indices and undersized batches out of paired sampling. |
+| `test_per_label_sampling_validates_domain_inputs` | Require two positives and known domain assignments for the requested sample. |
+| `test_no_retrieval_on_leaking_or_invalid_folds` | Disallow a query in its own reference bank and check alignment before scoring. |
+| `test_singletons_and_impossible_cross_domain_retrieval` | Express undefined retrieval and chance as missing measurements. |
+| `test_invalid_minibatch_loss` | Never assign an apparently excellent loss to a batch without a valid positive. |
+| `test_encoder_layers_augmented_input_and_empty_predictions` | Check activation choice, augmentation, empty chunks and explicit device selection. |
+| `test_alignment_and_positive_label_failures` | Distinguish missing labels, incompatible matrices and invalid input measurements. |
+| `test_full_holdout_retrains_at_each_repeat` | Train on repeated measurements and verify complete compound exclusion in each repeat. |
+
+## tests/test_end_to_end.py
+
+| Named test | What it checks |
+|---|---|
+| `test_cli_from_raw_files_to_html` | Run two installed commands in isolation and reconcile their report with the well table. |
+| `test_profile_to_mechanism_report` | Check separate annotation and in-table label routes through classification and plotting. |
+| `test_query_explanation_and_control_reports` | Explain one query, exclude its self-match and report controls separately. |
 
 ## tests/test_external_backend.py
 
@@ -192,11 +238,36 @@ From the checkout, run `python -m pytest -q tests` for the core suite. To isolat
 | `test_fast_mean_and_zero_imputation` | Mean and zero imputation should use the same safe numeric path. |
 | `test_knn_single_row_falls_back_to_fast_median` | A one-row KNN request should use the safe median fallback. |
 
+## tests/test_inference_safeguards.py
+
+| Named test | What it checks |
+|---|---|
+| `test_bootstrap_requires_a_valid_population` | Reject single-axis data, tiny samples and impossible resampling fractions. |
+| `test_oversized_clusters_and_invalid_shapes` | Report unsupported cluster counts and retain valid stability measurements. |
+| `test_identity_aggregation_and_missing_measurements` | Require a valid aggregation unit and impute missing values before normalisation. |
+| `test_annotations_and_unlabelled_clusters` | Reject incomplete mappings, split multiple labels and bound purity thresholds. |
+| `test_multiple_centroids_and_invalid_anchors` | Check aggregation over multiple centroids and exclude unsupported annotation choices. |
+| `test_classification_rejects_misaligned_and_unobserved_classes` | Distinguish missing overlapping features from a class with too few training examples. |
+| `test_local_query_selection_audit` | Verify query files, empty neighbourhoods, self-only hits and invalid feature tables. |
+| `test_empty_feature_contrast_and_ks` | Verify simulation-free two-sample tests including a comparison with no controls. |
+| `test_shap_axis_and_label_identity` | Verify class-specific explanations for both standard three-dimensional output orders. |
+| `test_real_shap_with_bounded_sample` | Fit both linear and tree explainers on a bounded, reproducible example. |
+| `test_missing_optional_shap_is_reported` | Return an explicit status and empty feature evidence when the explainer cannot import. |
+| `test_projection_interfaces_without_manifold_dependencies` | Use fixed coordinates to isolate input order, plotting and small-sample guardrails. |
+| `test_small_plotting_and_clustering_inputs` | Check single-row matrices, cosine zeros, invalid modes and feature restrictions. |
+
 ## tests/test_integration_diagnostics.py
 
 | Named test | What it checks |
 |---|---|
 | `test_batch_module_does_not_expose_test_prefixed_helpers` | Production helpers should not be discovered as unittest test cases. |
+
+## tests/test_interactive_explorer.py
+
+| Named test | What it checks |
+|---|---|
+| `test_clusters_use_full_space_and_selection_is_deterministic` | Keep distinct row IDs, omit incomplete inputs and encode hostile metadata safely. |
+| `test_well_map_and_unusable_profiles` | Return no graph for degenerate input and distinguish measured wells from latent values. |
 
 ## tests/test_internal_validation.py
 
@@ -356,6 +427,20 @@ From the checkout, run `python -m pytest -q tests` for the core suite. To isolat
 | `test_trim_object_table_removes_extreme_object` | Robust-distance trimming should remove the most extreme object row. |
 | `test_build_profiles_reports_object_trimming` | Profile building should expose trimming summary tables when enabled. |
 
+## tests/test_output_integrity.py
+
+| Named test | What it checks |
+|---|---|
+| `test_plot_contracts_without_measurements` | Distinguish invalid mandatory plot columns from unavailable optional figures. |
+| `test_output_discovery_and_report_command` | Discover figures once, exclude hidden assets and preserve the source table link. |
+| `test_excel_export_and_unknown_format` | Read back a tabular workbook and surface a specific error on unsupported file types. |
+| `test_malformed_and_duplicate_metadata_fields` | Keep colliding headings distinct and preserve unknown well components. |
+| `test_profile_combination_ambiguity` | Reject ambiguous source labels, empty inputs and a non-existent join policy. |
+| `test_reject_unsupported_supervised_models` | Check classifier dispatch, minimum label support and common feature requirements. |
+| `test_control_status_is_conservative` | Summarise ambiguous controls independently of a measured failure. |
+| `test_shell_workflow_outputs_and_unsafe_source_names` | Validate preview boundaries and require a one-to-one mapping to output names. |
+| `test_processing_command_aggregates_fields_before_qc` | Read a field-level table and verify the physical unit written by the CLI. |
+
 ## tests/test_package_contracts.py
 
 | Named test | What it checks |
@@ -382,38 +467,57 @@ From the checkout, run `python -m pytest -q tests` for the core suite. To isolat
 | `test_label_pseudo_anchor_clusters_adds_moa_final` | Phenotype labels should annotate confident pseudo-anchor clusters. |
 | `test_moa_cli_uses_phenotype_labelled_pseudo_anchors` | The MOA CLI should write phenotype-labelled pseudo-anchor outputs. |
 
+## tests/test_processing_safeguards.py
+
+| Named test | What it checks |
+|---|---|
+| `test_processing_thresholds` | Reject nonsensical cut-offs before they discard measured profiles. |
+| `test_reference_parameters` | Require controls, a valid scale floor and positive clipping bounds. |
+| `test_controls_and_scale_floor_are_traceable` | Verify hand-computed centring, constant controls and a plate with no vehicles. |
+| `test_imputation_fallbacks_and_unsupported_options` | Use plate means when available and safe neighbours on very small tables. |
+| `test_plate_correction_preserves_small_groups_and_flags_confounding` | Leave undersized plates unchanged and avoid division by zero on flat features. |
+| `test_correlation_choices_are_reproducible` | Retain a protected feature when two scaled copies compete for retention. |
+| `test_filter_limits_and_non_numeric_metadata` | Audit a skipped quadratic calculation separately from an empty feature set. |
+| `test_aggregate_and_feature_families` | Check mean aggregation counts and distinct summaries for missingness and spatial features. |
+| `test_preprocess_preserves_ids_after_zero_filter_and_indicator_selection` | Follow a missing value and an empty well through combined preprocessing operations. |
+| `test_synthetic_dimensions` | Enforce the design requirements of a simulated retrieval experiment. |
+| `test_synthetic_damage_is_recorded_against_individual_wells` | Check the simulated missing measurements and outliers against their recorded truth. |
+| `test_synthetic_status_and_membership` | Record unusable embeddings without reporting spurious zero retrieval. |
+| `test_trimming_guardrails` | Validate thresholds, the distance name and the group identity before trimming. |
+| `test_trimming_keeps_uninformative_groups_and_rejects_extremes` | Preserve groups without spread while discarding a clear outlier in a valid group. |
+
 ## tests/test_profile_methods.py
 
 | Named test | What it checks |
 |---|---|
-| `test_normalise_well_name` | normalise well name |
-| `test_add_plate_position_columns` | add plate position columns |
-| `test_summarise_plate_metric` | summarise plate metric |
-| `test_summarise_layout_axis` | summarise layout axis |
-| `test_run_plate_layout_diagnostics` | run plate layout diagnostics |
-| `test_replicate_correlations` | replicate correlations |
-| `test_neighbour_sets` | neighbour sets |
-| `test_bootstrap_neighbour_stability` | bootstrap neighbour stability |
-| `test_consensus_clustering` | consensus clustering |
-| `test_permutation_test_cluster_structure` | permutation test cluster structure |
-| `test_bootstrap_cluster_stability` | bootstrap cluster stability |
-| `test_batch_centroid_distances` | batch centroid distances |
-| `test_pc_metadata_association` | pc metadata association |
-| `test_batch_prediction` | batch prediction |
-| `test_build_classifier_supported_models` | build classifier supported models |
-| `test_cross_validate_classifier` | cross validate classifier |
-| `test_train_predict_classifier` | train predict classifier |
-| `test_compare_moa_models` | compare moa models |
-| `test_permutation_feature_importance` | permutation feature importance |
-| `test_group_feature_importance_by_family` | group feature importance by family |
-| `test_shap_importance_status` | shap importance status |
-| `test_clipn_backend_missing` | clipn backend missing |
-| `test_align_dataset_features` | align dataset features |
-| `test_clipn_config_roundtrip` | clipn config roundtrip |
-| `test_run_clipn_adapter_without_backend` | run clipn adapter without backend |
-| `test_publication_plot_helpers` | publication plot helpers |
-| `test_interactive_heatmap` | interactive heatmap |
-| `test_richer_html_report` | richer html report |
+| `test_normalise_well_name` | Check canonical row letters and zero-padded well numbers. |
+| `test_add_plate_position_columns` | Check the row and column annotations derived from a well identifier. |
+| `test_summarise_plate_metric` | Verify the per-plate metric summary for the example wells. |
+| `test_summarise_layout_axis` | Verify the summary of measurements across a plate axis. |
+| `test_run_plate_layout_diagnostics` | Check the files produced by the plate layout workflow. |
+| `test_replicate_correlations` | Calculate within-group correlations for the known replicate structure. |
+| `test_neighbour_sets` | Check the number of neighbours returned per profile. |
+| `test_bootstrap_neighbour_stability` | Test whether bootstrap neighbour stability yields per-profile evidence. |
+| `test_consensus_clustering` | Check consensus assignments over resampled profiles. |
+| `test_permutation_test_cluster_structure` | Compare observed clustering with the permutation reference. |
+| `test_bootstrap_cluster_stability` | Verify the stability summaries across bootstrap samples. |
+| `test_batch_centroid_distances` | Check pairwise distances between technical batches. |
+| `test_pc_metadata_association` | Measure the association between metadata and principal components. |
+| `test_batch_prediction` | Check the output of batch prediction on labelled examples. |
+| `test_build_classifier_supported_models` | Construct each supported classifier with the test configuration. |
+| `test_cross_validate_classifier` | Check out-of-fold predictions and classification summaries. |
+| `test_train_predict_classifier` | Fit a classifier and predict labels for a separate query table. |
+| `test_compare_moa_models` | Compare the selected models on the same mechanism labels. |
+| `test_permutation_feature_importance` | Check the ranking returned by feature permutation. |
+| `test_group_feature_importance_by_family` | Aggregate constituent feature scores by measurement family. |
+| `test_shap_importance_status` | Verify that attribution reports its availability to the caller. |
+| `test_clipn_backend_missing` | Report the absence of the optional integration backend. |
+| `test_align_dataset_features` | Check the shared feature set across two independent sources. |
+| `test_clipn_config_roundtrip` | Read back adapter settings after serialisation. |
+| `test_run_clipn_adapter_without_backend` | Check the in-memory diagnostic when fitting is unavailable. |
+| `test_publication_plot_helpers` | Verify that the publication plots are written. |
+| `test_interactive_heatmap` | Verify the optional interactive heatmap output. |
+| `test_richer_html_report` | Read back multiple evidence sections from a generated report. |
 
 ## tests/test_protected_features.py
 
@@ -457,6 +561,17 @@ From the checkout, run `python -m pytest -q tests` for the core suite. To isolat
 | `test_discover_summary_tables` | Find only recognised, bounded summary tables and keep nested stage labels distinct. |
 | `test_padded_identifiers_survive_loading` | Keep prefixes of numeric plate, well and treatment identifiers in a raw input. |
 
+## tests/test_reporting_paths.py
+
+| Named test | What it checks |
+|---|---|
+| `test_projection_and_matrix_status` | Identify missing PCA results, non-finite data and degenerate profile norms. |
+| `test_report_detects_native_and_unknown_table_formats` | Discover column headers without treating unsupported formats as delimited tables. |
+| `test_manifest_and_duplicate_paths_are_resolved_relative_to_input` | Resolve a manifest beside its files and keep empty or missing queries out of controls. |
+| `test_neighbour_distance_and_rank_audits` | Preserve unordered distances, self-removal, numerical rank order and absent-query status. |
+| `test_scatter_projection_is_editable_as_data` | Retain compound and centroid rows in the same coordinate frame and write static output. |
+| `test_failed_explainer_and_plotting_do_not_fabricate_results` | Isolate optional library errors and retain their diagnostic messages. |
+
 ## tests/test_retrieval_baselines.py
 
 | Named test | What it checks |
@@ -480,6 +595,22 @@ From the checkout, run `python -m pytest -q tests` for the core suite. To isolat
 |---|---|
 | `test_device_provenance` | Record the device reported by the selected PyTorch installation. |
 | `test_device_without_torch` | Record an unavailable optional runtime while retaining all other provenance. |
+
+## tests/test_table_contracts.py
+
+| Named test | What it checks |
+|---|---|
+| `test_aggregation_rejects_unusable_groups` | Reject invalid aggregation units, unknown measurements and empty groups. |
+| `test_forbid_inconsistent_metadata_in_aggregates` | Preserve a constant identifier only where that group supports it. |
+| `test_duplicate_key_policies` | Distinguish a repeated assignment from contradictory annotations for one well. |
+| `test_metadata_key_selection_and_duplicate_audit` | Opt in to single-key merges and expose duplicate and missing key status explicitly. |
+| `test_metadata_workflow_joins_across_repeated_well_addresses` | Use the physical plate to distinguish the same address in two annotation tables. |
+| `test_image_backbone_conflicts_and_missing_keys` | Stop explicit image propagation when local image numbers have ambiguous mappings. |
+| `test_object_feature_identity_and_mean` | Require a numeric morphology measurement alongside the complete image key. |
+| `test_neighbour_list_round_trip_and_overlaps` | Sort by rank or distance, remove self and verify the overlap report on identical runs. |
+| `test_no_neighbours_and_invalid_formats` | Handle absent neighbours and reject tables without identifiable query columns. |
+| `test_undefined_acquisition_statistics` | Represent missing or constant time series by missing estimates. |
+| `test_drift_inventory_distinguishes_unreadable_and_unindexed_tables` | Retain the inventory of readable tables and log why unusable files were omitted. |
 
 ## tests/test_thread_controls.py
 
@@ -578,6 +709,14 @@ From the checkout, run `python -m pytest -q tests` for the core suite. To isolat
 | `test_cli_uses_selected_run` | The figure sources and reported origins follow the selected benchmark run. |
 | `test_recheck_measured_objects_and_wells` | Detect corruption after rebuilding one complete raw experiment from object files. |
 
+## benchmarks/figures/tests/test_workflow_figures.py
+
+| Named test | What it checks |
+|---|---|
+| `test_editable_objects_and_chart` | Reconcile the native Office chart and workbook with the deposited table. |
+| `test_reject_ambiguous_results` | Prevent invalid evidence from being labelled as a measured figure. |
+| `test_invalid_geometry_and_renderer` | Reject clipped shapes and unavailable optional rendering software. |
+
 ## benchmarks/public_full/tests/test_public_audit.py
 
 | Named test | What it checks |
@@ -652,3 +791,4 @@ From the checkout, run `python -m pytest -q tests` for the core suite. To isolat
 | `test_report_values_from_run` | Generate the HTML from small local records and preserve relative evidence links. |
 | `test_shell_submission_graph` | Rehearse the eleven Dundee submissions without contacting Slurm or downloading data. |
 | `test_slurm_spooled_script_uses_shared_checkout` | Slurm executes a copied job script from its spool while Python lives in the checkout. |
+| `test_score_panel_from_matched_numerical_rows` | Reconstruct pooled credit and test a missing seed without altering static results. |

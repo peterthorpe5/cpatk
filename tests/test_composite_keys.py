@@ -21,7 +21,11 @@ class TestCompositeKeyProfileBuilding(unittest.TestCase):
     """Test native multi-plate profile building with repeated ImageNumber."""
 
     def test_build_profiles_uses_plate_image_composite_key(self) -> None:
-        """Repeated ImageNumber values across plates should merge safely by composite key."""
+        """Repeated ImageNumber values across plates should merge safely by composite key.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             image = pd.DataFrame(
@@ -50,7 +54,11 @@ class TestCompositeKeyProfileBuilding(unittest.TestCase):
             self.assertEqual(profiles.loc[1, "Cell__AreaShape_Area"], 12.0)
 
     def test_repeated_image_number_without_plate_fails(self) -> None:
-        """Repeated ImageNumber without a shared plate key should fail rather than mis-merge."""
+        """Repeated ImageNumber without a shared plate key should fail rather than mis-merge.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             image = pd.DataFrame(
@@ -77,7 +85,11 @@ class TestCombineProfiles(unittest.TestCase):
     """Test profile-table combining."""
 
     def test_combine_profiles_union_adds_source_and_keeps_features(self) -> None:
-        """Combining two plates should add source labels and preserve feature union."""
+        """Combining two plates should add source labels and preserve feature union.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         first = pd.DataFrame(
             {
                 "Metadata_Plate": ["P1"],
@@ -105,7 +117,11 @@ class TestCombineProfiles(unittest.TestCase):
         self.assertIn("combine_profile_summary", reports)
 
     def test_combine_profiles_duplicate_keys_fail(self) -> None:
-        """Duplicate combined profile keys should fail by default."""
+        """Duplicate combined profile keys should fail by default.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         first = pd.DataFrame(
             {"Metadata_Plate": ["P1"], "Metadata_Well": ["A01"], "AreaShape_Area": [1.0]}
         )
@@ -123,7 +139,11 @@ class TestControlQcAndBatchCorrection(unittest.TestCase):
     """Test control QC and ComBat-style correction reports."""
 
     def test_reference_control_qc_reports_zero_mad_features(self) -> None:
-        """Control QC should report weak DMSO/reference features before normalisation."""
+        """Control QC should report weak DMSO/reference features before normalisation.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame(
             {"AreaShape_Area": [1.0, 1.0, 2.0], "Texture_Info": [5.0, 6.0, 7.0]}
         )
@@ -142,7 +162,11 @@ class TestControlQcAndBatchCorrection(unittest.TestCase):
         self.assertGreaterEqual(report.loc[0, "n_features_zero_or_near_zero_mad"], 1)
 
     def test_combat_style_location_scale_reduces_batch_mean_shift(self) -> None:
-        """Batch correction should reduce a simple feature-wise batch mean shift."""
+        """Batch correction should reduce a simple feature-wise batch mean shift.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame({"AreaShape_Area": [1.0, 2.0, 3.0, 101.0, 102.0, 103.0]})
         metadata = pd.DataFrame(
             {
@@ -165,7 +189,11 @@ class TestControlQcAndBatchCorrection(unittest.TestCase):
         self.assertFalse(confounding_report.empty)
 
     def test_preprocess_writes_before_after_qc_tables(self) -> None:
-        """Preprocessing should return control, batch and replicate QC audit tables."""
+        """Preprocessing should return control, batch and replicate QC audit tables.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         data = pd.DataFrame(
             {
                 "Metadata_Plate": ["P1", "P1", "P1", "P2", "P2", "P2"],

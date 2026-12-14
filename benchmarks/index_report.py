@@ -12,6 +12,8 @@ from pathlib import Path
 import pandas as pd
 from runner import EXPECTED, STAGES, check_files
 
+from cpatk.explorer import profile_explorer
+
 CSS = """
 :root{color-scheme:light;--ink:#172e35;--muted:#4c626a;--green:#12665b;--rule:#ceddd9}
 *{box-sizing:border-box}body{margin:0;background:#f5f7f5;color:var(--ink);
@@ -99,6 +101,82 @@ def address_chart(*, public: pd.DataFrame) -> str:
         )
     parts.append("</section>")
     return "".join(parts)
+
+
+def score_panel(*, root: Path, public: pd.DataFrame) -> str:
+    """Combine three matched public comparisons for the portable study selector.
+
+    Args:
+        root: Completed benchmark directory with the two chemical metric tables.
+        public: Held-out guide scores for each line and address rule.
+
+    Returns:
+        Self-contained score controls and bars. Partial runs retain their static tables.
+    """
+    measures = ["retrieval", "expected", "match_credit", "scored"]
+    methods = ["Scaled features", "PCA", "CPATK encoder"]
+    if set(public.cell_line) != {"A549", "ES2", "HCC44"} or set(public.method) != set(methods):
+        return ""
+    keys = ["candidate_set", "method"]
+    if (
+        public.duplicated([*keys, "cell_line"]).any()
+        or len(public) != 18
+        or set(public.candidate_set) != {"other_plate", "other_plate_different_well"}
+        or public[measures].isna().any().any()
+        or public.scored.le(0).any()
+    ):
+        return ""
+    frame = public[[*keys, "cell_line", *measures]].copy()
+    total = (
+        frame.assign(null_credit=frame.expected * frame.scored)
+        .groupby(keys)[["match_credit", "scored", "null_credit"]]
+        .sum()
+        .reset_index()
+    )
+    total["cell_line"] = "All"
+    total["retrieval"] = total.match_credit / total.scored
+    total["expected"] = total.pop("null_credit") / total.scored
+    health = pd.concat([frame, total], ignore_index=True).rename(
+        columns={"scored": "queries", "match_credit": "matches", "expected": "chance"}
+    )
+    health["study"] = "health"
+    rows = health.to_dict("records")
+    columns = [
+        "method",
+        "seed",
+        "scored",
+        "compounds",
+        "correct_credit",
+        "treatment_accuracy",
+        "treatment_chance",
+        "compound_accuracy",
+    ]
+    for study in ("bbbc021", "lincs"):
+        for source, scaling, seeds in [
+            ("metrics.tsv", "primary", [42, 101, 202]),
+            ("sensitivity_metrics.tsv", "capped_10_iqr", [42]),
+        ]:
+            path = root / study / source
+            if not path.is_file() or not path.stat().st_size:
+                return ""
+            drug = pd.read_table(path)
+            if set(columns + ["rule"]) - set(drug):
+                return ""
+            drug = drug.loc[drug.rule.eq("other_compound"), columns].copy()
+            expected = {(method, seed) for method in methods for seed in seeds}
+            if (
+                len(drug) != len(expected)
+                or set(zip(drug.method, drug.seed)) != expected
+                or drug.isna().any().any()
+                or drug.scored.le(0).any()
+            ):
+                return ""
+            drug["study"] = study
+            drug["scaling"] = scaling
+            rows.extend(drug.to_dict("records"))
+    template = Path(__file__).with_name("score_panel.html").read_text(encoding="utf-8")
+    data = json.dumps(rows, allow_nan=False).replace("<", r"\u003c")
+    return template.replace("PANELDATA", data)
 
 
 def build_report(*, root: Path) -> Path:
@@ -278,7 +356,11 @@ def build_report(*, root: Path) -> Path:
         '<nav><a href="#s0">Synthetic assays</a><a href="#s2">Public profiles</a>'
         '<a href="#s3">Published comparisons</a><a href="#figures">Figures</a></nav></header>',
     ]
+    page.append(score_panel(root=root, public=public))
     page.append(address_chart(public=public))
+    joint = root / "public-full/models/joint/coordinates.parquet"
+    if joint.is_file():
+        page.append(profile_explorer(table=pd.read_parquet(joint)))
     downloads = {}
     for i, (title, text, frame, links) in enumerate(panels):
         page.extend(

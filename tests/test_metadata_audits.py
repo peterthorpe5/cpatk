@@ -25,7 +25,11 @@ class TestReleaseBlockers(unittest.TestCase):
     """Regression tests for release-hardening fixes."""
 
     def test_html_report_links_copied_html_assets_under_report_assets(self) -> None:
-        """Interactive HTML assets copied into report_assets should have valid links."""
+        """Interactive HTML assets copied into report_assets should have valid links.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             plot_path = root / "interactive_plot.html"
@@ -42,7 +46,11 @@ class TestReleaseBlockers(unittest.TestCase):
             self.assertTrue((root / "report_assets" / "interactive_plot.html").exists())
 
     def test_visualisation_workflow_returns_output_manifest(self) -> None:
-        """Visualisation workflow should return paths it wrote."""
+        """Visualisation workflow should return paths it wrote.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         rng = np.random.default_rng(3)
         df = pd.DataFrame(rng.normal(size=(8, 4)), columns=["0", "1", "2", "3"])
         df.insert(0, "Metadata_Compound", [f"C{i}" for i in range(8)])
@@ -65,7 +73,11 @@ class TestReleaseBlockers(unittest.TestCase):
             self.assertTrue(outputs["pca_coordinates"].exists())
 
     def test_duplicate_image_rows_fail_by_default(self) -> None:
-        """Duplicate ImageNumber rows should no longer be silently kept first."""
+        """Duplicate ImageNumber rows should no longer be silently kept first.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             image = pd.DataFrame(
@@ -88,7 +100,11 @@ class TestReleaseBlockers(unittest.TestCase):
                 build_profiles_from_folder(input_dir=root)
 
     def test_duplicate_metadata_keys_fail_by_default(self) -> None:
-        """Duplicate external metadata keys should fail unless a policy allows them."""
+        """Duplicate external metadata keys should fail unless a policy allows them.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             image = pd.DataFrame(
@@ -119,14 +135,22 @@ class TestReleaseBlockers(unittest.TestCase):
                 build_profiles_from_folder(input_dir=root, metadata_table="metadata.tsv")
 
     def test_knn_imputation_caps_neighbours_for_small_tables(self) -> None:
-        """KNN imputation should cap n_neighbors to the available sample count."""
+        """KNN imputation should cap n_neighbors to the available sample count.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame({"a": [1.0, np.nan], "b": [2.0, 3.0]})
         imputed = impute_features(features=features, method="knn", n_neighbors=10)
         self.assertEqual(imputed.shape, features.shape)
         self.assertFalse(imputed.isna().any().any())
 
     def test_reference_normalisation_uses_pre_imputation_controls(self) -> None:
-        """Reference/control statistics should be calculated before imputation."""
+        """Reference/control statistics should be calculated before imputation.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         table = pd.DataFrame(
             {
                 "Metadata_Plate": ["P1", "P1", "P1"],
@@ -158,7 +182,11 @@ class TestMetadataValidation(unittest.TestCase):
     """Tests for step-one metadata validation and annotation merging."""
 
     def test_prepare_metadata_canonicalises_wells_and_legacy_aliases(self) -> None:
-        """A1-style wells should become A01 and legacy columns should be added."""
+        """A1-style wells should become A01 and legacy columns should be added.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         raw = pd.DataFrame(
             {
                 "Plate": [" P1 "],
@@ -174,7 +202,11 @@ class TestMetadataValidation(unittest.TestCase):
         self.assertIn("metadata_alias_report", reports)
 
     def test_annotation_merge_uses_source_plate_and_source_well(self) -> None:
-        """Messy source plate/well annotations should merge after canonicalisation."""
+        """Messy source plate/well annotations should merge after canonicalisation.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         metadata_raw = pd.DataFrame(
             {
                 "Plate": ["Assay1"],
@@ -211,7 +243,11 @@ class TestMetadataValidation(unittest.TestCase):
         self.assertFalse(dup_report.empty)
 
     def test_metadata_validation_workflow_writes_formatted_metadata(self) -> None:
-        """The step-one workflow should write formatted_metadata.tsv and reports."""
+        """The step-one workflow should write formatted_metadata.tsv and reports.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             metadata = pd.DataFrame(

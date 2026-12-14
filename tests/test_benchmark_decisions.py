@@ -21,7 +21,11 @@ class SyntheticComprehensiveValidationTests(unittest.TestCase):
     """Test the comprehensive synthetic validation additions."""
 
     def test_comprehensive_scenarios_are_registered(self) -> None:
-        """Comprehensive mode should include the hard stress scenarios."""
+        """Comprehensive mode should include the hard stress scenarios.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         expected = {
             "label_noise_25pct",
             "high_missingness",
@@ -33,7 +37,11 @@ class SyntheticComprehensiveValidationTests(unittest.TestCase):
         self.assertTrue(expected.issubset(set(COMPREHENSIVE_SYNTHETIC_SCENARIOS)))
 
     def test_perturbation_flags_and_training_labels_are_created(self) -> None:
-        """Synthetic generator should expose noisy-label and artefact flags."""
+        """Synthetic generator should expose noisy-label and artefact flags.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         base = SyntheticCellPaintingConfig(
             scenario_name="label_noise_25pct",
             n_compounds=8,
@@ -58,7 +66,11 @@ class SyntheticComprehensiveValidationTests(unittest.TestCase):
         )
 
     def test_summarise_comprehensive_validation_negative_control(self) -> None:
-        """Decision summary should fail high held-out signal in a negative control."""
+        """Decision summary should fail high held-out signal in a negative control.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         metrics = pd.DataFrame(
             [
                 {
@@ -98,7 +110,11 @@ class SyntheticComprehensiveValidationTests(unittest.TestCase):
         self.assertEqual(summary.loc[0, "decision"], "fail")
 
     def test_quick_multiseed_benchmark_without_native(self) -> None:
-        """Benchmark runner should support repeated seeds and decision outputs."""
+        """Benchmark runner should support repeated seeds and decision outputs.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as temp_dir:
             config = LatentBenchmarkConfig(
                 output_dir=Path(temp_dir),

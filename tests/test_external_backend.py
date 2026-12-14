@@ -24,7 +24,14 @@ class CpatkV027ClipnTests(unittest.TestCase):
     """Tests for the improved CLIPn adapter."""
 
     def _dataset(self, offset: float = 0.0) -> pd.DataFrame:
-        """Create a small synthetic preprocessed Cell Painting table."""
+        """Create a small synthetic preprocessed Cell Painting table.
+
+        Args:
+            offset: Shift applied to distinguish the second example dataset.
+
+        Returns:
+            Example profile table with the requested numeric offset.
+        """
         return pd.DataFrame(
             {
                 "COMPOUND_NAME": ["DMSO", "A", "B", "C"],
@@ -40,7 +47,11 @@ class CpatkV027ClipnTests(unittest.TestCase):
         )
 
     def test_standardise_clipn_metadata_from_aliases(self) -> None:
-        """Alias metadata should be copied into canonical CLIPn fields."""
+        """Alias metadata should be copied into canonical CLIPn fields.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         table, report = standardise_clipn_metadata(
             data_frame=self._dataset(),
             dataset_name="reference",
@@ -55,7 +66,11 @@ class CpatkV027ClipnTests(unittest.TestCase):
         self.assertTrue((report["dataset"] == "reference").any())
 
     def test_align_dataset_features_excludes_metadata_and_uses_intersection(self) -> None:
-        """Feature alignment should keep shared biological numeric features only."""
+        """Feature alignment should keep shared biological numeric features only.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         ref, _ = standardise_clipn_metadata(data_frame=self._dataset(), dataset_name="ref")
         query, _ = standardise_clipn_metadata(data_frame=self._dataset(1.0), dataset_name="query")
         query = query.drop(columns=["feature_c"])
@@ -78,7 +93,11 @@ class CpatkV027ClipnTests(unittest.TestCase):
         )
 
     def test_clean_impute_and_scale_aligned_removes_nonfinite_and_imputes(self) -> None:
-        """CLIPn preprocessing should clean infinity, impute and scale shared features."""
+        """CLIPn preprocessing should clean infinity, impute and scale shared features.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         ref, _ = standardise_clipn_metadata(data_frame=self._dataset(), dataset_name="ref")
         query, _ = standardise_clipn_metadata(data_frame=self._dataset(1.0), dataset_name="query")
         aligned, _summary, _feature_report = align_dataset_features(
@@ -99,7 +118,11 @@ class CpatkV027ClipnTests(unittest.TestCase):
         self.assertEqual(int(items["missing_values_after_imputation"]), 0)
 
     def test_run_clipn_workflow_without_backend_writes_audit_report(self) -> None:
-        """Unavailable CLIPn backends should not crash the audit workflow."""
+        """Unavailable CLIPn backends should not crash the audit workflow.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         ref, _ = standardise_clipn_metadata(data_frame=self._dataset(), dataset_name="ref")
         query, _ = standardise_clipn_metadata(data_frame=self._dataset(1.0), dataset_name="query")
         with tempfile.TemporaryDirectory() as tmp:
@@ -122,7 +145,11 @@ class CpatkV027ClipnTests(unittest.TestCase):
             self.assertTrue((out_dir / "clipn_latent.tsv.gz").exists())
 
     def test_run_clipn_workflow_with_fake_backend(self) -> None:
-        """A compatible backend should be fitted and projected into a latent table."""
+        """A compatible backend should be fitted and projected into a latent table.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         ref, _ = standardise_clipn_metadata(data_frame=self._dataset(), dataset_name="ref")
         query, _ = standardise_clipn_metadata(data_frame=self._dataset(1.0), dataset_name="query")
         with tempfile.TemporaryDirectory() as tmp:

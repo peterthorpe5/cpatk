@@ -26,7 +26,11 @@ class TestOptionalTorchDependency(unittest.TestCase):
     """Test that classical CPATK imports remain usable without PyTorch."""
 
     def test_contrastive_module_imports_without_torch(self) -> None:
-        """Import should succeed and defer a clear error until model use."""
+        """Import should succeed and defer a clear error until model use.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         module_name = "cpatk._contrastive_without_torch_test"
         module_path = Path(__file__).resolve().parents[1] / "cpatk" / "contrastive.py"
         spec = importlib.util.spec_from_file_location(
@@ -60,7 +64,11 @@ class TestInternalSyntheticValidationMetrics(unittest.TestCase):
     """Test that synthetic summaries use the model's real held-out split."""
 
     def test_ground_truth_metrics_use_native_internal_neighbours(self) -> None:
-        """Ground-truth retrieval must be calculated from native split indices."""
+        """Ground-truth retrieval must be calculated from native split indices.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         latent = pd.DataFrame(
             {
                 "latent_1": [1.0, 0.9, 0.0, 0.1],
@@ -107,7 +115,11 @@ class TestInternalSyntheticValidationMetrics(unittest.TestCase):
         self.assertTrue(enriched["same_cpd_id"].all())
 
     def test_invalid_native_indices_fail_defensively(self) -> None:
-        """Out-of-range native neighbour indices must raise a clear error."""
+        """Out-of-range native neighbour indices must raise a clear error.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         latent = pd.DataFrame({"latent_1": [0.0], "cpd_id": ["A"]})
         neighbours = pd.DataFrame({"query_index": [2], "neighbour_index": [0], "rank": [1]})
         with self.assertRaisesRegex(ValueError, "out-of-range"):
@@ -123,7 +135,11 @@ class TestSyntheticBenchmarkEndToEnd(unittest.TestCase):
     """Exercise a native synthetic run from command line to decision table."""
 
     def test_top_level_native_metric_matches_training_split(self) -> None:
-        """Scenario decisions must use the genuine internal held-out metric."""
+        """Scenario decisions must use the genuine internal held-out metric.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as temp_dir:
             output_dir = Path(temp_dir) / "benchmark"
             command = [
@@ -208,7 +224,11 @@ class TestAutoCollectionShells(unittest.TestCase):
     """Check that production Slurm scripts automatically collect review bundles."""
 
     def test_all_validation_shells_call_matching_collectors(self) -> None:
-        """Synthetic, malaria, and mitotox scripts must auto-run collectors."""
+        """Synthetic, malaria, and mitotox scripts must auto-run collectors.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         root = Path(__file__).resolve().parents[1] / "dundee"
         expected = {
             "latent_benchmark.sh": "collect_latent.sh",

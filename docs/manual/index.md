@@ -2,6 +2,8 @@
 
 CPATK follows a CellProfiler measurement from the segmented object to the image field and physical well. The default project asks whether a well’s treatment can be recovered from an independently acquired block. The other commands let you examine acquisition artefacts, explore morphology, compare representations and test mechanism prediction.
 
+[Choose a comparison for your experimental design and explore the interactive map](experimental-design.md)
+
 ## Start with your input
 
 | What you have | Where to begin | First result to open |

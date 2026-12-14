@@ -21,11 +21,19 @@ class TestReleaseMetadata(unittest.TestCase):
     """Test the public package version."""
 
     def test_package_version(self) -> None:
-        """The installed package should expose the maintenance release version."""
+        """The installed package should expose the maintenance release version.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         self.assertEqual(cpatk.__version__, "0.3.0")
 
     def test_runtime_provenance_is_tabular_and_complete(self) -> None:
-        """Runtime provenance should expose the resolved interpreter and version."""
+        """Runtime provenance should expose the resolved interpreter and version.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         table = collect_runtime_info()
         values = table.set_index("item")["value"]
         self.assertEqual(values["cpatk_version"], "0.3.0")
@@ -37,7 +45,11 @@ class TestOptionalInteractivePlotting(unittest.TestCase):
     """Test graceful behaviour when optional Plotly output is unavailable."""
 
     def test_latent_plots_do_not_append_missing_interactive_path(self) -> None:
-        """Static plots should survive an unavailable interactive writer."""
+        """Static plots should survive an unavailable interactive writer.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         latent_table = pd.DataFrame(
             {
                 "Dataset": ["a", "a", "b", "b"],
@@ -66,7 +78,11 @@ class TestNewDatasetDocumentationAssets(unittest.TestCase):
     """Test the metadata example supplied to first-time users."""
 
     def test_metadata_example_validates_without_key_warnings(self) -> None:
-        """The documented example should produce clean assay and source keys."""
+        """The documented example should produce clean assay and source keys.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         repository_root = Path(__file__).resolve().parents[1]
         metadata_path = repository_root / "examples" / "new_dataset_metadata_example.tsv"
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -90,7 +106,11 @@ class TestBatchHtmlReporting(unittest.TestCase):
     """Test the v0.3.0 batch-diagnostics HTML report."""
 
     def test_batch_cli_writes_html_report(self) -> None:
-        """Batch diagnostics should be reviewable without opening a workbook."""
+        """Batch diagnostics should be reviewable without opening a workbook.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         table = pd.DataFrame(
             {
                 "Metadata_Batch": ["a"] * 6 + ["b"] * 6,

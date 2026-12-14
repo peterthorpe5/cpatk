@@ -66,6 +66,9 @@ def main(*, argv: list[str] | None = None) -> None:
 
     Args:
         argv: Optional named command-line arguments for the source tree, cache and output.
+
+    Returns:
+        None.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-dir", type=Path, required=True)
@@ -79,7 +82,15 @@ def main(*, argv: list[str] | None = None) -> None:
 
     # Only scheduling and cache placement change. Numerical inputs pass through to copairs.
     def local_null(*pos, **kwargs):
-        """Supply the per-run cache directory and the allocated worker count."""
+        """Supply the per-run cache directory and the allocated worker count.
+
+        Args:
+            *pos: Arguments passed through to the original copairs function.
+            **kwargs: Keyword options passed through to the wrapped function.
+
+        Returns:
+            Average precision results returned by copairs for the supplied inputs.
+        """
         kwargs["cache_dir"] = Path.cwd() / "archive_null"
         kwargs["max_workers"] = args.workers
         return original(*pos, **kwargs)

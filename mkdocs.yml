@@ -15,6 +15,7 @@ nav:
 - Getting started:
   - Install and run: quick-start.md
   - Prepare your data: inputs.md
+  - Choose a design and explore the map: experimental-design.md
   - Analyse and report: analyses.md
 - Interpretation and validation:
   - What each test measures: interpretation.md

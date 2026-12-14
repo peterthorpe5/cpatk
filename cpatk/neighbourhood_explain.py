@@ -96,7 +96,7 @@ def parse_query_ids(
         query_file: Path of a file containing query identifiers.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Unique query identifiers in order of first occurrence.
 
     Raises:
         FileNotFoundError: If a required input file or directory does not exist.
@@ -270,7 +270,7 @@ def select_neighbour_ids(
         distance_column: Name of the column containing distance.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Ranked neighbour identifiers after excluding the query itself.
 
     Raises:
         ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
@@ -846,7 +846,7 @@ def plot_signed_feature_statistics(
         logger: Optional logger used to record progress, warnings, and diagnostic information.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
     """
     required = {"feature", "median_difference_group_a_minus_group_b"}
     if not required.issubset(stats_table.columns) or stats_table.empty:
@@ -891,7 +891,7 @@ def plot_shap_outputs(
         logger: Optional logger used to record progress, warnings, and diagnostic information.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
     """
     written: list[Path] = []
     if shap_array.size == 0 or explained_x.empty:

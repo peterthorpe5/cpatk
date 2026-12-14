@@ -30,7 +30,11 @@ class TestQualityAndReporting(unittest.TestCase):
     """Test defensive preprocessing, MOA and SHAP helper improvements."""
 
     def make_table(self) -> pd.DataFrame:
-        """Return a synthetic Cell Painting-like profile table."""
+        """Return a synthetic Cell Painting-like profile table.
+
+        Returns:
+            Example measurements, annotations and quality-control columns.
+        """
         return pd.DataFrame(
             {
                 "Plate_Metadata": ["P1", "P1", "P1", "P1", "P2", "P2"],
@@ -47,7 +51,11 @@ class TestQualityAndReporting(unittest.TestCase):
         )
 
     def test_feature_inference_excludes_qc_and_provenance_by_default(self) -> None:
-        """Exclude counts and execution time from default morphology features."""
+        """Exclude counts and execution time from default morphology features.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         table = self.make_table()
         metadata = infer_metadata_columns(data_frame=table)
         features = infer_feature_columns(data_frame=table, metadata_columns=metadata)
@@ -58,7 +66,11 @@ class TestQualityAndReporting(unittest.TestCase):
         self.assertNotIn("ImageNumber", features)
 
     def test_column_role_report_is_auditable(self) -> None:
-        """Column-role report should explain selected and excluded columns."""
+        """Column-role report should explain selected and excluded columns.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         roles = assign_column_roles(data_frame=self.make_table())
         role_map = dict(zip(roles["column"], roles["role"]))
         self.assertEqual(role_map["Count_Cell"], "excluded_numeric_qc_or_provenance")
@@ -66,7 +78,11 @@ class TestQualityAndReporting(unittest.TestCase):
         self.assertEqual(role_map["Intensity_MeanIntensity_DAPI"], "feature")
 
     def test_winsorisation_clips_extreme_values(self) -> None:
-        """Winsorisation should clip extreme feature values and report it."""
+        """Winsorisation should clip extreme feature values and report it.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame({"x": [1.0, 2.0, 100.0, 3.0]})
         clipped, report = winsorise_features(
             features=features, lower_quantile=0.0, upper_quantile=0.75
@@ -75,7 +91,11 @@ class TestQualityAndReporting(unittest.TestCase):
         self.assertGreater(int(report.loc[0, "n_clipped_high"]), 0)
 
     def test_reference_normalisation_within_plate(self) -> None:
-        """Reference normalisation should use DMSO controls within each plate."""
+        """Reference normalisation should use DMSO controls within each plate.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         table = self.make_table()
         metadata = table[["Plate_Metadata", "Compound"]]
         features = table[["Intensity_MeanIntensity_DAPI", "Texture_Contrast_DAPI"]]
@@ -93,7 +113,11 @@ class TestQualityAndReporting(unittest.TestCase):
         self.assertAlmostEqual(float(dmso_p1), 0.0, places=6)
 
     def test_batch_centering(self) -> None:
-        """Batch centering should centre each batch independently."""
+        """Batch centering should centre each batch independently.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         metadata = pd.DataFrame({"batch": ["A", "A", "B", "B"]})
         features = pd.DataFrame({"x": [1.0, 3.0, 10.0, 12.0]})
         centered, report = batch_center_features(
@@ -106,7 +130,11 @@ class TestQualityAndReporting(unittest.TestCase):
         self.assertEqual(set(report["status"]), {"ok"})
 
     def test_preprocess_returns_v022_audit_tables(self) -> None:
-        """Preprocessing should include the new audit and normalisation tables."""
+        """Preprocessing should include the new audit and normalisation tables.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         result = preprocess_profiles(
             data_frame=self.make_table(),
             max_feature_missing_fraction=0.5,
@@ -128,7 +156,11 @@ class TestQualityAndReporting(unittest.TestCase):
         self.assertGreater(result["preprocessed"].shape[0], 0)
 
     def test_moa_centroid_scores_include_confidence_margin(self) -> None:
-        """Centroid scores should include confidence and margin columns."""
+        """Centroid scores should include confidence and margin columns.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame({"f1": [0, 0.1, 5, 5.1], "f2": [0, 0.2, 4.8, 5.0]})
         labels = pd.Series(["A", "A", "B", "B"])
         centroids, _ = calculate_class_centroids(features=features, labels=labels, min_class_size=1)
@@ -139,7 +171,11 @@ class TestQualityAndReporting(unittest.TestCase):
         self.assertIn("top1_similarity_margin", scores.columns)
 
     def test_knn_can_return_neighbour_table(self) -> None:
-        """KNN classification should optionally return neighbour details."""
+        """KNN classification should optionally return neighbour details.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame({"f1": [0, 0.1, 5, 5.1], "f2": [0, 0.2, 4.8, 5.0]})
         labels = pd.Series(["A", "A", "B", "B"])
         predictions, neighbours = classify_by_knn(
@@ -153,7 +189,11 @@ class TestQualityAndReporting(unittest.TestCase):
         self.assertEqual(neighbours.groupby("query_index").size().iloc[0], 2)
 
     def test_leave_one_out_centroid_validation(self) -> None:
-        """Leave-one-out centroid validation should produce a summary."""
+        """Leave-one-out centroid validation should produce a summary.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame(
             {"f1": [0, 0.1, 0.2, 5, 5.1, 5.2], "f2": [0, 0.2, 0.1, 4.8, 5.0, 5.1]}
         )
@@ -165,7 +205,11 @@ class TestQualityAndReporting(unittest.TestCase):
         self.assertIn("accuracy", summary.columns)
 
     def test_shap_value_conversion_for_multiclass_arrays(self) -> None:
-        """SHAP array conversion should support sample-feature-class arrays."""
+        """SHAP array conversion should support sample-feature-class arrays.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         values = np.ones((4, 3, 2))
         global_table, class_table = _shap_values_to_tables(
             shap_values=values,
@@ -176,7 +220,11 @@ class TestQualityAndReporting(unittest.TestCase):
         self.assertEqual(class_table["class_name"].nunique(), 2)
 
     def test_html_report_contains_cards_and_assets(self) -> None:
-        """The richer HTML report should contain key summary cards."""
+        """The richer HTML report should contain key summary cards.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmpdir:
             out = Path(tmpdir)
             report = make_html_report(

@@ -2,7 +2,13 @@
 
 CPATK turns CellProfiler image and object tables into site and well profiles, checks assay identity and evaluates treatment retrieval across experimental blocks. Each analysis produces an HTML report with links to its numerical evidence. The individual tools also work on existing profile matrices.
 
-A typical project starts with a plate map and one or more CellProfiler exports, each containing an Image table and the measured compartments. Sites are joined within source, summarised to physical wells and evaluated with independent candidate wells. For existing well profiles, the classical, quality-control and representation tools can be used directly. The benchmark scripts reproduce the measurements and all four editable figures reported in the methods study.
+A typical project starts with a plate map and one or more CellProfiler exports, each containing an Image table and the measured compartments. Sites are joined within source, summarised to physical wells and evaluated with independent candidate wells. For existing well profiles, the classical, quality-control and representation tools can be used directly. The benchmark scripts reproduce the measurements and the four simulation and Cell Health figures. A companion script rebuilds the two workflow schemes and the compound comparison from the study tables.
+
+[![CPATK tests](https://github.com/peterthorpe5/cpatk/actions/workflows/ci.yml/badge.svg)](https://github.com/peterthorpe5/cpatk/actions/workflows/ci.yml)
+[![Statement coverage](https://img.shields.io/badge/statements-96.09%25-007669)](validation/test_coverage.tsv)
+[![Named test coverage](https://img.shields.io/badge/functions-520%2F520-007669)](validation/test_coverage.tsv)
+
+**Local verification of this update** — 564 tests passed. Named tests reached 520 functions. 10,389 of 10,812 statements ran across the package and release scripts. The coverage badges record this measurement. Each [full GitHub Actions run](https://github.com/peterthorpe5/cpatk/actions/workflows/ci.yml) publishes its own summary, HTML report and function audit and enforces a 95% statement threshold. [How to reproduce the checks](#development)
 
 ## Start here
 
@@ -10,6 +16,7 @@ The [user manual](docs/manual/index.md) follows an assay from the input plate ma
 
 | Your next task | Read this page |
 |---|---|
+| Decide which samples to hold out, compare representations and explore clusters | [Design guide and interactive example](docs/manual/experimental-design.md) |
 | Install with conda, run a four-plate example and check the numerical answer | [First run and worked result](docs/manual/quick-start.md) |
 | Adapt every key in the example project JSON to your assay | [Inputs, keys and controls](docs/manual/inputs.md) |
 | Start from profile tables, compare preprocessing choices and assemble the final HTML | [Matrix-to-report walkthrough](docs/manual/analyses.md) |
@@ -40,6 +47,8 @@ bash START_HERE.sh --output-dir runs/first
 Open `runs/first/analysis/index.html` in a browser (`open runs/first/analysis/index.html` on macOS). The example makes four randomised plates, builds image profiles from the Cells and Nuclei tables, aggregates sites to wells and asks whether a well retrieves the same compound on another plate. The report shows the query denominator and its candidate-frequency expectation. Reuse any generated dataset through its saved `data/project.json`. Use a fresh output directory for each run.
 
 For Miniforge setup, optional dependencies, wheel installation and returning to a previous environment, see the [conda guide](docs/CONDA.md). The [Dundee instructions](docs/DUNDEE.md) cover the cluster installation and Slurm jobs.
+
+![From two segmented fields to one physical well and a comparison against eligible references](docs/manual/images/Scheme_1_workflow.png)
 
 ## Run your own plate map and exports
 
@@ -77,7 +86,14 @@ Read `run_status.tsv` first, then `retrieval_by_block.tsv`. For a low or unexpec
 | Can an unfamiliar compound be assigned to a known mechanism? | Leave-one-compound-out recovery on BBBC021 and LINCS | Hold every dose and replicate out of fitting. Report per-dose, equal-compound and mechanism-balanced results with class support. |
 | Which features support a hypothesis? | Local feature contrasts and model attributions | Check independent wells, effect direction and correlated features. Follow up a candidate mechanism experimentally. |
 
+## Explore the profiles
+
+The raw project shows the processed well profiles. The native latent report and the full public report show the learned coordinates when available. Open the HTML in your browser. Recolour by plate or cell line, search for a well, inspect its coordinates and metadata and download the visible points as a TSV. K-means uses the displayed profiles in their original dimensions. The axes show two principal components. The map is descriptive and independent of the held-out scores. The [illustrated guide](docs/manual/experimental-design.md) explains the 5,000-row display cap, cluster settings, missing data and interpretation.
+
 ## Three public benchmark datasets
+
+![Plate and drug holdouts require different reference sets and match rules](docs/manual/images/Scheme_2_holdouts.png)
+
 
 | Study | Evaluation unit | Reference evidence |
 |---|---|---|
@@ -116,7 +132,7 @@ Open `runs/benchmarks/index.html` once the suite completes. Use `--stage fetch` 
 
 ## Current release evidence
 
-The [raw assay results](validation/assay_designs.tsv), [model decisions](validation/synthetic_validation_decision_summary.tsv) and [measured guide retrieval](validation/public_retrieval.tsv) contain the numerical evidence for the current release. The [software verification table](validation/software_verification.tsv) gives the test results and coverage denominators. To produce the portable HTML report with embedded downloads, run:
+The [raw assay results](validation/assay_designs.tsv), [model decisions](validation/synthetic_validation_decision_summary.tsv) and [measured guide retrieval](validation/public_retrieval.tsv) contain the numerical evidence for the current release. The [current audit](validation/test_coverage.tsv) records the package checks. The [Dundee verification table](validation/software_verification.tsv) preserves the software evidence from the study. To produce the portable HTML report with embedded downloads, run:
 
 ```bash
 python scripts/build_validation_report.py --evidence-dir validation --output runs/validation.html
@@ -151,7 +167,11 @@ Open the local address printed by MkDocs. The same configuration is suitable for
 
 ## Development
 
+The full audit uses Python 3.12 with the optional backends installed. The lightweight core environments skip some optional paths. Run from the checkout root in a clean test environment.
+
 ```bash
+python -m pip install -e ".[test,contrastive,interactive,parquet,shap]"
+python -m coverage erase
 ruff check cpatk tests scripts
 ruff format --check cpatk tests scripts
 pydocstyle --convention=google cpatk scripts
@@ -159,7 +179,11 @@ python -m coverage run -m pytest -q
 python -m coverage combine
 python -m coverage json --show-contexts -o coverage.json
 python scripts/check_function_coverage.py --coverage-json coverage.json --output runs/functions.tsv
+python -m coverage html -d runs/coverage-html --precision=2
+python -m coverage report --precision=4 --fail-under=95 --skip-covered
 python -m build
 ```
 
-The named-test coverage audit is intended for the CPU PyTorch, Plotly and Parquet test environment used by the full CI job. It records which tests entered each function and reports statement counts separately. The software is distributed under the [MIT licence](LICENSE).
+Run `python -m pytest -q tests/test_end_to_end.py` for the command-line checks. They start with generated exports, compare query counts and percentages with the final HTML, check links in paths containing spaces and verify failures on incomplete maps. [Named checks](docs/manual/software-tests.md) describe individual regressions.
+
+Coverage measures statements in `cpatk/` and `scripts/`, including subprocesses. A named test entering a function does not establish that every path is correct. Branch coverage and the separately exercised benchmark scripts are outside this percentage. The 95% target is a project quality rule. PEP 8 concerns Python style. The [benchmark test instructions](benchmarks/README.md) include the public workflows, documentation and editable figures. The software is distributed under the [MIT licence](LICENSE).

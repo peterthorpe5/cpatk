@@ -165,6 +165,9 @@ def build(*, destination: Path, check: bool) -> None:
     Args:
         destination: Manual source folder.
         check: Fail if a generated page differs from the checked-in document.
+
+    Returns:
+        None.
     """
     with (ROOT / "pyproject.toml").open("rb") as stream:
         scripts = tomllib.load(stream)["project"]["scripts"]
@@ -193,6 +196,9 @@ def main(*, argv: list[str] | None = None) -> None:
 
     Args:
         argv: Named arguments for tests, or None for command-line arguments.
+
+    Returns:
+        None.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--destination", type=Path, default=MANUAL)

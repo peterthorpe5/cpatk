@@ -1305,7 +1305,7 @@ def plot_k_selection(*, table: pd.DataFrame, output_path: Path) -> list[Path]:
         output_path: Path where the generated output is written.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
     """
     import matplotlib.pyplot as plt
 
@@ -1346,7 +1346,7 @@ def plot_prediction_score_distribution(
         output_path: Path where the generated output is written.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
     """
     import matplotlib.pyplot as plt
 
@@ -1385,7 +1385,7 @@ def plot_score_heatmap(
         max_items: Maximum number of compounds or centroids included in the score heatmap.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
     """
     import matplotlib.pyplot as plt
 
@@ -1542,7 +1542,7 @@ def plot_projection(
         interactive: Whether to create an interactive rather than static visualisation.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
     """
     import matplotlib.pyplot as plt
 

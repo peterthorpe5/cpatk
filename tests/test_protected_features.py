@@ -19,7 +19,11 @@ class TestProtectedFeatureFiltering(unittest.TestCase):
     """Tests for user-protected feature behaviour."""
 
     def test_protected_feature_survives_variance_qc_when_usable(self) -> None:
-        """A usable requested feature should be retained despite low variance."""
+        """A usable requested feature should be retained despite low variance.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         table = pd.DataFrame(
             {
                 "Metadata_Plate": ["P1"] * 5,
@@ -47,7 +51,11 @@ class TestProtectedFeatureFiltering(unittest.TestCase):
         self.assertIn("protected", selection.loc["low_variance_feature", "selection_reason"])
 
     def test_protected_feature_survives_correlation_filter(self) -> None:
-        """Protected features should not be removed as redundant correlation hits."""
+        """Protected features should not be removed as redundant correlation hits.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame(
             {
                 "protected_low_variance": [1, 2, 3, 4, 5],
@@ -67,7 +75,11 @@ class TestProtectedFeatureFiltering(unittest.TestCase):
         self.assertEqual(report.loc[0, "retained_feature"], "protected_low_variance")
 
     def test_protected_feature_loader_combines_inline_and_file(self) -> None:
-        """Protected feature names can come from CLI text and a one-per-line file."""
+        """Protected feature names can come from CLI text and a one-per-line file.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "protected.txt"
             path.write_text("# comment\nf2\n\nf3\n", encoding="utf-8")
@@ -80,6 +92,14 @@ class TestClipnTrainingPolicy(unittest.TestCase):
 
     @staticmethod
     def _dataset(offset: float = 0.0) -> pd.DataFrame:
+        """Create a second source with a known shift in feature values.
+
+        Args:
+            offset: Shift applied to distinguish the second example dataset.
+
+        Returns:
+            Example profile table with the requested numeric offset.
+        """
         return pd.DataFrame(
             {
                 "cpd_id": ["a", "b", "c", "d"],
@@ -91,7 +111,11 @@ class TestClipnTrainingPolicy(unittest.TestCase):
         )
 
     def test_clipn_early_stopping_policy_is_reported(self) -> None:
-        """Chunked training-loss early stopping should write a summary table."""
+        """Chunked training-loss early stopping should write a summary table.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         ref, _ = standardise_clipn_metadata(data_frame=self._dataset(), dataset_name="ref")
         query, _ = standardise_clipn_metadata(data_frame=self._dataset(1.0), dataset_name="query")
         with tempfile.TemporaryDirectory() as tmp:

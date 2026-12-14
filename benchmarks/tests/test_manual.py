@@ -8,7 +8,11 @@ from benchmarks.manual import build
 
 
 def test_parser_defaults_and_aliases():
-    """Read the installed parser including its wrapper-specific backend and option descriptions."""
+    """Read the installed parser including its wrapper-specific backend and option descriptions.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     parser = build.parser_for(entry="cpatk.cli.aggregate:main")
     assert parser.get_default("statistic") == "median"
     custom = argparse.ArgumentParser(description="Example")
@@ -22,7 +26,14 @@ def test_parser_defaults_and_aliases():
 
 
 def test_generated_catalogue_indexes_each_test_definition(tmp_path):
-    """Produce a readable catalogue from a tiny checkout with a known regression."""
+    """Produce a readable catalogue from a tiny checkout with a known regression.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     folder = tmp_path / "tests"
     folder.mkdir()
     (folder / "test_identity.py").write_text(
@@ -33,7 +44,14 @@ def test_generated_catalogue_indexes_each_test_definition(tmp_path):
 
 
 def test_full_manual_reference_and_drift_detection(tmp_path):
-    """Generate every command page, compare it to the release, then detect a stale page."""
+    """Generate every command page, compare it to the release, then detect a stale page.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     build.main(argv=["--destination", str(tmp_path)])
     assert len(list((tmp_path / "reference").glob("*.md"))) == 27
     build.build(destination=tmp_path, check=True)
@@ -44,7 +62,14 @@ def test_full_manual_reference_and_drift_detection(tmp_path):
 
 
 def test_portable_manual_rewrites_page_links_and_indexes_rows(tmp_path):
-    """An offline reader can follow relative chapter links and search each option row."""
+    """An offline reader can follow relative chapter links and search each option row.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     from benchmarks.manual import portable
 
     for stem in (*portable.ORDER, "software-tests"):
@@ -61,3 +86,15 @@ def test_portable_manual_rewrites_page_links_and_indexes_rows(tmp_path):
     )
     with pytest.raises(ValueError, match="Unresolved"):
         portable.portable(site=tmp_path, output=out)
+
+    for path in ["../other.png", "https://example.org/example.png", "missing.png", "ok.png"]:
+        (tmp_path / "inputs.html").write_text(
+            f'<div itemprop="articleBody"><h1>Example</h1><img src="{path}"></div>'
+        )
+        if path == "ok.png":
+            (tmp_path / path).write_bytes(b"embedded")
+            portable.portable(site=tmp_path, output=out)
+            assert "data:image/png;base64,ZW1iZWRkZWQ=" in out.read_text()
+        else:
+            with pytest.raises(ValueError, match="illustration"):
+                portable.portable(site=tmp_path, output=out)

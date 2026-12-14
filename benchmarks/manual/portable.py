@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import html as escape
 import logging
 import posixpath
@@ -15,6 +16,7 @@ ORDER = (
     "index",
     "quick-start",
     "inputs",
+    "experimental-design",
     "analyses",
     "interpretation",
     "validation",
@@ -31,6 +33,9 @@ def portable(*, site: Path, output: Path) -> None:
     Args:
         site: Directory built by MkDocs with file-style page URLs.
         output: Destination standalone HTML file.
+
+    Returns:
+        None.
     """
     files = [
         *(site / f"{stem}.html" for stem in ORDER),
@@ -50,6 +55,21 @@ def portable(*, site: Path, output: Path) -> None:
         key = ids[name]
         (body,) = html.parse(str(path)).xpath('//*[@itemprop="articleBody"]')
         title = body.xpath("string(.//h1[1])")
+        for image in body.xpath(".//img[@src]"):
+            address = urlsplit(image.get("src"))
+            local = (path.parent / address.path).resolve()
+            if (
+                address.scheme
+                or address.netloc
+                or not local.is_relative_to(site.resolve())
+                or local.suffix.lower() != ".png"
+                or not local.is_file()
+            ):
+                raise ValueError(f"Unresolved manual illustration in {name}: {image.get('src')}")
+            image.set(
+                "src",
+                "data:image/png;base64," + base64.b64encode(local.read_bytes()).decode("ascii"),
+            )
         for element in body.xpath(".//*[@id]"):
             element.set("id", f"{key}--{element.get('id')}")
         for link in body.xpath(".//a[@href]"):
@@ -89,6 +109,9 @@ def main(*, argv: list[str] | None = None) -> None:
 
     Args:
         argv: Command-line options or None for process arguments.
+
+    Returns:
+        None.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--site-dir", type=Path, required=True)

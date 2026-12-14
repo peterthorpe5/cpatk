@@ -165,3 +165,34 @@ python benchmarks/public_full/audit_public.py \
   --dundee-dir "$DUNDEE_FULL" --cpu-dir "$CPU_FULL" \
   --original-profiles "$CACHE/plates" --output-dir "$PWD/runs/cell-health-paired-audit"
 ```
+
+## Rebuild the workflow diagrams and compound comparison
+
+The main `figures` stage regenerates Figures 1–4 from that run. Use the command below to create Schemes 1–2 and Figure 5 from the checked-in templates and the paired, compound-weighted measurements in `benchmarks/figures/data/S08_paired_compound_differences.tsv`. This table captures the study runs and stays fixed when you rerun a benchmark. Supply an explicitly recomputed table with `--source` for another run of the same design. Six study/seed combinations and their counts are checked before writing.
+
+```bash
+python -m pytest -q -c benchmarks/figures/pytest.ini benchmarks/figures/tests
+python benchmarks/figures/workflow_figures.py --output-dir runs/illustrations
+python benchmarks/figures/workflow_figures.py --output-dir runs/illustrations \
+  --render --office /Applications/LibreOffice.app/Contents/MacOS/soffice
+```
+
+For Linux rendering use `--render --office soffice` with LibreOffice on PATH. Without rendering, PowerPoint files remain editable. Change a bar with **Edit Data** in PowerPoint. The adjacent mean changes and intervals are separate text boxes. Regenerating from the TSV keeps both consistent.
+
+The full public report and the benchmark index use one pooled coordinate system for the interactive map. The nine separately fitted outer folds supply the guide scores. See the [worked example and advice for other experiments](../docs/manual/experimental-design.md).
+
+In a complete benchmark report, use **Which representation retrieved more matches?** to change the Cell Health line or address policy. For the two compound screens select the training seed, weighting and scaling. The cap is available at seed 42 only. The bars are calculated from the current run's `by_line.tsv`, `metrics.tsv` and `sensitivity_metrics.tsv`. A partial or non-standard design keeps its numerical tables without the selector. The original fits and scores are unchanged by using the controls.
+
+For an optional end-to-end run on all nine real plates, set the following variables. The second audit reuses the archived CPU and Dundee query tables. If those two archives are unavailable leave the three audit variables unset. The measured pipeline will still run when `CPATK_TEST_PROFILES` is set.
+
+```bash
+CACHE="${CACHE:-$PWD/runs/inputs}"
+python benchmarks/fetch_data.py --scope public --data-dir "$CACHE"
+export CPATK_TEST_PROFILES="$CACHE/plates"
+export CPATK_AUDIT_PROFILES="$CPATK_TEST_PROFILES"
+export CPATK_AUDIT_DUNDEE="$HOME/Downloads/full_public_694558"
+export CPATK_AUDIT_CPU="$HOME/Downloads/CPATK_benchmark_results_CPU/public-full"
+python -m pytest -q -c benchmarks/public_full/pytest.ini benchmarks/public_full/tests
+```
+
+The measured integration test runs two CPU epochs per fit. Use the full benchmark for publication estimates.

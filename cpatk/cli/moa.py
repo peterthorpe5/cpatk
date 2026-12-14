@@ -44,7 +44,7 @@ def _parse_k_values(value: str | None) -> list[int] | None:
         value: Input value to validate, normalise, or transform.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Candidate cluster counts, or None when no list was supplied.
     """
     if value is None or not str(value).strip():
         return None

@@ -15,7 +15,11 @@ import pytest
 
 @pytest.fixture
 def profiles():
-    """Give each of three plates two distinct addresses for each of two guides and one control."""
+    """Give each of three plates two distinct addresses for each of two guides and one control.
+
+    Returns:
+        Example well profiles and perturbation annotations.
+    """
     records = []
     for i, plate in enumerate(("P1", "P2", "P3")):
         for j, (guide, target, well) in enumerate(
@@ -44,7 +48,14 @@ def profiles():
 
 
 def test_way_matrix_triangle_and_pearson(profiles):
-    """Recover closed-form positive counts and retain cross-line negatives."""
+    """Recover closed-form positive counts and retain cross-line negatives.
+
+    Args:
+        profiles: Cell Health profiles with known plate and guide identities.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     frame = profiles.iloc[[0, 1, 2, 6]].copy()
     frame.index = [10, 7, 40, 1]
     frame.iloc[-1, frame.columns.get_loc(way.LINE)] = "ES2"
@@ -63,7 +74,14 @@ def test_way_matrix_triangle_and_pearson(profiles):
 
 
 def test_way_rejects_duplicate_and_constant_profiles(profiles):
-    """Reject repeated wells and rows for which Pearson correlation is undefined."""
+    """Reject repeated wells and rows for which Pearson correlation is undefined.
+
+    Args:
+        profiles: Cell Health profiles with known plate and guide identities.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     with pytest.raises(ValueError, match="duplicate"):
         way.correlation_audit(profiles=pd.concat([profiles, profiles]))
     profiles.loc[0, ["Cells_A", "Cells_B", "Nuclei_C"]] = 1
@@ -72,7 +90,14 @@ def test_way_rejects_duplicate_and_constant_profiles(profiles):
 
 
 def test_way_reference_and_empty_notebook(tmp_path):
-    """Read the saved display and require exactly two endpoints per published line."""
+    """Read the saved display and require exactly two endpoints per published line.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     cells = [{} for _ in range(15)]
     for cell in [12, 13, 14]:
         cells[cell] = {
@@ -98,7 +123,11 @@ def test_way_reference_and_empty_notebook(tmp_path):
 
 
 def test_way_quantile_and_strict_threshold():
-    """Count positive medians strictly above the cut-off and exclude unavailable positives."""
+    """Count positive medians strictly above the cut-off and exclude unavailable positives.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     frame = pd.DataFrame(
         {
             "cell_line": ["A"] * 3,
@@ -119,7 +148,15 @@ def test_way_quantile_and_strict_threshold():
 
 
 def test_way_cli_and_pinned_checks(profiles, tmp_path):
-    """Exercise CLI output and detect modification of a pinned source."""
+    """Exercise CLI output and detect modification of a pinned source.
+
+    Args:
+        profiles: Cell Health profiles with known plate and guide identities.
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     paths = {key: tmp_path / key for key in ("profiles", "published_notebook")}
     # Every target in this toy matrix belongs to the same cell line.
     profiles.to_csv(paths["profiles"], sep="\t", index=False)
@@ -171,7 +208,14 @@ def test_way_cli_and_pinned_checks(profiles, tmp_path):
 
 
 def test_guide_and_control_eligibility(profiles):
-    """Keep exactly six-well guides and cutting controls while excluding ineligible labels."""
+    """Keep exactly six-well guides and cutting controls while excluding ineligible labels.
+
+    Args:
+        profiles: Cell Health profiles with known plate and guide identities.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     selected = kalinin.eligible_profiles(profiles=profiles, cell_line="A549")
     assert selected[kalinin.GUIDE].value_counts().to_dict() == {"G1": 6, "G2": 6, "CUT": 3}
     assert selected.loc[selected[kalinin.GUIDE].eq("CUT"), kalinin.CONTROL].nunique() == 3
@@ -183,7 +227,14 @@ def test_guide_and_control_eligibility(profiles):
 
 
 def test_positive_rank_and_exact_ties(profiles):
-    """Credit the single eligible same-address or different-address positive for each rule."""
+    """Credit the single eligible same-address or different-address positive for each rule.
+
+    Args:
+        profiles: Cell Health profiles with known plate and guide identities.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     selected = kalinin.eligible_profiles(profiles=profiles, cell_line="A549")
     pair = selected.loc[selected[kalinin.PLATE].isin(["P1", "P2"])].reset_index(drop=True)
     distances = np.full((len(pair), len(pair)), 0.8)
@@ -208,7 +259,15 @@ def test_positive_rank_and_exact_ties(profiles):
 
 
 def test_pair_against_real_copairs(profiles, tmp_path):
-    """Cross-check ranks and candidate counts using the real package with a small seeded null."""
+    """Cross-check ranks and candidate counts using the real package with a small seeded null.
+
+    Args:
+        profiles: Cell Health profiles with known plate and guide identities.
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     selected = kalinin.eligible_profiles(profiles=profiles, cell_line="A549")
     data = selected.loc[selected[kalinin.PLATE].isin(["P1", "P2"])]
     wells, guides = kalinin.score_pair(data=data, cache_dir=tmp_path, workers=1, null_size=100)
@@ -218,7 +277,11 @@ def test_pair_against_real_copairs(profiles, tmp_path):
 
 
 def test_three_plate_significance():
-    """Combine raw pair probabilities, count a guide once and detect a duplicated plate pair."""
+    """Combine raw pair probabilities, count a guide once and detect a duplicated plate pair.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     rows = [
         dict(
             normalisation="S",
@@ -241,7 +304,14 @@ def test_three_plate_significance():
 
 
 def test_kalinin_cli_writes_all_four_outputs(tmp_path):
-    """Exercise all CLI branches with two schemes, three lines and a controlled reference."""
+    """Exercise all CLI branches with two schemes, three lines and a controlled reference.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     raw = pd.DataFrame()
     records = [{kalinin.PLATE: p} for p in ("P1", "P2", "P3")]
     pair_scores = pd.DataFrame(
@@ -280,7 +350,15 @@ def test_kalinin_cli_writes_all_four_outputs(tmp_path):
 
 
 def test_archived_numeric_equality_and_differences(tmp_path, monkeypatch):
-    """Check group alignment, the archived entry point and the tolerance on raw probabilities."""
+    """Check group alignment, the archived entry point and the tolerance on raw probabilities.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+        monkeypatch: Fixture that restores patched arguments, modules and environment variables.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     import compare_archive as arc
 
     rows = [
@@ -324,7 +402,15 @@ def test_archived_numeric_equality_and_differences(tmp_path, monkeypatch):
     ) as calculation:
 
         def run_script(path, *, run_name):
-            """Exercise the cache/worker override from the published caller's perspective."""
+            """Exercise the cache/worker override from the published caller's perspective.
+
+            Args:
+                path: File used for this test.
+                run_name: Run identifier used in the output directory.
+
+            Returns:
+                None.
+            """
             assert run_name == "__main__"
             assert (
                 arc.copairs_map.mean_average_precision("AP table", ["guide"], max_workers=32)

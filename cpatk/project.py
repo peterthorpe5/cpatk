@@ -14,6 +14,7 @@ import pandas as pd
 from cpatk import __version__
 from cpatk.aggregation import aggregate_profile_table
 from cpatk.embedding import run_pca
+from cpatk.explorer import profile_explorer
 from cpatk.features import split_metadata_and_features
 from cpatk.io import write_table
 from cpatk.logging_utils import configure_logging
@@ -348,6 +349,7 @@ def _analyse_sources(*, config: dict, output_dir: Path, logger: logging.Logger) 
     return make_html_report(
         title=config["title"],
         output_path=output_dir / "index.html",
+        profile_map=profile_explorer(table=clean, features=list(matrix), labels=groups),
         summary_tables={key: pair[1] for key, pair in tables.items()},
         table_paths=files,
         plot_paths=plots + stage_reports,

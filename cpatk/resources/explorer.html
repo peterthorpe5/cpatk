@@ -1,0 +1,29 @@
+<section class="cp-map" id="profile-map" aria-labelledby="map-title">
+<style>{{ css|safe }}</style>
+<h2 id="map-title">{{ kind }} space</h2>
+<p>The first two principal components show <strong>{{ coverage }}</strong> of the variation in {{ n }} of {{ total }} profiles. K-means used all {{ dimensions }} dimensions before projection. Its {{ k }} cluster labels describe this fit and have no assigned biological meaning.</p>
+{% if sampled or excluded %}<p class="map-caution">{{ excluded }} incomplete profiles omitted.{% if sampled %} Both fits use a uniform sample without replacement (seed 42).{% endif %}</p>{% endif %}
+<noscript>Enable JavaScript to explore the map. The report tables remain available below.</noscript>
+<div class="map-tool" hidden>
+<div class="map-choices">
+<label>Colour by<select data-field></select></label>
+<label>Show<select data-group></select></label>
+<label>Find a profile<input type="search" data-query placeholder="Search identifiers" autocomplete="off"></label>
+<button type="button" data-reset>Reset</button>
+<button type="button" data-save>Download TSV</button>
+</div>
+<div class="map-figure">
+<div class="map-stage"><canvas tabindex="0" aria-label="Profile map. Use arrow keys to inspect visible points."></canvas>
+<div class="map-tooltip" hidden></div></div>
+<div class="map-detail"><div class="map-total" role="status"></div>
+<div class="map-key" aria-label="Visible groups"></div>
+<h3>Selected profile</h3><dl></dl></div>
+</div>
+<p class="map-foot">Choose a bar to isolate a group or choose it again to restore all groups. Hover for details. Click, tap or use the arrow keys to select a profile. Filtering keeps the axes and clusters fixed. The download contains the visible rows. Retrieval scores use the original candidate sets.</p>
+<details><summary>How to interpret the map</summary>
+<p>Compare the pattern by treatment and by plate or source. Separation by plate warrants an audit of layout, counts and acquisition order. Nearby points can differ in dimensions the map omits. Test a proposed association on independent wells.</p>
+<p>K-means uses ten initialisations and seed 42. The number of groups is capped at eight by default, the number of distinct profiles and the integer square root of the displayed sample size (minimum two). The cluster identifiers are arbitrary within this fit. PCA uses a full decomposition up to 64 input columns and a seeded randomised decomposition above that.</p></details>
+</div>
+<script type="application/json" data-profiles>{{ data|tojson }}</script>
+<script>{{ js|safe }}</script>
+</section>

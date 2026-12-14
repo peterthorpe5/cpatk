@@ -28,7 +28,11 @@ class TestNeighbourhoodExplain(unittest.TestCase):
     """Test neighbourhood SHAP/statistical explanation helpers."""
 
     def setUp(self) -> None:
-        """Create a deterministic small Cell Painting-like table."""
+        """Create a deterministic small Cell Painting-like table.
+
+        Returns:
+            None.
+        """
         self.metadata = pd.DataFrame(
             {
                 "cpd_id": ["Q1", "Q1", "N1", "N1", "N2", "N2", "DMSO", "DMSO"],
@@ -57,7 +61,11 @@ class TestNeighbourhoodExplain(unittest.TestCase):
         )
 
     def test_benjamini_hochberg_monotonic_adjustment(self) -> None:
-        """BH adjustment should preserve shape and bound q-values."""
+        """BH adjustment should preserve shape and bound q-values.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         q_values = benjamini_hochberg(p_values=[0.001, 0.02, 0.5, 1.0])
         self.assertEqual(q_values.shape[0], 4)
         self.assertTrue(np.all(q_values >= 0.0))
@@ -65,7 +73,11 @@ class TestNeighbourhoodExplain(unittest.TestCase):
         self.assertLess(q_values[0], q_values[-1])
 
     def test_clean_numeric_feature_matrix_excludes_qc_columns(self) -> None:
-        """Feature cleaning should exclude ImageNumber and Count columns."""
+        """Feature cleaning should exclude ImageNumber and Count columns.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         matrix, audit = clean_numeric_feature_matrix(features=self.features)
         self.assertIn("Cells__Intensity_MeanIntensity_DAPI", matrix.columns)
         self.assertNotIn("ImageNumber", matrix.columns)
@@ -74,7 +86,11 @@ class TestNeighbourhoodExplain(unittest.TestCase):
         self.assertIn("ImageNumber", excluded)
 
     def test_select_neighbour_ids_sorts_and_excludes_query(self) -> None:
-        """Neighbour selection should respect distances and avoid self-neighbours."""
+        """Neighbour selection should respect distances and avoid self-neighbours.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         nn = pd.DataFrame(
             {
                 "query_id": ["Q1", "Q1", "Q1", "Q1"],
@@ -86,7 +102,11 @@ class TestNeighbourhoodExplain(unittest.TestCase):
         self.assertEqual(neighbours, ["N1", "N2"])
 
     def test_query_background_statistics(self) -> None:
-        """Query-background tests should return per-feature statistics and q-values."""
+        """Query-background tests should return per-feature statistics and q-values.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         stats = calculate_query_background_statistics(
             metadata=self.metadata,
             features=self.features,
@@ -102,7 +122,11 @@ class TestNeighbourhoodExplain(unittest.TestCase):
         self.assertIn("Intensity", top["feature"])
 
     def test_two_sample_stats_rejects_bad_masks(self) -> None:
-        """Mismatched masks should fail clearly."""
+        """Mismatched masks should fail clearly.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with self.assertRaises(ValueError):
             calculate_two_sample_feature_statistics(
                 features=self.features,
@@ -112,7 +136,11 @@ class TestNeighbourhoodExplain(unittest.TestCase):
             )
 
     def test_make_binary_neighbourhood_dataset(self) -> None:
-        """Binary query-vs-neighbour setup should produce target labels."""
+        """Binary query-vs-neighbour setup should produce target labels.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         x, y, subset_metadata, audit = make_binary_neighbourhood_dataset(
             metadata=self.metadata,
             features=self.features,
@@ -126,7 +154,11 @@ class TestNeighbourhoodExplain(unittest.TestCase):
         self.assertFalse(audit.empty)
 
     def test_neighbourhood_shap_outputs_tables(self) -> None:
-        """Neighbourhood SHAP should return auditable tables when SHAP is available."""
+        """Neighbourhood SHAP should return auditable tables when SHAP is available.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         x, y, _, _ = make_binary_neighbourhood_dataset(
             metadata=self.metadata,
             features=self.features,
@@ -149,7 +181,11 @@ class TestNeighbourhoodExplain(unittest.TestCase):
             self.assertEqual(result["top_features"].shape[0], 3)
 
     def test_plot_outputs_for_stats_and_shap(self) -> None:
-        """Plot helpers should write files for feature stats and SHAP outputs."""
+        """Plot helpers should write files for feature stats and SHAP outputs.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         stats = calculate_query_background_statistics(
             metadata=self.metadata,
             features=self.features,
@@ -178,7 +214,11 @@ class TestNeighbourhoodExplain(unittest.TestCase):
             self.assertEqual(shap_paths, [])
 
     def test_parse_query_ids_from_inline_and_file(self) -> None:
-        """Query parsing should accept inline IDs and files."""
+        """Query parsing should accept inline IDs and files.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmp_name:
             path = Path(tmp_name) / "queries.txt"
             path.write_text("Q1\nN1\n", encoding="utf-8")
@@ -186,7 +226,11 @@ class TestNeighbourhoodExplain(unittest.TestCase):
         self.assertEqual(parsed, ["Q1", "N1", "N2", "N3"])
 
     def test_group_importance_by_family(self) -> None:
-        """Feature-family grouping should summarise SHAP/importance scores."""
+        """Feature-family grouping should summarise SHAP/importance scores.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         importance = pd.DataFrame(
             {
                 "feature": ["Cells__Intensity_Mean", "Nuclei__Texture_Contrast", "OtherFeature"],

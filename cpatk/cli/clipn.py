@@ -33,7 +33,7 @@ def parse_native_ignore_values(
             split.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Distinct labels excluded from supervision, or an empty list to use all.
     """
     if train_on_all:
         return []
@@ -492,7 +492,7 @@ def parse_int_list(*, value: str) -> list[int]:
         value: Input value to validate, normalise, or transform.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Requested integers in input order.
     """
     output = []
     for item in str(value or "").split(","):

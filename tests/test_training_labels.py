@@ -28,7 +28,11 @@ class TestNativeIgnorePositiveValues(unittest.TestCase):
     """Tests for excluding empty/control-like labels from native supervision."""
 
     def _make_data(self) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
-        """Create a small dataset with compounds and a dominant empty class."""
+        """Create a small dataset with compounds and a dominant empty class.
+
+        Returns:
+            Source matrices and aligned positive-label metadata.
+        """
         rng = np.random.default_rng(seed=11)
         records = []
         features = []
@@ -55,12 +59,20 @@ class TestNativeIgnorePositiveValues(unittest.TestCase):
         return cleaned, pd.DataFrame.from_records(records)
 
     def test_normalise_positive_value_is_case_and_separator_robust(self) -> None:
-        """Control-label matching should be robust to common spelling variants."""
+        """Control-label matching should be robust to common spelling variants.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         self.assertEqual(normalise_positive_value(value=" EMPTY_WELL "), "empty well")
         self.assertEqual(normalise_positive_value(value="Blank-Well"), "blank well")
 
     def test_positive_label_report_marks_empty_as_excluded(self) -> None:
-        """The audit table should show that empty labels are not trainable positives."""
+        """The audit table should show that empty labels are not trainable positives.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         cleaned, metadata = self._make_data()
         _x, _labels, _meta, report = combine_cleaned_matrices(
             cleaned=cleaned,
@@ -78,7 +90,11 @@ class TestNativeIgnorePositiveValues(unittest.TestCase):
 
     @unittest.skipUnless(TORCH_AVAILABLE, "PyTorch is required for native fit tests.")
     def test_native_training_summary_counts_ignored_profiles(self) -> None:
-        """Fitting should exclude ignored labels from supervised training."""
+        """Fitting should exclude ignored labels from supervised training.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         cleaned, metadata = self._make_data()
         result = fit_native_contrastive_backend(
             cleaned=cleaned,
@@ -107,7 +123,11 @@ class TestNativeIgnorePositiveValues(unittest.TestCase):
         )
 
     def test_compound_holdout_does_not_select_ignored_groups(self) -> None:
-        """Whole-compound holdout should not choose empty wells as held-out groups."""
+        """Whole-compound holdout should not choose empty wells as held-out groups.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         cleaned, metadata = self._make_data()
         outputs = run_native_compound_holdout_validation(
             cleaned=cleaned,
@@ -133,7 +153,11 @@ class TestNativeIgnorePositiveValues(unittest.TestCase):
         self.assertFalse(bool(empty_row["eligible_for_holdout"]))
 
     def test_cli_parses_ignore_values_and_disable_flag(self) -> None:
-        """CLI should expose native ignore-positive-value controls."""
+        """CLI should expose native ignore-positive-value controls.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         parser = build_parser()
         args = parser.parse_args(
             [

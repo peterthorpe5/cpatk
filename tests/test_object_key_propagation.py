@@ -15,7 +15,11 @@ class TestObjectImageKeyPropagation(unittest.TestCase):
     """Test propagation of image-level assay keys onto object tables."""
 
     def test_requested_plate_image_key_is_propagated_to_object_table(self) -> None:
-        """Object tables without plate columns should use the Image table mapping when safe."""
+        """Object tables without plate columns should use the Image table mapping when safe.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             image = pd.DataFrame(
@@ -57,7 +61,11 @@ class TestObjectImageKeyPropagation(unittest.TestCase):
             self.assertEqual(int(summary["n_object_tables_with_image_key_propagation"]), 1)
 
     def test_ambiguous_image_number_mapping_fails_for_explicit_composite_key(self) -> None:
-        """A repeated ImageNumber with multiple plates must not be guessed for object rows."""
+        """A repeated ImageNumber with multiple plates must not be guessed for object rows.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             image = pd.DataFrame(

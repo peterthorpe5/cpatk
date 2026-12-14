@@ -109,7 +109,7 @@ def parse_csv_strings(*, value: str) -> list[str]:
         value: Input value to validate, normalise, or transform.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Non-empty scenario labels in input order.
     """
     return [item.strip() for item in str(value or "").split(",") if item.strip()]
 
@@ -121,7 +121,7 @@ def parse_csv_ints(*, value: str) -> list[int]:
         value: Input value to validate, normalise, or transform.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Seed values converted to integers in input order.
     """
     return [int(item) for item in parse_csv_strings(value=value)]
 

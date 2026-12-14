@@ -15,7 +15,15 @@ from cpatk.plate_retrieval import blocked_retrieval
 
 @pytest.mark.parametrize("design", list(assay_examples.DESIGNS))
 def test_simulated_assay_contract(tmp_path, design):
-    """Check each experimental design through its normal raw-to-report entry point."""
+    """Check each experimental design through its normal raw-to-report entry point.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+        design: Assay design to generate, including any intended confounding.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     data = tmp_path / "raw"
     config = assay_examples.generate_dataset(output_dir=data, design=design, seed=13)
     report = project.analyse_project(config_path=config, output_dir=tmp_path / "results")
@@ -42,7 +50,15 @@ def test_simulated_assay_contract(tmp_path, design):
 
 
 def test_generator_reproducibility_and_cli(tmp_path, monkeypatch):
-    """Independent runs under one seed reproduce every raw value and leave existing data intact."""
+    """Independent runs under one seed reproduce every raw value and leave existing data intact.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+        monkeypatch: Fixture that restores patched arguments, modules and environment variables.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     for run in ("a", "b"):
         monkeypatch.setattr(
             sys,
@@ -78,7 +94,11 @@ def test_generator_reproducibility_and_cli(tmp_path, monkeypatch):
 
 
 def test_query_denominators_ties_and_unavailable_data():
-    """Tied neighbours get fractional credit, absent labels remain explicitly unscored."""
+    """Tied neighbours get fractional credit, absent labels remain explicitly unscored.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     wells = pd.DataFrame(
         {
             "Metadata_Plate": ["p", "q", "q", "q", "p", "p", "p"],
@@ -121,7 +141,15 @@ def test_query_denominators_ties_and_unavailable_data():
 
 
 def test_project_configuration_and_failed_run(tmp_path, monkeypatch):
-    """Validate source paths, mandatory keys and incomplete well annotation before publishing."""
+    """Validate source paths, mandatory keys and incomplete well annotation before publishing.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+        monkeypatch: Fixture that restores patched arguments, modules and environment variables.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     config = assay_examples.generate_dataset(
         output_dir=tmp_path / "data", design="dose_series", seed=7
     )
@@ -145,7 +173,15 @@ def test_project_configuration_and_failed_run(tmp_path, monkeypatch):
 
 
 def test_suite_cli_and_corrupted_truth(tmp_path, monkeypatch):
-    """Check summary denominators and verify that altered expected data fails the benchmark."""
+    """Check summary denominators and verify that altered expected data fails the benchmark.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+        monkeypatch: Fixture that restores patched arguments, modules and environment variables.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     root = tmp_path / "benchmark"
     monkeypatch.setattr(
         sys,
@@ -167,7 +203,15 @@ def test_suite_cli_and_corrupted_truth(tmp_path, monkeypatch):
 
 
 def test_public_example_cli(tmp_path, monkeypatch):
-    """Score a local three-plate fixture through the same reader used for the published study."""
+    """Score a local three-plate fixture through the same reader used for the published study.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+        monkeypatch: Fixture that restores patched arguments, modules and environment variables.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     plates = ["P0", "P1", "P2"]
     monkeypatch.setattr(cell_health, "PLATES", plates)
     for p in plates:
@@ -193,7 +237,15 @@ def test_public_example_cli(tmp_path, monkeypatch):
 
 
 def test_workflow_file_operations(tmp_path, monkeypatch):
-    """Check bounded previews, label ambiguity, source manifests and review collection."""
+    """Check bounded previews, label ambiguity, source manifests and review collection.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+        monkeypatch: Fixture that restores patched arguments, modules and environment variables.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     table = pd.DataFrame(
         {"Metadata_Profile_Source": ["a", "b"], "cpd_id": ["one", "two"], "phen": ["x", "y"]}
     )

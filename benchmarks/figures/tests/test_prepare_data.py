@@ -10,7 +10,14 @@ import pytest
 
 
 def test_raw_evidence(tmp_path):
-    """Count excluded controls and reject disagreement with the numerical truth audit."""
+    """Count excluded controls and reject disagreement with the numerical truth audit.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     pd.DataFrame([dict(design="a", seed=42, scored=1)]).to_csv(
         tmp_path / "assay_runs.tsv", sep="\t", index=False
     )
@@ -30,7 +37,14 @@ def test_raw_evidence(tmp_path):
 
 
 def test_latent_membership_and_counts(tmp_path):
-    """Require each match to come from a training reference with the true compound label."""
+    """Require each match to come from a training reference with the true compound label.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     folder = tmp_path / "s42"
     folder.mkdir()
     pd.DataFrame(
@@ -88,7 +102,14 @@ def test_latent_membership_and_counts(tmp_path):
 
 
 def test_cli_uses_selected_run(tmp_path):
-    """The figure sources and reported origins follow the selected benchmark run."""
+    """The figure sources and reported origins follow the selected benchmark run.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     output = tmp_path / "generated"
     for stage in ("public", "latent", "raw"):
         (tmp_path / stage).mkdir()
@@ -119,7 +140,14 @@ def test_cli_uses_selected_run(tmp_path):
 
 
 def test_recheck_measured_objects_and_wells(tmp_path):
-    """Detect corruption after rebuilding one complete raw experiment from object files."""
+    """Detect corruption after rebuilding one complete raw experiment from object files.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     from cpatk.assay_examples import generate_dataset
     from cpatk.project import analyse_project
 

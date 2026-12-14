@@ -13,7 +13,11 @@ class CpatkV022CorrelationFilteringTests(unittest.TestCase):
     """Tests for Spearman/variance-prioritised correlation filtering."""
 
     def test_spearman_correlation_filters_monotonic_nonlinear_features(self) -> None:
-        """Spearman should catch monotonic redundancy missed by strict Pearson."""
+        """Spearman should catch monotonic redundancy missed by strict Pearson.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame(
             {
                 "linear": [1, 2, 3, 4, 5],
@@ -32,7 +36,11 @@ class CpatkV022CorrelationFilteringTests(unittest.TestCase):
         self.assertEqual(report.loc[0, "correlation_filter_strategy"], "variance")
 
     def test_variance_strategy_keeps_highest_variance_representative(self) -> None:
-        """The default strategy should keep the most variable correlated feature."""
+        """The default strategy should keep the most variable correlated feature.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame(
             {
                 "low_variance": [1, 2, 3, 4, 5],
@@ -52,7 +60,11 @@ class CpatkV022CorrelationFilteringTests(unittest.TestCase):
         self.assertGreater(report.loc[0, "retained_variance"], report.loc[0, "removed_variance"])
 
     def test_preprocess_records_correlation_method_and_strategy(self) -> None:
-        """Preprocessing outputs should audit the correlation method and strategy."""
+        """Preprocessing outputs should audit the correlation method and strategy.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         table = pd.DataFrame(
             {
                 "Metadata_Plate": ["P1"] * 5,

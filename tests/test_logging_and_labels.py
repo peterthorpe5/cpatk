@@ -19,7 +19,11 @@ class TestClipnPolicyReview(unittest.TestCase):
     """Tests for clarified CLIPn missing/zero behaviour."""
 
     def test_default_clipn_zero_policy_keeps_real_zeros(self) -> None:
-        """The reviewed default keeps real zeros and records an audit."""
+        """The reviewed default keeps real zeros and records an audit.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         table = pd.DataFrame({"f1": [0.0, 1.0], "f2": [2.0, 0.0]})
         cleaned, features, report = apply_clipn_zero_policy(
             table=table,
@@ -37,7 +41,11 @@ class TestLoggingHandlerCleanup(unittest.TestCase):
     """Tests for repeated logger setup without leaking file handlers."""
 
     def test_configure_logging_closes_previous_file_handlers(self) -> None:
-        """Reconfiguring the CPATK logger should close old file handlers."""
+        """Reconfiguring the CPATK logger should close old file handlers.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as temp_dir:
             first_log = Path(temp_dir) / "first.log"
             second_log = Path(temp_dir) / "second.log"
@@ -56,7 +64,11 @@ class TestQueryBackgroundSummary(unittest.TestCase):
     """Tests for clearer query-vs-control reporting metadata."""
 
     def test_query_background_summary_records_requested_contrast(self) -> None:
-        """The explanation summary should state that query-vs-background was requested."""
+        """The explanation summary should state that query-vs-background was requested.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir)
             profiles = pd.DataFrame(

@@ -17,7 +17,16 @@ import pytest
     ids=lambda entry: entry.name,
 )
 def test_installed_commands_offer_help(entry, monkeypatch, capsys):
-    """Every installed tool accepts --help without inputs or side effects."""
+    """Every installed tool accepts --help without inputs or side effects.
+
+    Args:
+        entry: Command entry point under test.
+        monkeypatch: Fixture that restores patched arguments, modules and environment variables.
+        capsys: Captured standard output and error streams.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     monkeypatch.setattr(sys, "argv", [entry.name, "--help"])
     with pytest.raises(SystemExit) as stop:
         entry.load()()
@@ -91,7 +100,18 @@ def test_installed_commands_offer_help(entry, monkeypatch, capsys):
     ],
 )
 def test_analysis_commands_write_results(tool, flags, output, tmp_path, monkeypatch):
-    """Run each parser and workflow on measured columns and inspect its expected result."""
+    """Run each parser and workflow on measured columns and inspect its expected result.
+
+    Args:
+        tool: Command under test.
+        flags: Command options for this case.
+        output: Destination for the example results.
+        tmp_path: Isolated working directory supplied by pytest.
+        monkeypatch: Fixture that restores patched arguments, modules and environment variables.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     rng = np.random.default_rng(14)
     table = pd.DataFrame(
         rng.normal(size=(36, 4)),
@@ -118,7 +138,15 @@ def test_analysis_commands_write_results(tool, flags, output, tmp_path, monkeypa
 
 
 def test_file_stage_commands(tmp_path, monkeypatch):
-    """Build, inspect and combine exported profiles with locally restarted image numbers."""
+    """Build, inspect and combine exported profiles with locally restarted image numbers.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+        monkeypatch: Fixture that restores patched arguments, modules and environment variables.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     from cpatk.assay_examples import generate_dataset
     from cpatk.cli import (
         build_profiles,
@@ -209,7 +237,15 @@ def test_file_stage_commands(tmp_path, monkeypatch):
 
 
 def test_neighbour_command(tmp_path, monkeypatch):
-    """Exercise numeric ordering of wide-format neighbour columns in the CLI."""
+    """Exercise numeric ordering of wide-format neighbour columns in the CLI.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+        monkeypatch: Fixture that restores patched arguments, modules and environment variables.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     from cpatk.cli import neighbours
     from cpatk.neighbour_analysis import wide_neighbour_columns
 
@@ -241,7 +277,11 @@ def test_neighbour_command(tmp_path, monkeypatch):
 
 
 def test_fit_on_training_rows_only():
-    """Held-out-only values cannot influence training imputation, scaling or PCA."""
+    """Held-out-only values cannot influence training imputation, scaling or PCA.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     from cpatk.synthetic_latent import build_pca_embedding, fit_benchmark_features
 
     df = pd.DataFrame(

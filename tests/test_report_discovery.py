@@ -7,7 +7,14 @@ from cpatk.io import read_table
 
 
 def test_discover_summary_tables(tmp_path: Path) -> None:
-    """Find only recognised, bounded summary tables and keep nested stage labels distinct."""
+    """Find only recognised, bounded summary tables and keep nested stage labels distinct.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     for name in ("a/run_status.tsv", "b/run_status.tsv", "ignore.tsv", "public_retrieval.tsv"):
         path = tmp_path / name
         path.parent.mkdir(exist_ok=True)
@@ -21,7 +28,14 @@ def test_discover_summary_tables(tmp_path: Path) -> None:
 
 
 def test_padded_identifiers_survive_loading(tmp_path: Path) -> None:
-    """Keep prefixes of numeric plate, well and treatment identifiers in a raw input."""
+    """Keep prefixes of numeric plate, well and treatment identifiers in a raw input.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     path = tmp_path / "plate_map.tsv"
     path.write_text("Metadata_Plate\tMetadata_Well\tcpd_id\tdose\n0003\t01\t00047\t1.5\n")
     frame = read_table(path=path)

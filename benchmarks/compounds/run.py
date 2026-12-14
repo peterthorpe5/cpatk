@@ -46,6 +46,9 @@ def run(
         device: Explicit cpu or cuda.
         offline: Require all pinned input files to exist locally.
         epochs: Number of training epochs per fit.
+
+    Returns:
+        None.
     """
     from benchmarks.compounds.report import write_report
 
@@ -148,6 +151,9 @@ def main(*, argv: list[str] | None = None) -> None:
 
     Args:
         argv: Named CLI options, or None for process arguments.
+
+    Returns:
+        None.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--study", choices=["bbbc021", "lincs"], required=True)

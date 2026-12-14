@@ -22,7 +22,16 @@ import verify_public_results
 
 
 def test_explicit_download_and_cached_inputs(tmp_path, monkeypatch, capsys):
-    """Check verified staging, upstream identity, cache reuse and corruption detection."""
+    """Check verified staging, upstream identity, cache reuse and corruption detection.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+        monkeypatch: Fixture that restores patched arguments, modules and environment variables.
+        capsys: Captured standard output and error streams.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     manifest = profile_inputs.input_manifest()
     assert len(manifest) == 9 and manifest.plate.is_unique
     data = pd.DataFrame(
@@ -76,7 +85,11 @@ def test_explicit_download_and_cached_inputs(tmp_path, monkeypatch, capsys):
 
 
 def test_scale_uses_only_reference_and_imputes():
-    """Check that filtering, imputation and scaling depend only on reference measurements."""
+    """Check that filtering, imputation and scaling depend only on reference measurements.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     ref = pd.DataFrame({"A": [1, 2, 3, 4], "zero": [1] * 4, "rare": [1, np.nan, np.inf, np.nan]})
     stats = public_models.fit_scale(reference=ref)
     assert stats.index[stats.retained].tolist() == ["A"]
@@ -95,7 +108,11 @@ def test_scale_uses_only_reference_and_imputes():
 
 
 def test_ties_address_control_and_unseen():
-    """Exercise tied neighbours, position exclusion, controls and unrepresented labels."""
+    """Exercise tied neighbours, position exclusion, controls and unrepresented labels.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     ref = pd.DataFrame(
         {
             "well": ["A01", "B02", "C03"],
@@ -120,7 +137,14 @@ def test_ties_address_control_and_unseen():
 
 
 def test_actual_outer_fit_uses_other_plates_only(tmp_path):
-    """Train a small native model and verify that all fitted rows come from other plates."""
+    """Train a small native model and verify that all fitted rows come from other plates.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     rng = np.random.default_rng(13)
     rows = []
     for p in ["one", "two", "three"]:
@@ -173,7 +197,14 @@ def test_actual_outer_fit_uses_other_plates_only(tmp_path):
 
 
 def test_report_plot_helpers_and_failures(tmp_path):
-    """Exercise public report graphics, embedded downloads and incomplete-stage failures."""
+    """Exercise public report graphics, embedded downloads and incomplete-stage failures.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     frame = pd.DataFrame(
         {
             "plate": ["a", "a", "b", "b", "c", "c"],
@@ -223,7 +254,15 @@ def test_report_plot_helpers_and_failures(tmp_path):
 
 
 def test_command_entrypoints(tmp_path, monkeypatch):
-    """Dispatch named options through every public stage entry point."""
+    """Dispatch named options through every public stage entry point.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+        monkeypatch: Fixture that restores patched arguments, modules and environment variables.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     for mod, callback, args in [
         (report_public, "build_report", ["--run-dir", "x", "--output", "y"]),
         (check_collection, "check_collection", ["--run-dir", "x", "--job-id", "123"]),
@@ -241,7 +280,14 @@ def test_command_entrypoints(tmp_path, monkeypatch):
 
 
 def test_descriptive_pipeline_writes_actual_stages(tmp_path):
-    """Run real descriptive CPATK methods on a small artificial well cohort."""
+    """Run real descriptive CPATK methods on a small artificial well cohort.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     rng = np.random.default_rng(91)
     metadata = pd.DataFrame(
         [
@@ -270,7 +316,14 @@ def test_descriptive_pipeline_writes_actual_stages(tmp_path):
     reason="Set CPATK_TEST_PROFILES to the nine original plates",
 )
 def test_full_measured_pipeline(tmp_path):
-    """Fit and verify every measured outer plate, run QC and build an offline report."""
+    """Fit and verify every measured outer plate, run QC and build an offline report.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     profiles = Path(os.environ["CPATK_TEST_PROFILES"])
     model_stage.run_models(
         profiles=profiles,
@@ -300,7 +353,15 @@ def test_full_measured_pipeline(tmp_path):
 
 
 def test_collection_requires_matching_job_and_membership(tmp_path, monkeypatch):
-    """Accept a matching simulated scheduler receipt and reject a leaked test plate."""
+    """Accept a matching simulated scheduler receipt and reject a leaked test plate.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+        monkeypatch: Fixture that restores patched arguments, modules and environment variables.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     model = tmp_path / "models"
     model.mkdir()
     (tmp_path / "profiles").mkdir()
@@ -327,7 +388,14 @@ def test_collection_requires_matching_job_and_membership(tmp_path, monkeypatch):
 
 
 def test_independent_verification_rejects_incomplete_queries(tmp_path):
-    """Reject incomplete per-query evidence before trusting saved summary tables."""
+    """Reject incomplete per-query evidence before trusting saved summary tables.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     pd.DataFrame({"plate": ["P"], "well": ["A01"], "method": ["M"], "candidate_set": ["C"]}).to_csv(
         tmp_path / "heldout_queries.tsv.gz", sep="\t", index=False
     )

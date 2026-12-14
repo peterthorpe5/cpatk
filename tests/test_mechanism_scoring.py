@@ -26,7 +26,11 @@ class TestAdvancedMoaUtilities(unittest.TestCase):
     """Unit tests for advanced MOA helper functions."""
 
     def setUp(self) -> None:
-        """Create a small synthetic embedding table."""
+        """Create a small synthetic embedding table.
+
+        Returns:
+            None.
+        """
         rows = []
         rng = np.random.default_rng(7)
         for moa_name, centre in [
@@ -55,7 +59,11 @@ class TestAdvancedMoaUtilities(unittest.TestCase):
         self.features = ["f0", "f1", "f2", "f3"]
 
     def test_prepare_embedding_matrix_aggregates_replicates(self) -> None:
-        """Replicate rows should aggregate to one row per compound."""
+        """Replicate rows should aggregate to one row per compound.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         emb, matrix, features, summary = prepare_embedding_matrix(
             table=self.table,
             id_column="cpd_id",
@@ -69,7 +77,11 @@ class TestAdvancedMoaUtilities(unittest.TestCase):
         self.assertTrue((summary["n_replicate_rows"] == 2).all())
 
     def test_bootstrap_kmeans_stability_returns_k_selection(self) -> None:
-        """Bootstrap stability should evaluate valid k values."""
+        """Bootstrap stability should evaluate valid k values.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         emb, matrix, _, _ = prepare_embedding_matrix(
             table=self.table,
             id_column="cpd_id",
@@ -89,7 +101,11 @@ class TestAdvancedMoaUtilities(unittest.TestCase):
         self.assertGreaterEqual(stability.shape[0], 3)
 
     def test_make_pseudo_anchors_outputs_anchor_tables(self) -> None:
-        """Pseudo-anchor generation should return assignments and summaries."""
+        """Pseudo-anchor generation should return assignments and summaries.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         anchors, summary, clusters, k_selection = make_pseudo_anchors(
             table=self.table,
             id_column="cpd_id",
@@ -107,7 +123,11 @@ class TestAdvancedMoaUtilities(unittest.TestCase):
         self.assertFalse(k_selection.empty)
 
     def test_centroid_scoring_with_subcentroids(self) -> None:
-        """Centroid scoring should produce top predictions and a score matrix."""
+        """Centroid scoring should produce top predictions and a score matrix.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         emb, _, features, _ = prepare_embedding_matrix(
             table=self.table,
             id_column="cpd_id",
@@ -149,7 +169,11 @@ class TestAdvancedMoaUtilities(unittest.TestCase):
         self.assertGreater(matrix.shape[1], 2)
 
     def test_csls_and_anchor_permutation(self) -> None:
-        """CSLS scoring and anchor permutation should be finite on small data."""
+        """CSLS scoring and anchor permutation should be finite on small data.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         emb, _, features, _ = prepare_embedding_matrix(
             table=self.table,
             id_column="cpd_id",
@@ -193,7 +217,11 @@ class TestAdvancedMoaUtilities(unittest.TestCase):
         )
 
     def test_pairwise_distance_outputs(self) -> None:
-        """Pairwise distance helper should return matrices and neighbours."""
+        """Pairwise distance helper should return matrices and neighbours.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         emb, _, features, _ = prepare_embedding_matrix(
             table=self.table,
             id_column="cpd_id",
@@ -216,7 +244,11 @@ class TestMoaCli(unittest.TestCase):
     """Smoke tests for the upgraded command-line MOA workflow."""
 
     def test_cli_generates_advanced_outputs(self) -> None:
-        """The CLI should run pseudo-anchor and advanced MOA scoring."""
+        """The CLI should run pseudo-anchor and advanced MOA scoring.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             data_path = tmp_path / "profiles.tsv"

@@ -692,7 +692,7 @@ def plot_knn_topology(
         logger: Optional logger used to record progress, warnings, and diagnostic information.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
     """
     coord_lookup = coordinates.set_index("node_id")[["x", "y"]]
     plt.figure(figsize=(8, 6))

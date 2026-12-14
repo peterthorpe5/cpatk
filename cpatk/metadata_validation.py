@@ -417,7 +417,7 @@ def _conflicting_columns(*, block: pd.DataFrame, keys: Sequence[str]) -> list[st
         keys: Key columns or dictionary keys used to align records.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Names of non-key columns with conflicting values in the group.
     """
     conflicts = []
     for column in block.columns:

@@ -35,6 +35,9 @@ def run_models(*, profiles: Path, output: Path, settings: dict) -> None:
         profiles: Pinned upstream profiles directory.
         output: Fresh path for the model stage.
         settings: Seed, epochs, patience, threads, dimensions and required device.
+
+    Returns:
+        None.
     """
     if version("cpatk") != "0.3.0":
         raise ValueError("This analysis targets the installed CPATK 0.3.0 methods.")
@@ -117,6 +120,9 @@ def main(*, argv: list[str] | None = None) -> None:
 
     Args:
         argv: Optional argument list for programmatic calls.
+
+    Returns:
+        None.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profiles", type=Path, required=True)

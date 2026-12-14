@@ -413,7 +413,7 @@ def plot_all_zero_row_summary(
         logger: Optional logger used to record progress, warnings, and diagnostic information.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
     """
     if all_zero_row_report.empty or "all_zero_feature_row" not in all_zero_row_report.columns:
         return []
@@ -452,7 +452,7 @@ def plot_missingness_histogram(
         logger: Optional logger used to record progress, warnings, and diagnostic information.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
 
     Raises:
         ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
@@ -484,7 +484,7 @@ def plot_feature_variance_histogram(
         logger: Optional logger used to record progress, warnings, and diagnostic information.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
 
     Raises:
         ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
@@ -521,7 +521,7 @@ def plot_feature_qc_status(
         logger: Optional logger used to record progress, warnings, and diagnostic information.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
 
     Raises:
         ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
@@ -558,7 +558,7 @@ def plot_preprocessing_retention(
         logger: Optional logger used to record progress, warnings, and diagnostic information.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
 
     Raises:
         ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
@@ -599,7 +599,7 @@ def plot_feature_family_summary(
         logger: Optional logger used to record progress, warnings, and diagnostic information.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
 
     Raises:
         ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
@@ -636,7 +636,7 @@ def plot_correlation_filter_summary(
         logger: Optional logger used to record progress, warnings, and diagnostic information.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
     """
     if correlation_report.empty or "correlation" not in correlation_report.columns:
         return []
@@ -664,7 +664,7 @@ def plot_column_role_summary(
         logger: Optional logger used to record progress, warnings, and diagnostic information.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
     """
     if column_role_report.empty or "role" not in column_role_report.columns:
         return []
@@ -694,7 +694,7 @@ def plot_imputation_missingness_top_features(
         logger: Optional logger used to record progress, warnings, and diagnostic information.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
     """
     required = {"feature", "missing_fraction_before"}
     if imputation_report.empty or not required.issubset(imputation_report.columns):
@@ -733,7 +733,7 @@ def plot_model_summary(
         logger: Optional logger used to record progress, warnings, and diagnostic information.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
     """
     if summary.empty or model_column not in summary.columns or metric_column not in summary.columns:
         return []
@@ -767,7 +767,7 @@ def plot_prediction_confidence(
         logger: Optional logger used to record progress, warnings, and diagnostic information.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
     """
     if predictions.empty or confidence_column not in predictions.columns:
         return []

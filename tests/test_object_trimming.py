@@ -15,7 +15,11 @@ class TestObjectTrimming(unittest.TestCase):
     """Tests for optional robust object trimming before aggregation."""
 
     def test_trim_object_table_removes_extreme_object(self) -> None:
-        """Robust-distance trimming should remove the most extreme object row."""
+        """Robust-distance trimming should remove the most extreme object row.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         table = pd.DataFrame(
             {
                 "Metadata_Plate": ["P1"] * 5,
@@ -38,7 +42,11 @@ class TestObjectTrimming(unittest.TestCase):
         self.assertNotIn(5, trimmed["ObjectNumber"].tolist())
 
     def test_build_profiles_reports_object_trimming(self) -> None:
-        """Profile building should expose trimming summary tables when enabled."""
+        """Profile building should expose trimming summary tables when enabled.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             pd.DataFrame(

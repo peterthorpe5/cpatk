@@ -12,7 +12,11 @@ HERE = Path(audit.__file__).parent
 
 
 def test_interval_preserves_guide_pairs():
-    """A fixed difference has a degenerate interval, regardless of replicate imbalance."""
+    """A fixed difference has a degenerate interval, regardless of replicate imbalance.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     tab = pd.DataFrame(
         {"guide": ["G1", "G1", "G2"], audit.ENCODER: [1, 1, 1], audit.SCALED: [0, 0, 0]}
     )
@@ -23,7 +27,11 @@ def test_interval_preserves_guide_pairs():
 
 
 def test_distances_use_eligible_addresses_and_check_neighbour_identity():
-    """The closest reference sits at a repeated address and must be excluded."""
+    """The closest reference sits at a repeated address and must be excluded.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     query = pd.DataFrame([["L", "Q", "A01", "X", "T"]], columns=audit.META)
     reference = pd.DataFrame(
         [["L", "R", "A01", "Y", "U"], ["L", "R", "B01", "X", "T"]], columns=audit.META
@@ -47,7 +55,14 @@ def test_distances_use_eligible_addresses_and_check_neighbour_identity():
 
 
 def test_compare_checked_query_tables(tmp_path):
-    """Reproduce strict totals, bootstrap bounds and CPU/GPU concordance."""
+    """Reproduce strict totals, bootstrap bounds and CPU/GPU concordance.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     gpu, cpu = (
         pd.read_table(HERE / "audit" / f"queries_{name}.tsv.gz") for name in ("dundee", "cpu")
     )
@@ -86,14 +101,28 @@ def test_compare_checked_query_tables(tmp_path):
 
 
 def test_originals_rejects_another_manifest(tmp_path):
-    """A changed list of files is detected before interpreting any result."""
+    """A changed list of files is detected before interpreting any result.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     (tmp_path / "inputs.tsv").write_text("altered\n")
     with pytest.raises(ValueError, match="manifest"):
         audit.originals(models=tmp_path, profiles=tmp_path)
 
 
 def test_end_to_end_nine_original_plates(tmp_path):
-    """Recompute the entire audit from the archived runs and pinned inputs."""
+    """Recompute the entire audit from the archived runs and pinned inputs.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     names = ("CPATK_AUDIT_DUNDEE", "CPATK_AUDIT_CPU", "CPATK_AUDIT_PROFILES")
     if not all(os.environ.get(name) for name in names):
         pytest.skip("Set the three CPATK_AUDIT paths to run the data-backed audit")

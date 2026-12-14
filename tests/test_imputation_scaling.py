@@ -15,7 +15,11 @@ class TestFastNumericImputation(unittest.TestCase):
     """Validate the fast median/mean/zero imputation path."""
 
     def test_fast_median_preserves_shape_index_and_columns(self) -> None:
-        """Median imputation should preserve table layout and remove missing values."""
+        """Median imputation should preserve table layout and remove missing values.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame(
             {
                 "f1": [1.0, np.nan, 5.0],
@@ -38,7 +42,11 @@ class TestFastNumericImputation(unittest.TestCase):
         self.assertEqual(int(result.isna().sum().sum()), 0)
 
     def test_fast_mean_and_zero_imputation(self) -> None:
-        """Mean and zero imputation should use the same safe numeric path."""
+        """Mean and zero imputation should use the same safe numeric path.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame({"f1": [1.0, np.nan, 7.0], "f2": [np.nan, 2.0, 4.0]})
         mean_result = impute_features(features=features, method="mean")
         zero_result = impute_features(features=features, method="zero")
@@ -48,7 +56,11 @@ class TestFastNumericImputation(unittest.TestCase):
         self.assertEqual(float(zero_result.loc[0, "f2"]), 0.0)
 
     def test_knn_single_row_falls_back_to_fast_median(self) -> None:
-        """A one-row KNN request should use the safe median fallback."""
+        """A one-row KNN request should use the safe median fallback.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame({"f1": [np.nan], "f2": [2.0]})
         result = impute_features(features=features, method="knn", n_neighbors=5)
         self.assertEqual(float(result.loc[0, "f1"]), 0.0)

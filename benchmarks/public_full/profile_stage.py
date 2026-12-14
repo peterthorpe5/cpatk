@@ -42,6 +42,9 @@ def describe_profiles(
         output: Fresh stage directory.
         seed: Reproducible seed.
         repeats: Number of cluster and neighbour stability resamples.
+
+    Returns:
+        None.
     """
     output.mkdir(parents=True, exist_ok=False)
     results = preprocess_profiles(
@@ -191,6 +194,9 @@ def main(*, argv: list[str] | None = None) -> None:
 
     Args:
         argv: Optional argument list for programmatic calls.
+
+    Returns:
+        None.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profiles", type=Path, required=True)

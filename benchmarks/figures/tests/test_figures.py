@@ -16,7 +16,14 @@ NS = {"c": m.C}
 
 
 def test_all_table_transformations_and_error_handling(tmp_path):
-    """Recalculate the values used in each figure and reject incomplete evidence."""
+    """Recalculate the values used in each figure and reject incomplete evidence.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     for number, count in [(1, 1), (2, 1), (3, 2), (4, 3)]:
         panels = m.figure_data(data=HERE / "data", figure=number)
         assert len(panels) == count
@@ -39,7 +46,16 @@ def test_all_table_transformations_and_error_handling(tmp_path):
 
 @pytest.mark.parametrize("number,expected", [(1, 1), (2, 1), (3, 2), (4, 3)])
 def test_generated_native_charts_and_workbooks(tmp_path, number, expected):
-    """Verify genuine chart parts, series, data caches and editable workbooks."""
+    """Verify genuine chart parts, series, data caches and editable workbooks.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+        number: Figure number selected for this test.
+        expected: Expected result for this parameterised case.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     deck = m.make_deck(
         data=HERE / "data", templates=HERE / "templates", output=tmp_path, figure=number
     )
@@ -66,7 +82,14 @@ def test_generated_native_charts_and_workbooks(tmp_path, number, expected):
 
 
 def test_cli_and_print(tmp_path):
-    """Check the named CLI and optionally render a printable copy of the real slide."""
+    """Check the named CLI and optionally render a printable copy of the real slide.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     args = ["--figure", "3", "--output-dir", str(tmp_path)]
     office = os.environ.get("FIGURE_TEST_OFFICE")
     if office:

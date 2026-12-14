@@ -30,7 +30,11 @@ class SyntheticLatentBenchmarkTests(unittest.TestCase):
     """Validate synthetic benchmark generation and execution."""
 
     def test_generate_synthetic_profiles_has_expected_shape_and_metadata(self) -> None:
-        """Synthetic generator should create feature and metadata columns."""
+        """Synthetic generator should create feature and metadata columns.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         config = SyntheticCellPaintingConfig(
             n_compounds=6,
             n_moa_classes=3,
@@ -55,7 +59,11 @@ class SyntheticLatentBenchmarkTests(unittest.TestCase):
         self.assertIn("n_profiles", set(scenario["item"].astype(str)))
 
     def test_retrieval_metrics_report_expected_columns(self) -> None:
-        """Embedding retrieval metrics should include compound and batch rates."""
+        """Embedding retrieval metrics should include compound and batch rates.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         config = SyntheticCellPaintingConfig(
             n_compounds=5,
             n_moa_classes=2,
@@ -79,7 +87,11 @@ class SyntheticLatentBenchmarkTests(unittest.TestCase):
 
     @unittest.skipUnless(TORCH_AVAILABLE, "PyTorch is not available")
     def test_small_synthetic_benchmark_runs_native_contrastive(self) -> None:
-        """A small synthetic benchmark should run the native backend and write outputs."""
+        """A small synthetic benchmark should run the native backend and write outputs.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmpdir:
             output_dir = Path(tmpdir) / "benchmark"
             config = LatentBenchmarkConfig(

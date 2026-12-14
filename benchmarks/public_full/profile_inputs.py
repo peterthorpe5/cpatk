@@ -52,6 +52,9 @@ def verify_inputs(*, profiles: Path, manifest: pd.DataFrame) -> None:
         profiles: Directory containing the individual plate subdirectories.
         manifest: Expected filenames and SHA-256 digests.
 
+    Returns:
+        None.
+
     Raises:
         ValueError: A plate is missing or its compressed bytes differ.
     """
@@ -156,6 +159,9 @@ def main(*, argv: list[str] | None = None) -> None:
 
     Args:
         argv: Optional named command-line options.
+
+    Returns:
+        None.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-root", type=Path, required=True)

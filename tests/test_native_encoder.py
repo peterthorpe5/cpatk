@@ -31,7 +31,11 @@ class TestNativeContrastiveBackend(unittest.TestCase):
     """Test the CPATK-native contrastive embedding backend."""
 
     def _make_cleaned_data(self) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
-        """Create two small repeated-compound profile matrices."""
+        """Create two small repeated-compound profile matrices.
+
+        Returns:
+            Feature matrices by source and the corresponding metadata table.
+        """
         rng = np.random.default_rng(seed=123)
         rows = []
         cleaned = {}
@@ -66,7 +70,11 @@ class TestNativeContrastiveBackend(unittest.TestCase):
         return cleaned, metadata
 
     def test_default_backend_is_cpatk_contrastive(self) -> None:
-        """Default latent backend should be CPATK-native, not published CLIPn."""
+        """Default latent backend should be CPATK-native, not published CLIPn.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         config = ClipnAdapterConfig()
         self.assertEqual(config.backend_module, "cpatk_contrastive")
         parser = build_parser()
@@ -81,7 +89,11 @@ class TestNativeContrastiveBackend(unittest.TestCase):
         self.assertEqual(args.backend_module, "cpatk_contrastive")
 
     def test_supervised_contrastive_loss_is_positive(self) -> None:
-        """Loss should be finite and positive for a valid positive-pair batch."""
+        """Loss should be finite and positive for a valid positive-pair batch.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         embeddings = torch.nn.functional.normalize(torch.randn(6, 3), dim=1)
         labels = torch.tensor([0, 0, 1, 1, 2, 2], dtype=torch.long)
         loss = supervised_contrastive_loss(
@@ -93,7 +105,11 @@ class TestNativeContrastiveBackend(unittest.TestCase):
         self.assertGreaterEqual(float(loss.item()), 0.0)
 
     def test_positive_batch_contains_repeated_labels(self) -> None:
-        """The sampler should construct batches with repeated labels."""
+        """The sampler should construct batches with repeated labels.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         rng = np.random.default_rng(seed=1)
         labels = np.array([0, 0, 0, 1, 1, 2, 3, 3], dtype=np.int64)
         batch = sample_positive_batch(
@@ -108,7 +124,11 @@ class TestNativeContrastiveBackend(unittest.TestCase):
         self.assertTrue((counts >= 2).any())
 
     def test_native_backend_returns_latent_and_training_tables(self) -> None:
-        """Native backend should return latent, training and audit tables."""
+        """Native backend should return latent, training and audit tables.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         cleaned, metadata = self._make_cleaned_data()
         config = NativeContrastiveConfig(
             latent_dim=4,
@@ -135,7 +155,11 @@ class TestNativeContrastiveBackend(unittest.TestCase):
         self.assertIn("usable_for_contrastive_training", result.positive_label_report.columns)
 
     def test_run_clipn_workflow_can_use_native_backend(self) -> None:
-        """The existing latent CLI workflow should support cpatk_contrastive."""
+        """The existing latent CLI workflow should support cpatk_contrastive.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         rng = np.random.default_rng(seed=99)
         datasets = {}
         for dataset in ["reference", "query"]:

@@ -1,5 +1,7 @@
 # Choosing a CPATK analysis
 
+See the [illustrated decision guide and worked interactive example](manual/experimental-design.md).
+
 Choose the question before choosing the representation. A useful starting question for most screens is whether a treated well resembles an independent replicate more than would be expected from the experimental layout. Use one profile per physical well, a scaled-feature baseline and a held-out plate. Retain dose, time, cell line, donor, acquisition and well address in the metadata. Define a stricter comparison whenever the same address or biological unit recurs. For every reported rate, identify the query unit, eligible references, number of queries scored and chance expectation.
 
 | Scientific question | Use this result first | What makes the interpretation credible? |
@@ -15,7 +17,7 @@ Choose the question before choosing the representation. A useful starting questi
 
 ## What the public fit supports
 
-In three cell lines, 2,952 guide-bearing query wells had cross-plate references. Excluding the query’s address gave 264 correct matches for scaled features (8.94%), 230 for PCA (7.79%) and 299 for the encoder (10.13%), against an expected 0.96%. ES2 accounted for 25 of the 35 additional encoder matches. Allowing repeated addresses reversed the overall ordering of the top two methods, with 502 matches for scaled features and 467 for the encoder. For this study report the scaled baseline and all three matched estimates under the primary address rule. A single score pooled over cell lines would conceal where the improvement occurred.
+In three cell lines, 2,952 guide-bearing query wells had cross-plate references. Excluding the query’s address gave 264 correct matches for scaled features (8.94%), 230 for PCA (7.79%) and 285 for the Dundee A40 encoder (9.65%), against an expected 0.96%. ES2 accounted for 19 of the 21 additional encoder matches. Allowing repeated addresses reversed the overall ordering of the top two methods, with 502 matches for scaled features and 454 for the encoder. The separate CPU fit gave 299 and 467 respectively. Keep execution and address rule together when comparing counts. For this study report the scaled baseline and all three matched estimates under the primary address rule. A single score pooled over cell lines would conceal where the improvement occurred.
 
 ## Matched published comparators
 

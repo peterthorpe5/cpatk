@@ -13,7 +13,15 @@ class TestCombinedProfileImageLevelKeys(unittest.TestCase):
     """Test image-level key handling during profile-table combining."""
 
     def _make_image_level_table(self, *, plate: str, feature_offset: float) -> pd.DataFrame:
-        """Make a small image-level profile table with repeated wells."""
+        """Make a small image-level profile table with repeated wells.
+
+        Args:
+            plate: Plate identifier assigned to the example wells.
+            feature_offset: Numeric adjustment distinguishing measurements from each input.
+
+        Returns:
+            Image measurements with repeated wells on the requested plate.
+        """
         return pd.DataFrame(
             {
                 "Metadata_Plate": [plate, plate],
@@ -24,7 +32,11 @@ class TestCombinedProfileImageLevelKeys(unittest.TestCase):
         )
 
     def test_default_combined_key_uses_image_identity(self) -> None:
-        """Default combining should not treat repeated image rows per well as duplicates."""
+        """Default combining should not treat repeated image rows per well as duplicates.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         first = self._make_image_level_table(plate="P1", feature_offset=0.0)
         second = self._make_image_level_table(plate="P1", feature_offset=10.0)
 
@@ -49,7 +61,11 @@ class TestCombinedProfileImageLevelKeys(unittest.TestCase):
         self.assertIn("combined_key_candidate_report", reports)
 
     def test_explicit_image_level_combined_key_passes(self) -> None:
-        """A source, plate and image key should uniquely identify image-level rows."""
+        """A source, plate and image key should uniquely identify image-level rows.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         first = self._make_image_level_table(plate="P1", feature_offset=0.0)
         second = self._make_image_level_table(plate="P1", feature_offset=10.0)
 
@@ -65,7 +81,11 @@ class TestCombinedProfileImageLevelKeys(unittest.TestCase):
         self.assertEqual(duplicate_report.loc[0, "status"], "ok_unique_keys")
 
     def test_coarse_well_level_key_fails_with_image_number_suggestion(self) -> None:
-        """Well-level keys should fail helpfully for image-level profiles."""
+        """Well-level keys should fail helpfully for image-level profiles.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         first = self._make_image_level_table(plate="P1", feature_offset=0.0)
         second = self._make_image_level_table(plate="P1", feature_offset=10.0)
 
@@ -82,7 +102,11 @@ class TestCombinedProfileImageLevelKeys(unittest.TestCase):
             )
 
     def test_key_candidate_report_marks_image_number_extension_unique(self) -> None:
-        """The key candidate report should expose a usable image-level key."""
+        """The key candidate report should expose a usable image-level key.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         data_frame = pd.DataFrame(
             {
                 "Metadata_Profile_Source": ["export_a", "export_a"],

@@ -17,7 +17,11 @@ class TestCompoundHoldoutMetrics(unittest.TestCase):
     """Tests for whole-compound holdout validation diagnostics."""
 
     def test_holdout_internal_retrieval_is_reported(self) -> None:
-        """Held-out replicate cohesion metrics are calculated from latent rows."""
+        """Held-out replicate cohesion metrics are calculated from latent rows.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         latent = pd.DataFrame(
             {
                 "latent_1": [1.0, 0.95, -1.0, -0.95, 0.0, 0.1],
@@ -47,7 +51,11 @@ class TestCompoundHoldoutMetrics(unittest.TestCase):
         self.assertIn("comparison", neighbours.columns)
 
     def test_missing_holdout_column_reports_status(self) -> None:
-        """A missing holdout column produces a status table rather than crashing."""
+        """A missing holdout column produces a status table rather than crashing.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         latent = pd.DataFrame({"latent_1": [0.0, 1.0], "latent_2": [1.0, 0.0]})
         summary, neighbours = calculate_compound_holdout_embedding_metrics(
             latent_table=latent,
@@ -63,7 +71,11 @@ class TestFeatureAlignmentWarnings(unittest.TestCase):
     """Tests for feature-block/missing-compartment warnings."""
 
     def test_low_shared_feature_fraction_warns(self) -> None:
-        """A small shared intersection relative to the union is warned."""
+        """A small shared intersection relative to the union is warned.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         summary = pd.DataFrame(
             {
                 "dataset": ["d1", "d2"],
@@ -80,7 +92,11 @@ class TestFeatureAlignmentWarnings(unittest.TestCase):
         )
 
     def test_complete_alignment_is_info(self) -> None:
-        """Complete shared-feature alignment does not trigger warnings."""
+        """Complete shared-feature alignment does not trigger warnings.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         summary = pd.DataFrame(
             {
                 "dataset": ["d1", "d2"],
@@ -97,7 +113,11 @@ class TestSyntheticScoringMessages(unittest.TestCase):
     """Tests for clearer synthetic benchmark decision wording."""
 
     def test_no_biology_high_batch_message_is_not_biology_present(self) -> None:
-        """Negative-control wording should not call the scenario biology-present."""
+        """Negative-control wording should not call the scenario biology-present.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         metrics = pd.DataFrame(
             [
                 {

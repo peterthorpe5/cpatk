@@ -213,6 +213,9 @@ def main(*, argv: list[str] | None = None) -> None:
 
     Args:
         argv: Named command-line arguments, or None for the process arguments.
+
+    Returns:
+        None.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-dir", type=Path, required=True)

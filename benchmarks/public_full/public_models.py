@@ -138,7 +138,7 @@ def encode(*, fit, matrix: pd.DataFrame, device: str) -> np.ndarray:
     """
     coordinates = encode_matrix(
         model=fit.model,
-        X=matrix.to_numpy(dtype=np.float32),
+        X=matrix.to_numpy(dtype=np.float32, copy=True),
         device=resolve_torch_device(requested=device),
         chunk_size=1024,
     )
@@ -293,6 +293,9 @@ def validate_baseline(*, queries: pd.DataFrame, benchmark: Path) -> None:
     Args:
         queries: Three-method outer-test results.
         benchmark: Original Dundee guide-retrieval query file.
+
+    Returns:
+        None.
     """
     keys = ["cell_line", "plate", "well", "candidate_set"]
     cols = ["guide", "status", "n_candidates", "top1_credit", "expected"]

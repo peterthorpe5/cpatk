@@ -22,6 +22,8 @@ from public_plots import (
     project_common,
 )
 
+from cpatk.explorer import profile_explorer
+
 LOG = logging.getLogger(__name__)
 
 
@@ -65,6 +67,9 @@ def build_report(*, root: Path, output: Path) -> None:
     Args:
         root: Run directory containing models and profiles.
         output: Destination for the standalone HTML file.
+
+    Returns:
+        None.
     """
     models, profiles = root / "models", root / "profiles"
     for stage in [models, profiles]:
@@ -242,6 +247,7 @@ def build_report(*, root: Path, output: Path) -> None:
         jaccard=format(neighbourhood, ".3f"),
         diagnostics=notes,
         embedding_plot=plot2,
+        explorer=profile_explorer(table=coordinates),
         projection_variance=format(sum(variance), ".1%"),
         optimisation_wells=int(fits.optimisation_wells.min()),
         internal_wells=int(fits.stopping_wells.min()),
@@ -266,6 +272,9 @@ def main(*, argv: list[str] | None = None) -> None:
 
     Args:
         argv: Optional argument list for programmatic calls.
+
+    Returns:
+        None.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-dir", type=Path, required=True)

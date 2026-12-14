@@ -18,7 +18,11 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @pytest.fixture
 def wells():
-    """Build independent compounds, annotated repeat wells, vehicles and numerical features."""
+    """Build independent compounds, annotated repeat wells, vehicles and numerical features.
+
+    Returns:
+        Well table with known compound, dose and mechanism assignments.
+    """
     rng = np.random.default_rng(27)
     records = []
     for plate_no in range(2):
@@ -54,7 +58,14 @@ def wells():
 
 
 def test_well_eligibility_and_vehicle_transform(wells):
-    """Keep multi-compound classes, count physical vehicles and centre before aggregation."""
+    """Keep multi-compound classes, count physical vehicles and centre before aggregation.
+
+    Args:
+        wells: Small chemical screen with replicates and annotated mechanisms.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     features = profiles.morphology(
         columns=[*wells, "Cells_Location_Center_X", "Cells_Neighbors_FirstClosestObjectNumber_1"]
     )
@@ -89,7 +100,14 @@ def test_well_eligibility_and_vehicle_transform(wells):
 
 
 def test_bbbc_join_requires_matching_dose(tmp_path):
-    """Join labelled doses only, remove repeated image metadata and fail on a missing gold dose."""
+    """Join labelled doses only, remove repeated image metadata and fail on a missing gold dose.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     pd.DataFrame(
         {
             "Image_Metadata_Plate": ["P", "P"],
@@ -114,7 +132,14 @@ def test_bbbc_join_requires_matching_dose(tmp_path):
 
 
 def test_lincs_selects_all_fifteen_plates_and_verifies_metadata(tmp_path):
-    """Use all U2OS 24-hour plates, group by chemical connectivity and reject acquisition drift."""
+    """Use all U2OS 24-hour plates, group by chemical connectivity and reject acquisition drift.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     plates = [f"P{i:02d}" for i in range(15)]
     pd.DataFrame({"Assay_Plate_Barcode": plates, "Plate_Map_Name": "map_U2OS_24H"}).to_csv(
         tmp_path / "barcode_platemap.csv", index=False
@@ -147,7 +172,11 @@ def test_lincs_selects_all_fifteen_plates_and_verifies_metadata(tmp_path):
 
 
 def test_query_ties_chance_no_positive_and_leakage():
-    """Split closest ties, enforce disjoint addresses and reject a compound shared across folds."""
+    """Split closest ties, enforce disjoint addresses and reject a compound shared across folds.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     ref = pd.DataFrame(
         {"compound": ["C1", "C2"], "moa": ["a", "b"], "dose": [1, 1], "addresses": ["A01", "B01"]}
     )
@@ -169,7 +198,14 @@ def test_query_ties_chance_no_positive_and_leakage():
 
 
 def test_outer_holdout_excludes_query_from_scaling_and_encoder(wells):
-    """A held-out compound's extremes cannot change its training transforms or model diagnostics."""
+    """A held-out compound's extremes cannot change its training transforms or model diagnostics.
+
+    Args:
+        wells: Small chemical screen with replicates and annotated mechanisms.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     units, x, _, _ = profiles.prepare(wells=wells, features=profiles.morphology(columns=wells))
     result = evaluate.evaluate(units=units, x=x, seeds=(42,), device="cpu", threads=1, epochs=1)
     scores, folds, scales, fits = result
@@ -201,7 +237,11 @@ def test_outer_holdout_excludes_query_from_scaling_and_encoder(wells):
 
 
 def test_compound_weighting_and_common_denominator():
-    """Weight compounds equally and pair out treatments with a missing method score."""
+    """Weight compounds equally and pair out treatments with a missing method score.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     q = []
     for method in evaluate.METHODS:
         for i, (c, d) in enumerate([("a", 1), ("a", 2), ("b", 1), ("b", 2), ("b", 3)]):
@@ -230,7 +270,16 @@ def test_compound_weighting_and_common_denominator():
 
 
 def test_cli_stage_reports_and_collection(wells, tmp_path, monkeypatch):
-    """Run the real native model, render both reports and enforce final evidence checks."""
+    """Run the real native model, render both reports and enforce final evidence checks.
+
+    Args:
+        wells: Small chemical screen with replicates and annotated mechanisms.
+        tmp_path: Isolated working directory supplied by pytest.
+        monkeypatch: Fixture that restores patched arguments, modules and environment variables.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     out = tmp_path / "results"
     x = profiles.morphology(columns=wells)
     monkeypatch.setattr(run, "fetch", lambda **_: None)
@@ -291,7 +340,14 @@ def test_cli_stage_reports_and_collection(wells, tmp_path, monkeypatch):
 
 
 def test_slurm_two_job_submission(tmp_path):
-    """Check the two real script invocations, job receipt, CPU resource flags and offline option."""
+    """Check the two real script invocations, job receipt, CPU resource flags and offline option.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     sbatch = tmp_path / "sbatch"
     sbatch.write_text('#!/bin/sh\necho "$*" >> "$CALLS"\nwc -l < "$CALLS"\n')
     sbatch.chmod(0o755)

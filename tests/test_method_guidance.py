@@ -22,7 +22,11 @@ class TestMethodGuide(unittest.TestCase):
     """Tests for the bundled ML/NN method guide."""
 
     def test_bundled_method_guide_loads_and_mentions_core_methods(self) -> None:
-        """The package should always ship a reusable method guide."""
+        """The package should always ship a reusable method guide.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         guide = load_ml_nn_method_guide()
         self.assertIn("method", guide.columns)
         self.assertIn("best_use_case", guide.columns)
@@ -38,6 +42,17 @@ class TestStrategySelection(unittest.TestCase):
     """Tests for normalisation/preprocessing strategy comparison."""
 
     def _write_strategy(self, root: Path, name: str, replicate: float, batch_eta: float) -> None:
+        """Write a small example strategy directory with known recovery and batch metrics.
+
+        Args:
+            root: Parent folder for the example output.
+            name: Identifier for the current case.
+            replicate: Replicate correlation used to construct the example summary.
+            batch_eta: Fraction of variance associated with batch in the mock report.
+
+        Returns:
+            None.
+        """
         strategy = root / name
         strategy.mkdir(parents=True)
         pd.DataFrame(
@@ -86,7 +101,11 @@ class TestStrategySelection(unittest.TestCase):
         ).to_csv(strategy / "before_after_batch_pc_association.tsv", sep="\t", index=False)
 
     def test_strategy_summary_ranks_candidate_strategy(self) -> None:
-        """A compact strategy summary should be created from run outputs."""
+        """A compact strategy summary should be created from run outputs.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             self._write_strategy(root, "good", replicate=0.5, batch_eta=0.05)
@@ -101,7 +120,11 @@ class TestBatchAssociationReporting(unittest.TestCase):
     """Tests for one-variable-at-a-time PC association reporting."""
 
     def test_single_group_batch_column_is_not_reported_as_tested(self) -> None:
-        """Single-level metadata cannot be meaningfully tested for PC association."""
+        """Single-level metadata cannot be meaningfully tested for PC association.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame({"f1": [0.0, 1.0, 2.0], "f2": [2.0, 1.0, 0.0]})
         metadata = pd.DataFrame({"Metadata_Plate": ["P1", "P1", "P1"]})
         result = _summarise_stage_batch_association(
@@ -118,7 +141,11 @@ class TestLargeReplicateOutputs(unittest.TestCase):
     """Tests for compressed large pairwise replicate outputs."""
 
     def test_pairwise_replicate_correlations_are_written_compressed(self) -> None:
-        """The full pairwise replicate table should not be written as a huge plain TSV."""
+        """The full pairwise replicate table should not be written as a huge plain TSV.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as temp_dir:
             output = Path(temp_dir)
             result = {
@@ -137,7 +164,11 @@ class TestClipnProvenance(unittest.TestCase):
     """Tests for CLIPn backend provenance output."""
 
     def test_clipn_backend_provenance_has_required_fields(self) -> None:
-        """CLIPn reports should record whether output is backend or fallback-derived."""
+        """CLIPn reports should record whether output is backend or fallback-derived.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         provenance = collect_clipn_backend_provenance(
             backend_module="clipn",
             backend_run="success",
@@ -172,7 +203,11 @@ class TestClipnProvenance(unittest.TestCase):
         self.assertAlmostEqual(float(provenance.loc[0, "final_monitor_loss"]), 2.5)
 
     def test_generic_backend_loss_remains_training_loss_fallback(self) -> None:
-        """A backend exposing only loss should retain compatible provenance."""
+        """A backend exposing only loss should retain compatible provenance.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         provenance = collect_clipn_backend_provenance(
             backend_module="external_backend",
             loss_table=pd.DataFrame({"epoch": [1, 2], "loss": [4.0, 3.0]}),
@@ -186,7 +221,11 @@ class TestExplainSkipsBackgroundQuery(unittest.TestCase):
     """Tests for skipping DMSO-vs-DMSO style explanations."""
 
     def test_query_background_shap_skips_query_that_is_background(self) -> None:
-        """A background/control query should be skipped rather than compared with itself."""
+        """A background/control query should be skipped rather than compared with itself.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir)
             profiles = pd.DataFrame(
@@ -234,7 +273,11 @@ class TestReportStrategyAndGuide(unittest.TestCase):
     """Tests for report-level strategy and guide integration."""
 
     def test_report_exports_method_guide_and_strategy_summary(self) -> None:
-        """cpatk-report should be able to pull in strategy comparison and guide files."""
+        """cpatk-report should be able to pull in strategy comparison and guide files.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             strategy = root / "strategies" / "baseline"

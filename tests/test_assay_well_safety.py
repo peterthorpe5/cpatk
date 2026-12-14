@@ -26,7 +26,11 @@ class TestMetadataWellSafety(unittest.TestCase):
     """Tests for assay-vs-source plate/well safety."""
 
     def test_source_columns_are_not_promoted_to_primary_assay_keys(self) -> None:
-        """Source wells must remain source keys, not CellProfiler assay keys."""
+        """Source wells must remain source keys, not CellProfiler assay keys.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         raw = pd.DataFrame(
             {
                 "Source_Plate_Barcode": ["SRC1"],
@@ -41,7 +45,11 @@ class TestMetadataWellSafety(unittest.TestCase):
         self.assertEqual(formatted.loc[0, "Metadata_Source_Well"], "A01")
 
     def test_explicit_assay_and_source_keys_are_kept_separate(self) -> None:
-        """Users can explicitly identify assay and source key columns."""
+        """Users can explicitly identify assay and source key columns.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         raw = pd.DataFrame(
             {
                 "AssayPlate": ["ASSAY1"],
@@ -67,7 +75,11 @@ class TestMetadataWellSafety(unittest.TestCase):
         self.assertIn("explicit_key_column_report", reports)
 
     def test_workflow_requires_assay_keys_by_default(self) -> None:
-        """The step-one workflow should fail if only robot/source keys exist."""
+        """The step-one workflow should fail if only robot/source keys exist.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             path = root / "metadata.tsv"
@@ -85,7 +97,11 @@ class TestMetadataWellSafety(unittest.TestCase):
                 )
 
     def test_annotation_source_merge_requires_explicit_ambiguous_well(self) -> None:
-        """Annotation tables using generic Well need explicit source-well mapping."""
+        """Annotation tables using generic Well need explicit source-well mapping.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         metadata_raw = pd.DataFrame(
             {
                 "Plate": ["ASSAY1"],
@@ -115,7 +131,11 @@ class TestClipnInputSafety(unittest.TestCase):
 
     @staticmethod
     def _table() -> pd.DataFrame:
-        """Create a small CLIPn-like table with compounds and features."""
+        """Create a small CLIPn-like table with compounds and features.
+
+        Returns:
+            Profile table with repeated compound identifiers and feature measurements.
+        """
         return pd.DataFrame(
             {
                 "cpd_id": ["A", "A", "B", "B", "C", "C"],
@@ -129,7 +149,11 @@ class TestClipnInputSafety(unittest.TestCase):
         )
 
     def test_single_dataset_can_be_split_by_compound(self) -> None:
-        """Single tables can be split into two datasets without splitting compounds."""
+        """Single tables can be split into two datasets without splitting compounds.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         datasets, report = split_single_dataset_by_group(
             data_frame=self._table(),
             group_column="cpd_id",
@@ -146,13 +170,21 @@ class TestClipnInputSafety(unittest.TestCase):
                 self.assertEqual(assigned[compound], name)
 
     def test_clipn_alignment_requires_two_datasets(self) -> None:
-        """CLIPn feature alignment should reject a single unsplit dataset."""
+        """CLIPn feature alignment should reject a single unsplit dataset.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         table, _ = standardise_clipn_metadata(data_frame=self._table(), dataset_name="only")
         with self.assertRaisesRegex(ValueError, "at least two"):
             align_dataset_features(datasets={"only": table})
 
     def test_clipn_preprocessing_removes_all_zero_rows_and_features(self) -> None:
-        """Zero-only rows/features are removed before CLIPn fitting."""
+        """Zero-only rows/features are removed before CLIPn fitting.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         ref = pd.DataFrame(
             {
                 "Feature_1": [1.0, 2.0, 0.0],

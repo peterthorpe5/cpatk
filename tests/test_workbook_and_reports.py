@@ -18,7 +18,11 @@ class TestExcelWorkbookHardening(unittest.TestCase):
     """Tests for Excel previewing of oversized summary tables."""
 
     def test_large_excel_sheet_is_previewed_and_audited(self) -> None:
-        """Large tables should not crash workbook writing."""
+        """Large tables should not crash workbook writing.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         table = pd.DataFrame({"a": range(25), "b": range(25)})
         with tempfile.TemporaryDirectory() as tmpdir:
             path = Path(tmpdir) / "summary.xlsx"
@@ -44,7 +48,11 @@ class TestHtmlReport(unittest.TestCase):
     """Tests for plainer, more useful HTML reports."""
 
     def test_report_uses_summary_heading_and_links_tables(self) -> None:
-        """Reports should use the plainer Summary heading."""
+        """Reports should use the plainer Summary heading.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = Path(tmpdir)
             table_path = write_table(
@@ -67,7 +75,11 @@ class TestHtmlReport(unittest.TestCase):
             self.assertIn("Open full table", html)
 
     def test_auto_plot_discovery_finds_svg_outputs(self) -> None:
-        """Plot discovery should find common figure outputs."""
+        """Plot discovery should find common figure outputs.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = Path(tmpdir)
             svg = tmp / "plots" / "embedding.svg"
@@ -81,7 +93,11 @@ class TestClipnFilteringMessage(unittest.TestCase):
     """Tests for clearer CLIPn strict-zero filtering failures."""
 
     def test_empty_after_any_zero_filter_has_clear_message(self) -> None:
-        """Strict any-zero filtering should fail before sklearn scaler errors."""
+        """Strict any-zero filtering should fail before sklearn scaler errors.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         aligned = {
             "a": pd.DataFrame({"f1": [1.0, 0.0], "f2": [0.0, 2.0]}),
             "b": pd.DataFrame({"f1": [3.0, 0.0], "f2": [0.0, 4.0]}),

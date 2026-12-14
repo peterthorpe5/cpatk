@@ -16,7 +16,7 @@ def _parse_csv(value: str | None) -> list[str]:
         value: Input value to validate, normalise, or transform.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Non-empty options parsed from the supplied list.
     """
     if value is None or value.strip() == "":
         return []

@@ -47,7 +47,11 @@ class TestPackageDocumentation(unittest.TestCase):
     """Enforce complete Google-style function documentation across CPATK."""
 
     def test_all_functions_have_google_docstrings(self) -> None:
-        """Every function must document purpose, parameters, and return values."""
+        """Every function must document purpose, parameters, and return values.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         failures: list[str] = []
         for path in sorted(PACKAGE_ROOT.rglob("*.py")):
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -114,7 +118,11 @@ class TestPackageDocumentation(unittest.TestCase):
         self.assertFalse(failures, "\n" + "\n".join(failures[:100]))
 
     def test_public_contrastive_functions_have_specific_docstrings(self) -> None:
-        """Core contrastive APIs must explain their scientific purpose clearly."""
+        """Core contrastive APIs must explain their scientific purpose clearly.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         functions = [
             validate_native_contrastive_config,
             sample_positive_batch_with_audit,
@@ -133,7 +141,11 @@ class TestContrastiveConfigurationAndSampling(unittest.TestCase):
     """Test defensive validation and domain-aware sampling."""
 
     def test_config_validation_rejects_inconsistent_values(self) -> None:
-        """Invalid training settings should fail before model allocation."""
+        """Invalid training settings should fail before model allocation.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with self.assertRaises(ValueError):
             validate_native_contrastive_config(
                 config=NativeContrastiveConfig(
@@ -149,7 +161,11 @@ class TestContrastiveConfigurationAndSampling(unittest.TestCase):
             )
 
     def test_domain_aware_sampler_uses_cross_domain_pairs(self) -> None:
-        """Eligible positive groups should span domains when requested."""
+        """Eligible positive groups should span domains when requested.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         labels = np.asarray([0, 0, 1, 1], dtype=int)
         domains = np.asarray(["A", "B", "A", "B"], dtype=object)
         batch, audit = sample_positive_batch_with_audit(
@@ -168,7 +184,11 @@ class TestContrastiveConfigurationAndSampling(unittest.TestCase):
             self.assertEqual(sampled_domains, {"A", "B"})
 
     def test_domain_aware_validation_preserves_domain_diversity(self) -> None:
-        """Repeated labels should retain multiple domains in training where possible."""
+        """Repeated labels should retain multiple domains in training where possible.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         labels = np.repeat(np.arange(3), 4)
         domains = np.tile(np.asarray(["A", "A", "B", "B"]), 3)
         train, validation, report = make_stratified_validation_split(
@@ -184,7 +204,11 @@ class TestContrastiveConfigurationAndSampling(unittest.TestCase):
 
     @unittest.skipUnless(TORCH_AVAILABLE, "PyTorch is required for augmentation tests.")
     def test_augmentation_validates_parameters(self) -> None:
-        """Training augmentations should reject unsafe parameter values."""
+        """Training augmentations should reject unsafe parameter values.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         values = torch.ones((4, 3), dtype=torch.float32)
         with self.assertRaises(ValueError):
             augment_contrastive_batch(
@@ -204,7 +228,11 @@ class TestRetrievalDiagnostics(unittest.TestCase):
     """Test chance correction and held-out retrieval diagnostics."""
 
     def test_random_expectation_and_chance_correction(self) -> None:
-        """Chance metrics should use the observed label-frequency distribution."""
+        """Chance metrics should use the observed label-frequency distribution.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         labels = np.asarray(["A", "A", "B", "B"], dtype=object)
         expected = expected_random_same_label_rate(labels=labels)
         self.assertAlmostEqual(expected, 1.0 / 3.0)
@@ -213,7 +241,11 @@ class TestRetrievalDiagnostics(unittest.TestCase):
         self.assertAlmostEqual(adjusted, 0.5)
 
     def test_validation_to_train_retrieval_is_strict(self) -> None:
-        """Validation queries should retrieve only from the training partition."""
+        """Validation queries should retrieve only from the training partition.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         latent = np.asarray(
             [
                 [1.0, 0.0],
@@ -246,7 +278,11 @@ class TestAggregationAndHoldoutPolicies(unittest.TestCase):
     """Test metadata aggregation and control-aware holdout selection."""
 
     def test_nonconstant_metadata_is_dropped_and_audited(self) -> None:
-        """Ambiguous metadata must not be silently copied into aggregated rows."""
+        """Ambiguous metadata must not be silently copied into aggregated rows.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         frame = pd.DataFrame(
             {
                 "compound": ["A", "A", "B", "B"],
@@ -277,7 +313,11 @@ class TestAggregationAndHoldoutPolicies(unittest.TestCase):
             )
 
     def test_holdout_excludes_controls_and_large_groups(self) -> None:
-        """Control-like and oversized groups must be ineligible for holdout."""
+        """Control-like and oversized groups must be ineligible for holdout.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         metadata = pd.DataFrame(
             {
                 "Dataset": ["D"] * 18,
@@ -305,12 +345,20 @@ class TestAggregationAndHoldoutPolicies(unittest.TestCase):
         self.assertTrue(report.loc["A", "eligible_for_holdout"])
 
     def test_public_latent_adapter_facade(self) -> None:
-        """The current adapter facade should expose status parsing safely."""
+        """The current adapter facade should expose status parsing safely.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         status = pd.DataFrame({"backend_run": ["success"]})
         self.assertTrue(backend_run_succeeded(run_status=status))
 
     def test_backend_namespace_is_unambiguous(self) -> None:
-        """Native and external latent backends must use distinct namespaces."""
+        """Native and external latent backends must use distinct namespaces.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         self.assertEqual(
             latent_backend_namespace(backend_module="cpatk_contrastive"),
             "contrastive_learning",
@@ -326,7 +374,11 @@ class TestContrastiveCommandEndToEnd(unittest.TestCase):
     """Exercise the installed native contrastive command from files to report."""
 
     def test_native_cli_writes_only_native_namespace(self) -> None:
-        """The native CLI should complete and avoid CLIPn-named output files."""
+        """The native CLI should complete and avoid CLIPn-named output files.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         rng = np.random.default_rng(123)
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)

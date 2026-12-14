@@ -172,7 +172,7 @@ def select_drift_features(
         explicit_features: Explicit feature names supplied by the caller.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Names of measurements selected for acquisition-order diagnostics.
 
     Raises:
         KeyError: If a required key or table column is missing.
@@ -427,7 +427,7 @@ def plot_feature_drift(
         logger: Optional logger used to record progress, warnings, and diagnostic information.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
     """
     sub = data_frame[[image_col, feature]].dropna().copy()
     sub[image_col] = pd.to_numeric(sub[image_col], errors="coerce")

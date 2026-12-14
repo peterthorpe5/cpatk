@@ -426,7 +426,7 @@ def calculate_neighbour_sets(
         metric: Distance or similarity metric used by the calculation.
 
     Returns:
-        List containing the generated values in deterministic order.
+        One set of nearest row indices per input profile.
     """
     numeric = _validate_non_empty_numeric_features(features=features)
     if numeric.shape[0] <= 1:

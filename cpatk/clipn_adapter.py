@@ -464,7 +464,7 @@ def load_clipn_config(*, path: Path) -> LatentAdapterConfig:
         path: Path to the input or output resource handled by the function.
 
     Returns:
-        Object of type ``LatentAdapterConfig`` representing the output of ``LatentAdapterConfig``.
+        Adapter settings restored from the JSON file.
     """
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     return LatentAdapterConfig(**data)
@@ -928,7 +928,7 @@ def infer_clipn_feature_columns(
             feature calculations.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Numeric measurement names eligible for feature alignment.
     """
     metadata_set = {str(column) for column in (metadata_columns or [])}
     features = []
@@ -959,7 +959,8 @@ def align_dataset_features(
         return_feature_report: Audit or report table describing return feature.
 
     Returns:
-        Tuple containing, in order, the aligned, and the summary table.
+        Aligned feature matrices and the summary table. If return_feature_report is true,
+        the third result records feature presence by source.
 
     Raises:
         ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
@@ -1281,7 +1282,7 @@ def _resolve_backend_class(config: LatentAdapterConfig) -> type:
             training, validation, holdout, device, and output settings.
 
     Returns:
-        Object of type ``type`` representing the output of ``getattr``.
+        Selected model class from the external backend or its model submodule.
 
     Raises:
         ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
@@ -1452,7 +1453,7 @@ def _loss_to_float_list(loss: object) -> list[float]:
         loss: Loss history returned by the latent backend.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Finite or non-finite numeric losses, excluding non-numeric entries.
     """
     if isinstance(loss, (list, tuple, np.ndarray, pd.Series)):
         values = []
@@ -1603,8 +1604,7 @@ def _native_config_from_clipn_config(
             validation.
 
     Returns:
-        Object of type ``NativeContrastiveConfig`` representing the output of
-        ``NativeContrastiveConfig``.
+        Encoder settings including the positive label, domain and held-out values.
     """
     return NativeContrastiveConfig(
         latent_dim=int(config.latent_dim),
@@ -2339,7 +2339,7 @@ def write_latent_plots(
         logger: Optional logger used to record progress, warnings, and diagnostic information.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
     """
     latent_cols = [column for column in latent_table.columns if str(column).startswith("latent_")]
     if len(latent_cols) < 2:
@@ -2882,7 +2882,7 @@ def select_unique_holdout_groups(
             used by an earlier repeat.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Sampled group identifiers, avoiding earlier selections where possible.
 
     Raises:
         ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the

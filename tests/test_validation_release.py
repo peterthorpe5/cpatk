@@ -8,7 +8,15 @@ import pytest
 
 
 def test_validation_report_entrypoint(tmp_path, monkeypatch) -> None:
-    """Render the measured and simulated comparisons with portable embedded downloads."""
+    """Render the measured and simulated comparisons with portable embedded downloads.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+        monkeypatch: Fixture that restores patched arguments, modules and environment variables.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     root = Path(__file__).resolve().parents[1]
     spec = importlib.util.spec_from_file_location(
         "build_validation_report", root / "scripts" / "build_validation_report.py"

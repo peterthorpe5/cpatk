@@ -8,7 +8,11 @@ import cpatk.batch as batch
 
 
 def test_batch_module_does_not_expose_test_prefixed_helpers() -> None:
-    """Production helpers should not be discovered as unittest test cases."""
+    """Production helpers should not be discovered as unittest test cases.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     public_callables = [
         name
         for name, value in inspect.getmembers(batch)

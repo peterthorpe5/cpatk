@@ -100,6 +100,7 @@ nav,.downloads{display:none}
       <section id="latent">
         <h2>One coordinate system for all wells</h2>
         <p>A separate descriptive encoder used the 2,952 guide-bearing wells for fitting and internal validation. All 504 EMPTY wells were projected after fitting. The same two axes are shown for each cell line.</p>
+        ${explorer}
         <figure>${embedding_plot}<figcaption>The two display axes account for ${projection_variance} of variation in the pooled latent coordinates. The nine held-out evaluations above each used independently fitted weights.</figcaption>
         </figure>
         <p>Each outer fit used ${optimisation_wells} optimisation wells and ${internal_wells} stopping wells from the two reference plates. The ${epochs}-epoch budget and patience of ${patience} gave ${min_epochs}–${max_epochs} epochs across outer fits. The common fit ran for ${common_epochs} epochs and restored epoch ${common_checkpoint}.</p>

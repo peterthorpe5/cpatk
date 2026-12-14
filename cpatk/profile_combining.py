@@ -44,7 +44,7 @@ def _deduplicate_preserving_order(*, values: Sequence[str]) -> list[str]:
         values: Input values to transform, compare, or encode.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Distinct entries in order of their first occurrence.
     """
     seen = set()
     deduplicated = []
@@ -69,7 +69,7 @@ def _normalise_key_columns(
         tables: Mapping of table names to tabular results.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Ordered, non-empty names used to identify a profile.
     """
     if key_columns is None:
         requested = [
@@ -212,7 +212,7 @@ def choose_default_key_columns(
         logger: Optional logger used to record progress, warnings, and diagnostic information.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Available identifier columns used to check profile uniqueness.
     """
     key_columns = _normalise_key_columns(key_columns=None, tables=tables)
     if logger is not None:

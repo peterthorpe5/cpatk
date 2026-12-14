@@ -21,7 +21,11 @@ class TestPhenotypeLabelledPseudoAnchors(unittest.TestCase):
     """Test phenotype label handling for pseudo-anchor MOA interpretation."""
 
     def setUp(self) -> None:
-        """Create a small deterministic profile table and phenotype map."""
+        """Create a small deterministic profile table and phenotype map.
+
+        Returns:
+            None.
+        """
         self.table = pd.DataFrame(
             {
                 "cpd_id": [f"C{i}" for i in range(8)],
@@ -46,7 +50,11 @@ class TestPhenotypeLabelledPseudoAnchors(unittest.TestCase):
         )
 
     def test_normalise_phenotype_label_table_audits_duplicates(self) -> None:
-        """Duplicate label rows should be removed and audited."""
+        """Duplicate label rows should be removed and audited.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         clean, audit = normalise_phenotype_label_table(
             label_table=self.labels,
             id_column="cpd_id",
@@ -58,7 +66,11 @@ class TestPhenotypeLabelledPseudoAnchors(unittest.TestCase):
         self.assertEqual(audit_map["unique_labelled_ids"], 6)
 
     def test_label_pseudo_anchor_clusters_adds_moa_final(self) -> None:
-        """Phenotype labels should annotate confident pseudo-anchor clusters."""
+        """Phenotype labels should annotate confident pseudo-anchor clusters.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         anchors, _, clusters, _ = make_pseudo_anchors(
             table=self.table,
             id_column="cpd_id",
@@ -89,7 +101,11 @@ class TestPhenotypeLabelledPseudoAnchors(unittest.TestCase):
         self.assertTrue((summary["n_labelled_compounds"] > 0).any())
 
     def test_moa_cli_uses_phenotype_labelled_pseudo_anchors(self) -> None:
-        """The MOA CLI should write phenotype-labelled pseudo-anchor outputs."""
+        """The MOA CLI should write phenotype-labelled pseudo-anchor outputs.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             profiles_path = tmp_path / "profiles.tsv"

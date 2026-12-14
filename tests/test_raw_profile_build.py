@@ -22,7 +22,14 @@ class CpatkV023ProfileBuildTests(unittest.TestCase):
     """Test folder-level Cell Painting file merging and preprocessing."""
 
     def write_test_folder(self, base: Path) -> None:
-        """Write a small CellProfiler-like folder with mixed input formats."""
+        """Write a small CellProfiler-like folder with mixed input formats.
+
+        Args:
+            base: Starting inputs for this parameterised case.
+
+        Returns:
+            None.
+        """
         image = pd.DataFrame(
             {
                 "ImageNumber": [1, 2, 3, 4],
@@ -68,7 +75,11 @@ class CpatkV023ProfileBuildTests(unittest.TestCase):
         metadata.to_csv(base / "metadata.tsv", sep="\t", index=False)
 
     def test_infer_table_roles(self) -> None:
-        """Table role inference should identify image, object and metadata tables."""
+        """Table role inference should identify image, object and metadata tables.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         image_role, _ = infer_table_role(
             file_name="Image.csv", columns=["ImageNumber", "Metadata_Well"]
         )
@@ -83,7 +94,11 @@ class CpatkV023ProfileBuildTests(unittest.TestCase):
         self.assertEqual(meta_role, "metadata")
 
     def test_inspect_folder_supports_csv_tsv_and_gz(self) -> None:
-        """Folder inspection should handle CSV, TSV and gzipped CSV input."""
+        """Folder inspection should handle CSV, TSV and gzipped CSV input.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmpdir:
             base = Path(tmpdir)
             self.write_test_folder(base)
@@ -94,7 +109,11 @@ class CpatkV023ProfileBuildTests(unittest.TestCase):
             self.assertIn("image", set(inspection["inferred_role"]))
 
     def test_build_profiles_from_folder_aggregates_objects_and_merges_metadata(self) -> None:
-        """Profile builder should aggregate object tables to ImageNumber and merge metadata."""
+        """Profile builder should aggregate object tables to ImageNumber and merge metadata.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmpdir:
             base = Path(tmpdir)
             out = base / "out"
@@ -113,7 +132,11 @@ class CpatkV023ProfileBuildTests(unittest.TestCase):
             self.assertIn("object_aggregation_report", result.tables)
 
     def test_built_profiles_can_be_preprocessed_and_imputed(self) -> None:
-        """Merged profiles should flow into preprocessing and impute remaining missing values."""
+        """Merged profiles should flow into preprocessing and impute remaining missing values.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmpdir:
             base = Path(tmpdir)
             self.write_test_folder(base)
@@ -129,7 +152,11 @@ class CpatkV023ProfileBuildTests(unittest.TestCase):
             self.assertGreater(preprocessed["preprocessed"].shape[1], 1)
 
     def test_read_table_handles_gzipped_tsv_and_csv(self) -> None:
-        """Generic table reader should support compressed CSV and TSV inputs."""
+        """Generic table reader should support compressed CSV and TSV inputs.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmpdir:
             base = Path(tmpdir)
             frame = pd.DataFrame({"a": [1, 2], "b": [3, 4]})

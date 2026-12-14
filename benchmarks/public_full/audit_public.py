@@ -74,6 +74,9 @@ def verify_ranks(
         distances: Complete squared Euclidean distances, including excluded queries.
         records: One prediction per query from a single method and candidate rule.
         rule: Other plates, with or without same-address exclusion.
+
+    Returns:
+        None.
     """
     if rule not in (ANY, STRICT) or not np.isfinite(distances).all():
         raise ValueError("Invalid candidate rule or distance matrix")
@@ -227,6 +230,9 @@ def compare(*, gpu: pd.DataFrame, cpu: pd.DataFrame, output: Path) -> None:
         gpu: Validated Dundee outcome table.
         cpu: Outcome table from the CPU repeat on the same public plates.
         output: Destination directory for tab-separated audit results.
+
+    Returns:
+        None.
     """
     for frame in (gpu, cpu):
         if len(frame) != 20736 or frame.duplicated(KEY).any():
@@ -327,6 +333,9 @@ def main(*, argv: list[str] | None = None) -> None:
 
     Args:
         argv: Command-line options, or None for the active process arguments.
+
+    Returns:
+        None.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ("dundee-dir", "cpu-dir", "original-profiles", "output-dir"):

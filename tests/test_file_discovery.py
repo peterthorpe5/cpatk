@@ -20,14 +20,22 @@ class TestSidecarDiscovery(unittest.TestCase):
     """Tests for ignoring macOS and hidden sidecar files."""
 
     def test_ignored_sidecar_path_detects_hidden_files(self) -> None:
-        """Hidden and AppleDouble files should be ignored during discovery."""
+        """Hidden and AppleDouble files should be ignored during discovery.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         self.assertTrue(is_ignored_sidecar_path(path="._table.tsv"))
         self.assertTrue(is_ignored_sidecar_path(path=".hidden/table.tsv"))
         self.assertTrue(is_ignored_sidecar_path(path="~$workbook.xlsx"))
         self.assertFalse(is_ignored_sidecar_path(path="table.tsv"))
 
     def test_list_supported_tables_skips_appledouble_files(self) -> None:
-        """Supported-table discovery should not include macOS sidecars."""
+        """Supported-table discovery should not include macOS sidecars.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = Path(tmpdir)
             write_table(
@@ -40,7 +48,11 @@ class TestSidecarDiscovery(unittest.TestCase):
             self.assertEqual(inventory.loc[0, "file_name"], "table.tsv")
 
     def test_inspect_directory_ignores_appledouble_files(self) -> None:
-        """Inspection should skip AppleDouble files rather than crashing."""
+        """Inspection should skip AppleDouble files rather than crashing.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = Path(tmpdir)
             write_table(
@@ -54,7 +66,11 @@ class TestSidecarDiscovery(unittest.TestCase):
             self.assertEqual(result["file_summary"].loc[0, "n_rows"], 1)
 
     def test_profile_discovery_skips_appledouble_files(self) -> None:
-        """Profile-building discovery should skip sidecar files too."""
+        """Profile-building discovery should skip sidecar files too.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = Path(tmpdir)
             write_table(
@@ -71,7 +87,11 @@ class TestDriftImportFallback(unittest.TestCase):
     """Tests for avoiding hard failure when SciPy stats is unavailable."""
 
     def test_safe_spearmanr_falls_back_without_scipy(self) -> None:
-        """A pandas/numpy Spearman fallback should be available."""
+        """A pandas/numpy Spearman fallback should be available.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with mock.patch.dict("sys.modules", {"scipy.stats": None}):
             rho, p_value = safe_spearmanr(
                 x=np.asarray([1, 2, 3, 4], dtype=float),

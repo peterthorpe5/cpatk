@@ -104,6 +104,9 @@ def execute(*, command: list, cwd: Path, env: dict[str, str]) -> None:
         command: Interpreter, program and options.
         cwd: Working directory required by the program.
         env: Environment and controlled thread limits for this run.
+
+    Returns:
+        None.
     """
     values = [str(value) for value in command]
     LOG.info("Running in %s: %s", cwd, subprocess.list2cmdline(values))
@@ -116,6 +119,9 @@ def check_files(*, out: Path, stage: str) -> None:
     Args:
         out: Stage directory.
         stage: Known stage name.
+
+    Returns:
+        None.
     """
     missing = [
         file
@@ -134,6 +140,9 @@ def stage_commands(*, stage: str, out: Path, args: argparse.Namespace, env: dict
         out: Stage-specific destination inside a run.
         args: Resolved named CLI settings.
         env: Process environment including thread and GPU visibility settings.
+
+    Returns:
+        None.
     """
     py, ref = sys.executable, args.published_python
     data, full, pub = args.data_dir, KIT / "public_full", KIT / "published"
@@ -350,6 +359,9 @@ def run_stage(*, stage: str, args: argparse.Namespace) -> None:
     Args:
         stage: Requested non-aggregate stage.
         args: Parsed run, cache and execution settings.
+
+    Returns:
+        None.
     """
     root, out = args.output_dir, args.output_dir / stage
     root.mkdir(parents=True, exist_ok=True)
@@ -415,6 +427,9 @@ def main(*, argv: list[str] | None = None) -> None:
 
     Args:
         argv: Named command-line arguments or process arguments.
+
+    Returns:
+        None.
     """
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.ArgumentDefaultsHelpFormatter

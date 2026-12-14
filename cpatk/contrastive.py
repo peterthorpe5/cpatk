@@ -283,7 +283,7 @@ def _activation_layer(*, name: str) -> "nn.Module":
         name: Name identifying the requested option, component, or output.
 
     Returns:
-        Object of type ``'nn.Module'`` representing the output of ``nn.GELU``.
+        A new PyTorch module implementing the requested activation.
 
     Raises:
         ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
@@ -309,7 +309,7 @@ def resolve_torch_device(*, requested: str = "auto") -> "torch.device":
         requested: User-requested option or resource value to resolve.
 
     Returns:
-        Object of type ``'torch.device'`` representing the device.
+        The requested device, or the available CUDA or CPU device for auto selection.
 
     Raises:
         ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
@@ -449,7 +449,7 @@ def combine_cleaned_matrices(
         positive_column=positive_column,
         ignored_values=ignored_values,
     )
-    X = combined.loc[:, feature_cols].to_numpy(dtype=np.float32)
+    X = combined.loc[:, feature_cols].to_numpy(dtype=np.float32, copy=True)
     if not np.isfinite(X).all():
         raise ValueError("Native contrastive input contains non-finite values after preprocessing.")
     return (

@@ -116,6 +116,9 @@ def main(*, argv: list[str] | None = None) -> None:
 
     Args:
         argv: Optional argument list.
+
+    Returns:
+        None.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--models-dir", type=Path, required=True)

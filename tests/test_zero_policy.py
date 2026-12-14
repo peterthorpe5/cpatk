@@ -20,7 +20,11 @@ class TestClipnZeroPolicy(unittest.TestCase):
     """Tests for CLIPn literal-zero handling."""
 
     def test_keep_policy_audits_but_keeps_literal_zeros(self) -> None:
-        """The default policy should audit zeros but keep them for CLIPn."""
+        """The default policy should audit zeros but keep them for CLIPn.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         table = pd.DataFrame(
             {
                 "Dataset": ["a", "a", "b"],
@@ -43,7 +47,11 @@ class TestClipnZeroPolicy(unittest.TestCase):
         self.assertEqual(values["literal_zero_values_changed_by_policy"], 0)
 
     def test_drop_rows_policy_can_fail_loudly(self) -> None:
-        """Strict row dropping should explain when it removes every sample."""
+        """Strict row dropping should explain when it removes every sample.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         table = pd.DataFrame(
             {
                 "Dataset": ["a", "b"],
@@ -61,7 +69,11 @@ class TestClipnZeroPolicy(unittest.TestCase):
             )
 
     def test_clean_impute_scale_applies_zero_policy_after_imputation(self) -> None:
-        """Zeros and missing values are handled after the alignment/imputation step."""
+        """Zeros and missing values are handled after the alignment/imputation step.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         aligned = {
             "a": pd.DataFrame({"f1": [0.0, 1.0], "f2": [float("nan"), 2.0]}),
             "b": pd.DataFrame({"f1": [3.0, 4.0], "f2": [0.0, 5.0]}),
@@ -91,7 +103,11 @@ class TestReportPolishing(unittest.TestCase):
     """Tests for report wording and interpretability additions."""
 
     def test_report_uses_summary_not_executive_summary(self) -> None:
-        """Generated reports should avoid the unwanted executive-summary wording."""
+        """Generated reports should avoid the unwanted executive-summary wording.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as temp_dir:
             output = Path(temp_dir) / "report.html"
             make_html_report(
@@ -117,7 +133,11 @@ class TestQueryBackgroundShapCli(unittest.TestCase):
     """Tests for query-vs-control explanation outputs."""
 
     def test_query_background_shap_writes_per_query_report(self) -> None:
-        """cpatk-explain should report a query-vs-DMSO explanation."""
+        """cpatk-explain should report a query-vs-DMSO explanation.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         from unittest.mock import patch
 
         from cpatk.cli.explain import main as explain_main

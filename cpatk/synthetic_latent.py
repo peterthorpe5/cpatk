@@ -292,8 +292,7 @@ def config_for_scenario(
         base_config: Base synthetic-scenario configuration to copy and modify.
 
     Returns:
-        Object of type ``SyntheticCellPaintingConfig`` representing the output of
-        ``SyntheticCellPaintingConfig``.
+        A copy of the base configuration with the named scenario overrides.
 
     Raises:
         ValueError: If an argument is invalid or the inputs do not satisfy the requirements of the
@@ -662,7 +661,7 @@ def infer_synthetic_feature_columns(*, profiles: pd.DataFrame) -> list[str]:
         profiles: Profile table containing metadata and numeric assay features.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Names of the simulated measurement columns available for modelling.
     """
     return [
         str(column)
@@ -1178,7 +1177,7 @@ def _numeric_embedding_columns(*, embedding: pd.DataFrame) -> list[str]:
         embedding: Two-dimensional embedding coordinates aligned to input rows.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Numeric coordinates in table order, excluding annotations.
     """
     preferred = [column for column in embedding.columns if str(column).startswith("latent_")]
     if preferred:

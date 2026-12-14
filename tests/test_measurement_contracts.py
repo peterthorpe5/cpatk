@@ -41,12 +41,25 @@ from cpatk import (
     ],
 )
 def test_scientific_identifier_contract(function, arguments, expected):
-    """Check exact identifiers and permitted keys against hand-specified values."""
+    """Check exact identifiers and permitted keys against hand-specified values.
+
+    Args:
+        function: Function under test.
+        arguments: Arguments supplied to the command in this case.
+        expected: Expected result for this parameterised case.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     assert function(**arguments) == expected
 
 
 def test_count_duplicate_physical_keys():
-    """Two duplicated rows on one plate are a single ambiguous well."""
+    """Two duplicated rows on one plate are a single ambiguous well.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     frame = pd.DataFrame({"plate": ["p", "p", "q", "q"], "well": ["A01", "A01", "A01", "A02"]})
     assert profile_combining._count_duplicate_key_rows(
         data_frame=frame, key_columns=["plate", "well"]
@@ -62,13 +75,25 @@ def test_count_duplicate_physical_keys():
     ],
 )
 def test_unit_vectors_and_empty_rows(normalise, argument):
-    """A 3–4 vector is divided by five and an all-zero vector remains finite."""
+    """A 3–4 vector is divided by five and an all-zero vector remains finite.
+
+    Args:
+        normalise: Whether to normalise the example before comparison.
+        argument: Command option under test.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     observed = normalise(**{argument: np.array([[3.0, 4.0], [0.0, 0.0]])})
     np.testing.assert_allclose(observed, [[0.6, 0.8], [0.0, 0.0]])
 
 
 def test_centroid_similarities_and_local_scaling():
-    """Orthogonal unit centroids have exact cosine and neighbourhood-corrected scores."""
+    """Orthogonal unit centroids have exact cosine and neighbourhood-corrected scores.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     x = np.eye(2)
     np.testing.assert_array_equal(moa_advanced.cosine_scores(query=x, centroids=x), x)
     np.testing.assert_array_equal(
@@ -81,7 +106,15 @@ def test_centroid_similarities_and_local_scaling():
 
 @pytest.mark.parametrize("include_ties,expected", [(False, {"x"}), (True, {"x", "y"})])
 def test_neighbour_cutoff_ties(include_ties, expected):
-    """Only the tie-inclusive mode includes a second compound at the same distance."""
+    """Only the tie-inclusive mode includes a second compound at the same distance.
+
+    Args:
+        include_ties: Whether to include neighbours tied at the cut-off.
+        expected: Expected result for this parameterised case.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     selected = neighbour_analysis.select_set_with_ties(
         ordered_ids=["x", "y", "z"],
         ordered_distances=[0.1, 0.1, 0.2],
@@ -98,12 +131,25 @@ def test_neighbour_cutoff_ties(include_ties, expected):
     "early,late,expected", [([1, 1], [2, 3], -1), ([3, 4], [1, 2], 1), ([2, 2], [2], 0)]
 )
 def test_drift_effect_direction(early, late, expected):
-    """The sign of Cliff's delta represents early minus late and is zero for ties."""
+    """The sign of Cliff's delta represents early minus late and is zero for ties.
+
+    Args:
+        early: Early acquisition measurements.
+        late: Late acquisition measurements.
+        expected: Expected result for this parameterised case.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     assert qc_drift.cliffs_delta(early=np.array(early), late=np.array(late)) == expected
 
 
 def test_drift_medians_follow_image_order():
-    """Repeated objects within an image contribute one central value to the drift series."""
+    """Repeated objects within an image contribute one central value to the drift series.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     data = pd.DataFrame({"image": [3, 1, 3, 2], "area": [12, 2, 8, 4]})
     x, y = qc_drift.per_image_median_series(data_frame=data, image_col="image", feature="area")
     np.testing.assert_array_equal(x, [1, 2, 3])
@@ -112,7 +158,11 @@ def test_drift_medians_follow_image_order():
 
 
 def test_seed_matched_advantage():
-    """Choose the better unsupervised score separately for each matched random seed."""
+    """Choose the better unsupervised score separately for each matched random seed.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     native = pd.DataFrame({"seed": [1, 2], "rate": [0.7, 0.4]})
     pca = pd.DataFrame({"seed": [2, 1], "rate": [0.3, 0.1]})
     raw = pd.DataFrame({"seed": [1, 2], "rate": [0.6, 0.2]})

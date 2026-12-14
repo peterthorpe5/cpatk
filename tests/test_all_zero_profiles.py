@@ -16,7 +16,11 @@ class TestAllZeroProfiles(unittest.TestCase):
     """Coverage for all-zero row filtering and merge-before-preprocess order."""
 
     def test_calculate_all_zero_row_report_flags_observed_zero_rows(self) -> None:
-        """Rows with only zero observed feature values should be flagged."""
+        """Rows with only zero observed feature values should be flagged.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame(
             {
                 "f1": [0.0, 0.0, 1.0, None],
@@ -29,7 +33,11 @@ class TestAllZeroProfiles(unittest.TestCase):
         self.assertIn("Metadata_Well", report.columns)
 
     def test_preprocess_removes_all_zero_rows_before_imputation(self) -> None:
-        """All-zero rows should be removed before missing-value imputation."""
+        """All-zero rows should be removed before missing-value imputation.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         table = pd.DataFrame(
             {
                 "Metadata_Well": ["A01", "A02", "A03"],
@@ -48,7 +56,11 @@ class TestAllZeroProfiles(unittest.TestCase):
         self.assertEqual(int(result["imputation_report"]["n_missing_after"].sum()), 0)
 
     def test_all_zero_filter_can_be_disabled(self) -> None:
-        """Users should be able to disable all-zero row removal for unusual assays."""
+        """Users should be able to disable all-zero row removal for unusual assays.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         table = pd.DataFrame(
             {
                 "Metadata_Well": ["A01", "A02", "A03"],
@@ -66,7 +78,11 @@ class TestAllZeroProfiles(unittest.TestCase):
         )
 
     def test_folder_build_then_preprocess_removes_only_fully_merged_zero_profiles(self) -> None:
-        """Filter fully merged zero profiles after the compartment join."""
+        """Filter fully merged zero profiles after the compartment join.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             image = pd.DataFrame(

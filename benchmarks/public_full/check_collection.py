@@ -14,6 +14,9 @@ def check_collection(*, root: Path, job: str) -> None:
     Args:
         root: Output directory for this job.
         job: Requested numeric Slurm identifier.
+
+    Returns:
+        None.
     """
     meta = json.loads((root / "models/run.json").read_text())
     if (
@@ -44,6 +47,9 @@ def main(*, argv: list[str] | None = None) -> None:
 
     Args:
         argv: Optional named arguments.
+
+    Returns:
+        None.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-dir", required=True, type=Path)

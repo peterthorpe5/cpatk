@@ -26,7 +26,11 @@ class SyntheticGeneralisationMetricTests(unittest.TestCase):
     """Validate held-out retrieval metrics for the synthetic benchmark."""
 
     def test_validation_to_train_metrics_are_reported(self) -> None:
-        """Validation-to-train retrieval should avoid all-row self-neighbour bias."""
+        """Validation-to-train retrieval should avoid all-row self-neighbour bias.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         config = SyntheticCellPaintingConfig(
             n_compounds=6,
             n_moa_classes=3,
@@ -55,7 +59,11 @@ class SyntheticGeneralisationMetricTests(unittest.TestCase):
 
     @unittest.skipUnless(TORCH_AVAILABLE, "PyTorch is not available")
     def test_negative_control_uses_validation_to_train_pass_fail(self) -> None:
-        """The synthetic score table should include held-out pass/fail checks."""
+        """The synthetic score table should include held-out pass/fail checks.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         with tempfile.TemporaryDirectory() as tmpdir:
             output_dir = Path(tmpdir) / "benchmark"
             config = LatentBenchmarkConfig(

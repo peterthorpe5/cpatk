@@ -19,7 +19,14 @@ import runner
 
 @pytest.fixture
 def options(tmp_path):
-    """Return CPU benchmark options whose destinations are isolated per test."""
+    """Return CPU benchmark options whose destinations are isolated per test.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        Parsed run options pointing at isolated input and result paths.
+    """
     return argparse.Namespace(
         output_dir=tmp_path / "results",
         data_dir=tmp_path / "cache",
@@ -31,7 +38,15 @@ def options(tmp_path):
 
 
 def test_manifest_and_atomic_download(tmp_path, monkeypatch):
-    """Check pinned scopes, download, cache reuse and preservation on digest failure."""
+    """Check pinned scopes, download, cache reuse and preservation on digest failure.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+        monkeypatch: Fixture that restores patched arguments, modules and environment variables.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     assert [
         len(fetch_data.source_records(scope=s)) for s in ("all", "way", "public", "kalinin")
     ] == [37, 2, 9, 16]
@@ -62,7 +77,14 @@ def test_manifest_and_atomic_download(tmp_path, monkeypatch):
 
 
 def test_execute_and_completion(options):
-    """Run a real subprocess, skip completed work and retain a first interrupted attempt."""
+    """Run a real subprocess, skip completed work and retain a first interrupted attempt.
+
+    Args:
+        options: Benchmark arguments using an isolated working directory.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     with pytest.raises(subprocess.CalledProcessError):
         runner.execute(
             command=[sys.executable, "-m", "module_not_a_real_cpatk_module"],
@@ -74,7 +96,14 @@ def test_execute_and_completion(options):
     (out / "partial").touch()
 
     def write_tables(**kwargs):
-        """Emulate completed tables in an isolated stage."""
+        """Emulate completed tables in an isolated stage.
+
+        Args:
+            **kwargs: Keyword options passed through to the wrapped function.
+
+        Returns:
+            None.
+        """
         kwargs["out"].mkdir()
         for name in runner.EXPECTED["way"]:
             (kwargs["out"] / name).write_text("x\n")
@@ -94,7 +123,15 @@ def test_execute_and_completion(options):
 
 @pytest.mark.parametrize("stage", runner.STAGES)
 def test_dispatch_boundaries(options, stage):
-    """Check every subprocess uses the stage-specific interpreter and benchmark flags."""
+    """Check every subprocess uses the stage-specific interpreter and benchmark flags.
+
+    Args:
+        options: Benchmark arguments using an isolated working directory.
+        stage: Benchmark stage being exercised.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     out = options.output_dir / stage
     out.parent.mkdir()
     with (
@@ -117,7 +154,14 @@ def test_dispatch_boundaries(options, stage):
 
 
 def test_cli_stages_and_report_prerequisites(options):
-    """Check the all-stage graph, pure fetch mode and explicit missing-stage diagnostics."""
+    """Check the all-stage graph, pure fetch mode and explicit missing-stage diagnostics.
+
+    Args:
+        options: Benchmark arguments using an isolated working directory.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     with (
         patch.object(runner, "fetch") as fetch,
         patch.object(runner, "run_stage") as stages,
@@ -135,7 +179,14 @@ def test_cli_stages_and_report_prerequisites(options):
 
 
 def test_report_values_from_run(options):
-    """Generate the HTML from small local records and preserve relative evidence links."""
+    """Generate the HTML from small local records and preserve relative evidence links.
+
+    Args:
+        options: Benchmark arguments using an isolated working directory.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     root = options.output_dir
     for name, paths in runner.EXPECTED.items():
         for path in paths:
@@ -216,7 +267,14 @@ def test_report_values_from_run(options):
 
 
 def test_shell_submission_graph(tmp_path):
-    """Rehearse the eleven Dundee submissions without contacting Slurm or downloading data."""
+    """Rehearse the eleven Dundee submissions without contacting Slurm or downloading data.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     kit = runner.KIT
     dummy = tmp_path / "sbatch"
     calls = tmp_path / "calls"
@@ -242,7 +300,14 @@ def test_shell_submission_graph(tmp_path):
 
 
 def test_slurm_spooled_script_uses_shared_checkout(tmp_path):
-    """Slurm executes a copied job script from its spool while Python lives in the checkout."""
+    """Slurm executes a copied job script from its spool while Python lives in the checkout.
+
+    Args:
+        tmp_path: Isolated working directory supplied by pytest.
+
+    Returns:
+        None. Assertions check the expected behaviour.
+    """
     spool = tmp_path / "slurm_script"
     spool.write_bytes((runner.KIT / "run.sh").read_bytes())
     env = {**os.environ, "CPATK_BENCH_KIT": str(runner.KIT), "CPATK_PYTHON": sys.executable}
@@ -255,3 +320,55 @@ def test_slurm_spooled_script_uses_shared_checkout(tmp_path):
         check=True,
     )
     assert "--published-python" in result.stdout and "--stage" in result.stdout
+
+
+def test_score_panel_from_matched_numerical_rows(tmp_path):
+    """Reconstruct pooled credit and test a missing seed without altering static results.
+
+    Args:
+        tmp_path: Location for the two sets of chemical metric tables.
+
+    Returns:
+        None. The chart must distinguish a weighted mean from a mean across lines.
+    """
+    import json
+    import re
+    from pathlib import Path
+
+    public = pd.read_table(Path(__file__).parents[1] / "figures/data/by_line.tsv")
+    public.loc[public.cell_line.eq("A549"), "scored"] = 800
+    assert index_report.score_panel(root=tmp_path, public=public) == ""
+    for study in ("lincs", "bbbc021"):
+        folder = tmp_path / study
+        folder.mkdir()
+        for name, seeds in [("metrics", [42, 101, 202]), ("sensitivity_metrics", [42])]:
+            table = pd.DataFrame(
+                dict(
+                    method=method,
+                    seed=seed,
+                    rule="other_compound",
+                    scored=25,
+                    compounds=25,
+                    correct_credit=5,
+                    treatment_accuracy=0.2,
+                    treatment_chance=0.1,
+                    compound_accuracy=0.2,
+                )
+                for seed in seeds
+                for method in ["PCA", "Scaled features", "CPATK encoder"]
+            )
+            table.to_csv(folder / (name + ".tsv"), sep="\t", index=False)
+    html = index_report.score_panel(root=tmp_path, public=public)
+    records = json.loads(re.search(r'id="cp-metrics">(.*?)</script>', html)[1])
+    assert len(records) == 48
+    stripe = next(
+        r
+        for r in records
+        if r.get("cell_line") == "All"
+        and r["candidate_set"] == "other_plate_different_well"
+        and r["method"] == "Scaled features"
+    )
+    assert stripe["queries"] == 2768 and stripe["retrieval"] == pytest.approx(264 / 2768)
+    assert index_report.score_panel(root=tmp_path, public=public.iloc[:-1]) == ""
+    table.iloc[:-1].to_csv(folder / "sensitivity_metrics.tsv", sep="\t", index=False)
+    assert index_report.score_panel(root=tmp_path, public=public) == ""

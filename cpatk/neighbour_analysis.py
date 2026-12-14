@@ -72,7 +72,7 @@ def wide_neighbour_columns(*, data_frame: pd.DataFrame, prefix: str = "NN") -> l
         prefix: String prefix used to identify or construct related columns or files.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Neighbour headings sorted by numeric rank.
     """
     columns = [column for column in data_frame.columns if str(column).startswith(prefix)]
 
@@ -466,7 +466,7 @@ def plot_shared_neighbours(
         output_path_base: Base output path used to derive related result filenames.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
     """
     if shared.empty:
         return []

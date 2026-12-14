@@ -17,6 +17,7 @@ import pandas as pd
 from jinja2 import Environment
 
 from cpatk import __version__
+from cpatk.explorer import profile_explorer
 from cpatk.io import data_frame_to_html_table
 from cpatk.method_guidance import ml_nn_method_guide_html
 
@@ -414,7 +415,7 @@ def discover_plot_paths(
         max_plots: Maximum number of plots included in the report.
 
     Returns:
-        List containing the generated values in deterministic order.
+        Paths of the written figures, in export order.
     """
     root_dir = Path(root_dir)
     output_html = Path(output_html) if output_html is not None else None
@@ -462,6 +463,7 @@ def make_html_report(
     *,
     title: str,
     output_path: Path,
+    profile_map: str = "",
     summary_tables: Optional[Mapping[str, pd.DataFrame]] = None,
     plot_paths: Optional[Sequence[Path]] = None,
     table_paths: Optional[Mapping[str, Path]] = None,
@@ -476,6 +478,7 @@ def make_html_report(
     """Create an HTML analysis report.
 
     Args:
+        profile_map: Trusted local explorer fragment from a single fitted representation.
         title: Human-readable title used in the generated plot or report.
         output_path: Path where the generated output is written.
         summary_tables: Mapping of report section names to summary tables.
@@ -577,7 +580,14 @@ def make_html_report(
         for name, table in summary_tables.items()
         if "badge warn" in _status_badge(name=name, table=table)
     ]
+    if not profile_map:
+        for name, frame in summary_tables.items():
+            if name.endswith("_latent") and isinstance(frame, pd.DataFrame):
+                profile_map = profile_explorer(table=frame)
+                if profile_map:
+                    break
     document = template.render(
+        profile_map=profile_map,
         title=title,
         version=__version__,
         narrative=narrative,

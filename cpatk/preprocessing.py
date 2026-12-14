@@ -1745,7 +1745,11 @@ def _rank_features_for_correlation_filter(
     if strategy == "min_redundancy":
         mean_abs_correlation = correlation.loc[unprotected_columns, unprotected_columns].copy()
         if not mean_abs_correlation.empty:
-            np.fill_diagonal(mean_abs_correlation.values, 0.0)
+            values = mean_abs_correlation.to_numpy(copy=True)
+            np.fill_diagonal(values, 0.0)
+            mean_abs_correlation = pd.DataFrame(
+                values, index=unprotected_columns, columns=unprotected_columns
+            )
         score = mean_abs_correlation.mean(axis=0).fillna(0.0)
         return protected + list(score.sort_values(ascending=True, kind="mergesort").index)
     if strategy == "variance":

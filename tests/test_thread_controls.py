@@ -28,20 +28,32 @@ class TestThreadControls(unittest.TestCase):
     """Test safe multi-threading controls added in v0.2.27."""
 
     def test_thread_count_is_normalised(self) -> None:
-        """Invalid or small thread counts should resolve to a positive value."""
+        """Invalid or small thread counts should resolve to a positive value.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         self.assertEqual(normalise_thread_count(value=0, default=2), 1)
         self.assertEqual(normalise_thread_count(value="bad", default=3), 3)
         self.assertEqual(normalise_thread_count(value="4", default=1), 4)
 
     def test_configure_threading_sets_environment(self) -> None:
-        """Thread configuration should set common native-library variables."""
+        """Thread configuration should set common native-library variables.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         threads = configure_threading(n_threads=2, use_threadpoolctl=False)
         self.assertEqual(threads, 2)
         self.assertEqual(os.environ["OMP_NUM_THREADS"], "2")
         self.assertEqual(os.environ["OPENBLAS_NUM_THREADS"], "2")
 
     def test_pairwise_distances_accept_threads(self) -> None:
-        """Pairwise distance calculation should accept an n_jobs argument."""
+        """Pairwise distance calculation should accept an n_jobs argument.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame(
             {
                 "a": [0.0, 1.0, 2.0],
@@ -57,14 +69,22 @@ class TestThreadControls(unittest.TestCase):
         self.assertTrue(np.isclose(float(distances.iloc[0, 0]), 0.0))
 
     def test_estimators_accept_n_jobs(self) -> None:
-        """Supported tree estimators should receive the requested n_jobs."""
+        """Supported tree estimators should receive the requested n_jobs.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         model = build_classifier(model_name="random_forest", n_jobs=2)
         self.assertEqual(model.n_jobs, 2)
         model = build_classifier(model_name="extra_trees", n_jobs=3)
         self.assertEqual(model.n_jobs, 3)
 
     def test_cli_and_configs_include_threads(self) -> None:
-        """Latent CLI and config objects should expose thread settings."""
+        """Latent CLI and config objects should expose thread settings.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         args = build_latent_parser().parse_args(
             [
                 "--dataset",
@@ -80,7 +100,11 @@ class TestThreadControls(unittest.TestCase):
         self.assertEqual(NativeContrastiveConfig(n_threads=6).n_threads, 6)
 
     def test_cross_validation_thread_arguments_run(self) -> None:
-        """ML and batch diagnostic functions should run with n_jobs > 1."""
+        """ML and batch diagnostic functions should run with n_jobs > 1.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         features = pd.DataFrame(
             {
                 "f1": [0, 0.1, 0.2, 5, 5.1, 5.2],
@@ -109,7 +133,11 @@ class TestThreadControls(unittest.TestCase):
 
     @unittest.skipUnless(TORCH_AVAILABLE, "PyTorch is required for this test.")
     def test_native_contrastive_records_threads(self) -> None:
-        """Native contrastive training should record the configured thread count."""
+        """Native contrastive training should record the configured thread count.
+
+        Returns:
+            None. Assertions check the expected behaviour.
+        """
         cleaned = {
             "dataset_a": pd.DataFrame(
                 np.array(
