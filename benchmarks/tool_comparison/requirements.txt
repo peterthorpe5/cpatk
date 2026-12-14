@@ -1,0 +1,13 @@
+# Use the same numerical and external-library versions as the published Cell Health replay.
+numpy==2.0.2
+pandas==2.2.3
+scipy==1.15.1
+scikit-learn==1.6.1
+statsmodels==0.14.4
+pycytominer==1.2.2
+copairs==0.5.1
+duckdb==1.2.2
+setuptools==75.8.0
+threadpoolctl==3.6.0
+pytest==8.3.4
+coverage==7.10.7

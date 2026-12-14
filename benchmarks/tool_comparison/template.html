@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en-GB"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CPATK | Matching Cell Health profiles</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#15323d;background:#f4f6f3;font:16px/1.5 -apple-system,system-ui,sans-serif}
+header{background:#103743;color:#fff;border-top:6px solid #44b697}
+main,header div{width:min(980px,94vw);margin:auto}header div{padding:34px 0 23px}
+h1{font-size:clamp(26px,4vw,42px);line-height:1.11;max-width:860px;margin:12px 0}
+h2{font-size:24px;margin:12px 0}h3{margin:14px 0 8px}p{max-width:80ch;margin:12px 0}
+header p{color:#cde1e4}header span{font-size:13px;letter-spacing:2px;font-weight:650}
+strong,b,td{font-variant-numeric:tabular-nums}main{padding:18px 0 38px}
+aside{padding:12px 20px;border-left:5px solid #116b5c;background:#deeee6;margin:8px 0 16px}
+.fail{background:#ffe8d9;border-color:#ba3c15}.sub,small,footer{color:#4e666c;font-size:14px}
+input{margin:0 3px 0 12px;accent-color:#006d66}label{display:inline-block;font-weight:600;cursor:pointer;padding:8px}
+section{display:none;background:white;border:1px solid #dae4e4;border-radius:10px;padding:14px 23px 24px;margin-top:8px}
+#any:checked~.any,#different:checked~.different{display:block}
+article{border-top:1px solid #d7e3e3;padding-bottom:13px}article h3{display:flex;justify-content:space-between;align-items:baseline}
+small{font-weight:400}.bar{display:grid;grid-template-columns:245px 1fr 140px;gap:12px;align-items:center;padding:3px 0;font-size:15px}
+.track{background:#edf2f1;height:12px}.bar i{display:block;height:12px;background:#007467}
+.robust i{background:#406491}.standard i{background:#b85a22}strong{text-align:right}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px;background:white}
+td,th{padding:8px;text-align:right;white-space:nowrap;border-bottom:1px solid #dae4e4}
+td:first-child,th:first-child{text-align:left}th{background:#e5eded}
+details{margin:18px 0}summary{cursor:pointer;color:#065b56;font-weight:bold}footer{margin-top:30px;overflow-wrap:anywhere}
+@media(max-width:680px){label{width:calc(100% - 34px)}.bar{grid-template-columns:1fr auto;gap:3px;font-size:13px}.track{grid-area:2 / 1 / 3 / 3}.bar i,.track{height:8px}section{padding:12px}small{font-size:12px}article h3{flex-wrap:wrap;gap:3px}}
+@media print{section{display:block;break-before:page}input,label{display:none}article,tr{break-inside:avoid}*{print-color-adjust:exact}}
+</style>
+<header><div><span>CPATK &nbsp; / &nbsp; CELL HEALTH &nbsp; / &nbsp; 09 PLATES</span>
+<h1>Do two workflows find the same replicate?</h1>
+<p>We held out one plate at a time. Each of 2,952 wells was tested twice, once with each position rule. The two views use the same wells.</p></div></header>
+<main><aside class="$css"><b>$state</b> &nbsp; CPATK and Pycytominer with copairs using the same median and interquartile range (IQR) scaling.</aside>
+<p>The first two bars test agreement. The third changes just the scaling to the mean and standard deviation (SD). All three use the same features and reference plates. Each query asks which guide produced the profile.</p>
+<input type="radio" name="rule" id="different" checked><label for="different">Exclude the same address</label>
+<input type="radio" name="rule" id="any"><label for="any">Allow all addresses</label>
+<section class="different">$different</section>
+<section class="any">$any_address</section>
+<h2>How to interpret these comparisons</h2>
+<p>Agreement checks whether two implementations recover the same answers. A shared answer can still be wrong. The scaled-feature benchmark tests known guides on new plates. It does not evaluate the neural encoder or unseen compounds.</p>
+<p>CPATK provides the primary top-one score. A separate calculation checks the nearest well and average precision (AP) from CPATK distances. AP rewards placing all matching wells early in the list. The external workflow computes AP with copairs. Both workflows use the same input reader and experimental definitions.</p>
+<details><summary>Verification checks and numerical tolerances</summary><div class="scroll">$checks</div></details>
+<footer>$packages<br>See summary.tsv, queries.tsv.gz, folds.tsv and provenance.json in the results archive.</footer>
+</main></html>
