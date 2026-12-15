@@ -792,3 +792,27 @@ From the checkout, run `python -m pytest -q tests` for the core suite. To isolat
 | `test_shell_submission_graph` | Rehearse the eleven Dundee submissions without contacting Slurm or downloading data. |
 | `test_slurm_spooled_script_uses_shared_checkout` | Slurm executes a copied job script from its spool while Python lives in the checkout. |
 | `test_score_panel_from_matched_numerical_rows` | Reconstruct pooled credit and test a missing seed without altering static results. |
+
+## benchmarks/tool_comparison/tests/test_comparison.py
+
+| Named test | What it checks |
+|---|---|
+| `test_reference_only_scaling` | Check that changing a held-out value leaves the reference scales unchanged. |
+| `test_masks_and_disjoint_plates` | Check both well position rules and reject overlap between test and reference plates. |
+| `test_wrong_pair_mask` | Reject a missing external pair even when the number of pairs is correct. |
+| `test_tie_ap_and_direction` | Check how ties and the rank of a second correct match affect retrieval scores. |
+| `test_native_and_fold` | Check control exclusion, variable features and matches across plates. |
+| `test_comparison_and_report` | Check both software implementations, the summary table and the HTML report. |
+| `test_screen_integrity` | Reject duplicate identities and non-finite measurements. |
+| `test_software_and_provenance` | Confirm version checks, code digests and the pinned input manifest. |
+| `test_archive` | Verify byte identity and prevention of accidental overwrites. |
+| `test_cli_diagnostics` | Test the command, staged output and failure receipt using a small comparison. |
+| `test_rounding_can_create_a_tie` | Distinguish a unique nearest well from a tie introduced by rounding. |
+| `test_mismatch_does_not_pass` | Detect a CPATK score that disagrees with the independent calculation. |
+
+## benchmarks/tool_comparison/tests/test_verification.py
+
+| Named test | What it checks |
+|---|---|
+| `test_sd_and_study_replay` | Confirm both checks detect a changed nearest well. |
+| `test_verify_command` | Check the optional study archive and reject incomplete query tables. |

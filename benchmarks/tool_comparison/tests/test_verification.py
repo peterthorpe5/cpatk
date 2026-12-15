@@ -19,6 +19,9 @@ def test_sd_and_study_replay(tmp_path):
 
     Args:
         tmp_path: Scratch space for a minimal mock supplementary archive.
+
+    Returns:
+        None. Assertions check both decision counts and the errors for altered records.
     """
     raw = plates()
     q, _ = compare.compare(wells=raw, features=["value", "second"])
@@ -44,11 +47,14 @@ def test_sd_and_study_replay(tmp_path):
 
 
 def test_verify_command(tmp_path, monkeypatch):
-    """Test the optional archive option and incomplete query refusal.
+    """Check the optional study archive and reject incomplete query tables.
 
     Args:
         tmp_path: Temporary directory for the input fixture.
         monkeypatch: Temporary replacement of large-data operations.
+
+    Returns:
+        None. Assertions verify which checks run when an archive is supplied.
     """
     args = [
         "--data-dir",

@@ -36,3 +36,16 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install -r benchmarks/requirements-published.txt -e .
       - run: python -m pytest -q -c benchmarks/published/pytest.ini benchmarks/published/tests
+
+  tool-comparison:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: benchmarks/tool_comparison/requirements.txt
+      - run: python -m pip install -r benchmarks/tool_comparison/requirements.txt
+      - name: Test the comparison on small plates and require 95% statement coverage
+        run: bash benchmarks/tool_comparison/test.sh

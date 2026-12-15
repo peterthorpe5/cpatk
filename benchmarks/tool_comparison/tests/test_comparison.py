@@ -39,7 +39,11 @@ def plates() -> pd.DataFrame:
 
 
 def test_reference_only_scaling():
-    """Check all transforms against hand calculations and a held-out extreme."""
+    """Check that changing a held-out value leaves the reference scales unchanged.
+
+    Returns:
+        None. Assertions compare all three transformations with hand calculations.
+    """
     data = pd.DataFrame({"Cells_A": [999.0, 1.0, 3.0, 5.0, 11.0]})
     for arm in methods.ARMS:
         result = methods.scale_profiles(data=data, n_query=1, arm=arm)
@@ -58,7 +62,11 @@ def test_reference_only_scaling():
 
 
 def test_masks_and_disjoint_plates():
-    """Verify both library pair sets by hand, including a split that leaks the query."""
+    """Check both well position rules and reject overlap between test and reference plates.
+
+    Returns:
+        None. Assertions check the eligible pairs and rejection of a leaking split.
+    """
     m = plates().query("guide!='EMPTY'")
     masks = methods.pair_masks(meta=m, n_query=4)
     assert masks[methods.RULES[0]].sum() == 32
@@ -72,6 +80,9 @@ def test_wrong_pair_mask(monkeypatch):
 
     Args:
         monkeypatch: Temporary replacement for the external pair generator.
+
+    Returns:
+        None. The test expects an error for duplicate or missing pairs.
     """
     m = plates().iloc[[0, 5, 6]]
     monkeypatch.setattr(
@@ -85,7 +96,11 @@ def test_wrong_pair_mask(monkeypatch):
 
 
 def test_tie_ap_and_direction():
-    """Verify a fractional first place and the rank of a second positive."""
+    """Check how ties and the rank of a second correct match affect retrieval scores.
+
+    Returns:
+        None. Assertions check credit, average precision and chance under both methods.
+    """
     features = np.array([[0.0, 0.0], [1.0, 0.0], [-1.0, 0.0], [0.0, 2.0]])
     meta = plates().iloc[[0, 5, 7, 6]].reset_index(drop=True)
     for external in (False, True):
@@ -107,7 +122,11 @@ def test_tie_ap_and_direction():
 
 
 def test_native_and_fold():
-    """Check the native control statuses, a varying panel and a cross-plate audit."""
+    """Check control exclusion, variable features and matches across plates.
+
+    Returns:
+        None. Assertions verify the reference plates, retained features and nearest wells.
+    """
     wells = plates()
     features = ["value", "second", "constant"]
     scores = methods.native_scores(wells=wells, features=features)
@@ -123,7 +142,11 @@ def test_native_and_fold():
 
 
 def test_comparison_and_report():
-    """Exercise both packages through the summary and the local HTML controls."""
+    """Check both software implementations, the summary table and the HTML report.
+
+    Returns:
+        None. Assertions verify agreement, excluded wells and the displayed diagnostics.
+    """
     q, f = methods.compare(wells=plates(), features=["value", "second", "constant"])
     scored = q[q.status == "scored"]
     assert scored.same_credit.all() and scored.same_nearest.all()
@@ -142,7 +165,11 @@ def test_comparison_and_report():
 
 
 def test_screen_integrity():
-    """Reject duplicate identities and non-finite measurements."""
+    """Reject duplicate identities and non-finite measurements.
+
+    Returns:
+        None. Each malformed input must raise a validation error.
+    """
     with pytest.raises(ValueError, match="complete"):
         methods.compare(wells=pd.concat([plates(), plates()]), features=["value"])
     with pytest.raises(ValueError, match="complete"):
@@ -154,6 +181,9 @@ def test_software_and_provenance(monkeypatch):
 
     Args:
         monkeypatch: Test-specific dependency version override.
+
+    Returns:
+        None. Assertions check recorded sources and rejection of a version mismatch.
     """
     versions = run.software()
     assert versions["pycytominer"] == "1.2.2" and versions["copairs"] == "0.5.1"
@@ -170,6 +200,9 @@ def test_archive(tmp_path):
 
     Args:
         tmp_path: Isolated output parent.
+
+    Returns:
+        None. Assertions check archived bytes, file hashes and overwrite protection.
     """
     out = tmp_path / "archive"
     out.mkdir()
@@ -193,6 +226,9 @@ def test_cli_diagnostics(tmp_path, monkeypatch):
     Args:
         tmp_path: An empty workspace for command outputs.
         monkeypatch: Stub only external input and full-panel calculations.
+
+    Returns:
+        None. Assertions inspect success and failure archives in the temporary directory.
     """
     q, f = methods.compare(wells=plates(), features=["value", "second"])
     fetch = Mock()
@@ -218,7 +254,11 @@ def test_cli_diagnostics(tmp_path, monkeypatch):
 
 
 def test_rounding_can_create_a_tie():
-    """Keep floating-point degeneracy visible instead of enforcing equal credit."""
+    """Distinguish a unique nearest well from a tie introduced by rounding.
+
+    Returns:
+        None. Assertions compare tie counts and the resulting first-place credit.
+    """
     meta = plates().iloc[[0, 5, 7]].reset_index(drop=True)
     allowed = np.array([[True, True]])
     direct = methods.rank(
@@ -232,7 +272,11 @@ def test_rounding_can_create_a_tie():
 
 
 def test_mismatch_does_not_pass():
-    """Show that an incorrect native score fails the independent arithmetic gate."""
+    """Detect a CPATK score that disagrees with the independent calculation.
+
+    Returns:
+        None. The altered score must trigger a comparison error.
+    """
     import unittest.mock as mock
 
     frame = plates()
